@@ -17,7 +17,7 @@ const $app = document.getElementById('app');
 const S = {
   server: DEFAULT_SERVER, token: null, tab: 'sell', cat: 'tickets', catalog: null, eventId: null,
   cart: [], customer: null, reader: null, readerBusy: false, guests: [], guestQ: '', show: null, spots: [], flyerBy: '',
-  cartOpen: false, discount: null, info: null,
+  cartOpen: false, discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null,
 };
 const money = (c) => '$' + (c / 100).toFixed(2);
 const short = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
@@ -122,7 +122,7 @@ function tile(it) {
   const price = it.max_cents ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents);
   const label = it.event && it.kind !== 'pack' ? it.name.replace(it.event + ' · ', '') : it.name;
   const pic = it.image || it.flyer;
-  return `<button class="tile" data-add="${it.product_id}" style="${pic ? '' : `background:${color(it.name)}`}">
+  return `<button class="tile${S.flyerFor === it.product_id ? ' sel' : ''}" data-add="${it.product_id}" style=""${pic ? '' : `background:${color(it.name)}`}">
     ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
@@ -137,6 +137,7 @@ const VIEWS = {
     return `<div class="reg"><div class="left">
       <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div></div>
+      ${flyerPanel()}
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted)">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
@@ -227,7 +228,7 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   const ev = document.getElementById('ev'); if (ev) ev.onchange = () => { S.eventId = ev.value; saveP('event', ev.value); render(); loadTab(); };
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
-  on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); });
+  on('[data-cat]', (b) => { S.cat = b.dataset.cat; S.flyerFor = null; render(); });
   on('[data-add]', (b) => addItem(b.dataset.add));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
@@ -238,6 +239,11 @@ function wire() {
   on('#clearWho', () => { S.customer = null; render(); });
   on('#cash', () => cashSheet());
   on('#addDisc', () => discountSheet());
+  on('#fClose', () => { S.flyerFor = null; render(); });
+  const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
+  on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
+  on('#fPlus', () => { keepAmt(); S.flyerQty = Math.min(20, S.flyerQty + 1); render(); });
+  on('#fAdd', () => addFromPanel());
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
   on('#charge', () => charge());
@@ -287,7 +293,7 @@ function addItem(pid) {
     render();
     if (it.needs_person && !S.customer) customerSheet('Token packs need a person, so the tokens land in their wallet.');
   };
-  if (it.flyer) return flyerSheet(it, push);
+  if (it.flyer) { S.flyerFor = S.flyerFor === it.product_id ? null : it.product_id; S.flyerQty = 1; S.flyerAmt = null; return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
@@ -303,27 +309,32 @@ function addItem(pid) {
   });
 }
 
-// Tickets for a show open with the show's flyer, big, so staff and the person at the door
-// can see exactly what they're buying.
-function flyerSheet(it, push) {
+// Tickets for a show open the show's flyer in a panel beside the tiles (no popup), big,
+// so staff and the person at the door can see exactly what they're buying.
+function flyerPanel() {
+  const it = S.flyerFor && S.catalog?.items.find((i) => i.product_id === S.flyerFor);
+  if (!it) return '';
   const slide = it.max_cents && it.max_cents > it.price_cents;
-  const v = sheet(`<img class="bigflyer" src="${esc(it.flyer)}" alt="">
-    <h2 style="margin-top:12px">${esc(it.event || it.name)}</h2>
-    <p style="color:var(--muted);margin:0">${esc(when(it.starts_at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
-    ${slide ? `<label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">` : ''}
-    <label>How many</label><div class="stepper big"><button data-m>−</button><b id="fq">1</b><button data-p>+</button></div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add to sale</button></div>`, (vv, close) => {
-    const q = vv.querySelector('#fq');
-    vv.querySelector('[data-m]').onclick = () => (q.textContent = Math.max(1, +q.textContent - 1));
-    vv.querySelector('[data-p]').onclick = () => (q.textContent = Math.min(20, +q.textContent + 1));
-    vv.querySelector('[data-x]').onclick = close;
-    vv.querySelector('[data-ok]').onclick = () => {
-      let c = it.price_cents;
-      if (slide) { c = Math.round(parseFloat(vv.querySelector('#amt').value) * 100); if (!(c >= it.price_cents && c <= it.max_cents)) return toast(`Pick between ${money(it.price_cents)} and ${money(it.max_cents)}`, true); }
-      close(); for (let k = 0; k < +q.textContent; k++) push(c);
-    };
-  });
-  v.querySelector('.sheet').classList.add('wide');
+  return `<section class="fpanel"><button class="fclose" id="fClose" aria-label="Close">×</button>
+    <img class="bigflyer" src="${esc(it.flyer)}" alt="">
+    <h2>${esc(it.event || it.name)}</h2>
+    <p class="fwhen">${esc(when(it.starts_at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
+    ${slide ? `<label>Amount</label><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}">` : ''}
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.flyerQty}</b><button id="fPlus">+</button></div>
+    <button class="btn main" id="fAdd">Add ${S.flyerQty} to sale</button></div></section>`;
+}
+function addFromPanel() {
+  const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
+  if (!it) return;
+  let c = it.price_cents;
+  if (it.max_cents && it.max_cents > it.price_cents) {
+    c = Math.round(parseFloat(document.getElementById('famt').value) * 100);
+    if (!(c >= it.price_cents && c <= it.max_cents)) return toast(`Pick between ${money(it.price_cents)} and ${money(it.max_cents)}`, true);
+  }
+  const k = lineKey(it, it.max_cents ? c : null), ex = S.cart.find((l) => l.key === k);
+  if (ex) ex.qty += S.flyerQty;
+  else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit: c, qty: S.flyerQty, taxable: it.taxable, price_cents: it.max_cents ? c : null });
+  S.flyerFor = null; S.flyerQty = 1; S.flyerAmt = null; render();
 }
 
 function discountSheet() {

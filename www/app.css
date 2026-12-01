@@ -113,3 +113,14 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .waiver input:not([type=checkbox]){width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px}
 .sigpad{display:block;width:100%;height:180px;border:2px dashed var(--line);border-radius:14px;background:#fff;touch-action:none}
 .waiver .acts{display:flex;gap:8px;margin-top:14px}.waiver .acts .btn{flex:1}
+/* Flyer panel: opens beside the tiles when a show's ticket is tapped */
+.fpanel{position:relative;width:46%;max-width:560px;min-width:320px;background:#fff;border-left:1px solid var(--line);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;animation:fslide .18s ease-out}
+@keyframes fslide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.fpanel .bigflyer{max-height:none;width:100%;height:auto;max-height:62vh}
+.fpanel h2{font-size:28px;margin:10px 0 0}.fpanel .fwhen{color:var(--muted);margin:0}
+.fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px}
+.fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
+.fclose{position:absolute;top:22px;right:22px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:26px;line-height:1;z-index:2}
+.tile.sel{outline:4px solid var(--green);outline-offset:2px}
+@media (max-width:1000px){.fpanel{width:52%;min-width:0}}
+@media (max-width:760px){.fpanel{position:fixed;inset:0;width:auto;max-width:none;z-index:45;padding-top:calc(16px + var(--safe-t))}}
