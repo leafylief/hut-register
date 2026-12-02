@@ -124,3 +124,19 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .tile.sel{outline:4px solid var(--green);outline-offset:2px}
 @media (max-width:1000px){.fpanel{width:52%;min-width:0}}
 @media (max-width:760px){.fpanel{position:fixed;inset:0;width:auto;max-width:none;z-index:45;padding-top:calc(16px + var(--safe-t))}}
+/* Money tab: informal cash drawer and payouts */
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hrow h2{margin:0}
+.btn.sm{padding:8px 12px;font-size:14px}
+.money .drawer .big{font-size:44px;font-weight:800;margin:8px 0 0}.money .sub{color:var(--muted);margin:0 0 8px;font-size:14px}
+.mline{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:16px}
+.mline.count{font-weight:700}
+.acts4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.acts4 .btn{padding:12px 6px;font-size:14px}
+.money details{margin-top:10px}.money summary{cursor:pointer;color:var(--muted);font-size:14px}
+.row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-size:16px;background:#fff}
+.row.pay.paid{opacity:.6}.row.pay.paid b{text-decoration:line-through}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.sugg small{width:100%;color:var(--muted)}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
+.chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.methods{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
+@media (max-width:760px){.acts4{grid-template-columns:repeat(2,1fr)}}
