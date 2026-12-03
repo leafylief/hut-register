@@ -183,3 +183,4 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .pkc img{width:44px;height:58px;object-fit:cover;border-radius:8px}
 
 .tile .nm.packn{font-size:44px;line-height:1;font-family:'Cormorant Garamond',serif;font-weight:700}
+.set .t:empty{display:none}
