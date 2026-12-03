@@ -59,7 +59,7 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['list', 'Guest list'], ['show', 'Line up'], ['money', 'Cash'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
@@ -158,14 +158,16 @@ const VIEWS = {
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.filter((g) => g.checked_in_at).reduce((n, g) => n + 1 + g.plus_in, 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
-    const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']];
+    const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
     const shows = (S.catalog?.events || []).filter((e) => e.kind !== 'class' || e.id === S.eventId);
     return `<div class="page"><div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>
       <div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}" style="margin:0;font-size:18px;padding:14px 16px"><button class="btn" id="addGuest">Add</button></div>
       <div class="stat"><div class="card"><b>${paid.length}</b>paid tickets</div><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
       <div class="card" style="margin-top:12px"><div class="hrow"><h3>Paid tickets</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span></div>
         ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div>
-      <div class="card" style="margin-top:12px"><div class="hrow"><h3>Guest list</h3></div>${groups.map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return g.length ? `<div class="grp">${l}</div>${g.map(guestRow).join('')}` : ''; }).join('') || '<p style="color:var(--muted)">No one on the guest list for this night.</p>'}</div></div>`;
+      <div class="card" style="margin-top:12px"><div class="hrow"><h3>Guest list</h3></div>
+        <div class="hrow grp"><span>Permanent guests</span><button class="btn o sm" id="editPerm">Edit</button></div>
+        ${perm.filter((x) => hit(x.name)).map((x) => guestRow(x)).join('') || `<p style="color:var(--muted);margin:4px 0 10px">${perm.length ? 'No match.' : 'No one yet. They show up on every night.'}</p>`}${groups.map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return g.length ? `<div class="grp">${l}</div>${g.map((x) => guestRow(x)).join('')}` : ''; }).join('') || '<p style="color:var(--muted)">No one on the guest list for this night.</p>'}</div></div>`;
   },
 
   scan() {
@@ -301,6 +303,7 @@ function wire() {
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
+  on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
   on('[data-gp]', (b) => { const el = document.getElementById('pi_' + b.dataset.gp); const g = S.guests.find((x) => x.id === b.dataset.gp); el.textContent = Math.min(g.plus, +el.textContent + 1); });
   on('[data-gm]', (b) => { const el = document.getElementById('pi_' + b.dataset.gm); el.textContent = Math.max(0, +el.textContent - 1); });
   on('[data-gin]', async (b) => {
@@ -596,14 +599,18 @@ function showPicker() {
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
-  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Crew</option><option value="tickets">Paid ticket</option></select>
+  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Crew</option><option value="permanent">Permanent (every night)</option><option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" type="number" min="0" max="20" value="0"><label>Phone (optional)</label><input id="gph" inputmode="tel">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     const gg = v.querySelector('#gg'); gg.onchange = () => { v.querySelector('#gpw').style.display = gg.value === 'tickets' ? '' : 'none'; };
     v.querySelector('[data-ok]').onclick = async () => {
-      try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name: v.querySelector('#gn').value, grp: gg.value, plus: +v.querySelector('#gpl').value, phone: v.querySelector('#gph').value, paid_via: gg.value === 'tickets' ? v.querySelector('#gpv').value : null });
+      try { if (gg.value === 'permanent') {
+          const nm = v.querySelector('#gn').value.trim(), pl = +v.querySelector('#gpl').value || 0; if (!nm) throw new Error('Add a name.');
+          const text = [...(S.permanent || []).map((p) => `${p.name} | ${p.plus}`), `${nm} | ${pl}`].join('\n');
+          const j = await api('door/permanent', { text, occurrence_id: S.eventId }); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; close(); render(); return toast('Added to every night'); }
+        const j = await api('door/guestadd', { occurrence_id: S.eventId, name: v.querySelector('#gn').value, grp: gg.value, plus: +v.querySelector('#gpl').value, phone: v.querySelector('#gph').value, paid_via: gg.value === 'tickets' ? v.querySelector('#gpv').value : null });
         if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; close(); render(); toast('Added'); } catch (e) { toast(e.message, true); }
     };
   });
@@ -694,7 +701,7 @@ async function loadCatalog() {
   }
   render();
 }
-async function loadGuests() { if (!S.eventId) return; const j = await api('door/guests', { occurrence_id: S.eventId }); S.guests = j.guests || []; S.bookings = j.bookings || []; if (S.tab === 'list') render(); }
+async function loadGuests() { if (!S.eventId) return; const j = await api('door/guests', { occurrence_id: S.eventId }); S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') render(); }
 async function loadTab() {
   try {
     if (S.tab === 'list') await loadGuests();
