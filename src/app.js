@@ -267,7 +267,7 @@ function wire() {
   const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = Math.min(20, S.flyerQty + 1); render(); });
-  on('#fAdd', () => addFromPanel());
+  document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
@@ -359,7 +359,7 @@ function flyerPanel(items) {
     <p class="fwhen">${esc(when(it.starts_at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
     ${slide ? `<label>Amount</label><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}">` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.flyerQty}</b><button id="fPlus">+</button></div>
-    <button class="btn main" id="fAdd">Add ${S.flyerQty} to sale</button></div></section>`;
+    <div class="fdisc">${discChips()}</div></div></section>`;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
@@ -375,12 +375,41 @@ function addFromPanel() {
   S.flyerQty = 1; S.flyerAmt = null; render(); toast('Added');
 }
 
+function discChips() {
+  const list = S.catalog?.discounts || [], cur = S.discount?.id;
+  return list.map((d) => `<button class="chip${cur === d.id ? ' on' : ''}" data-dchip="${esc(d.id)}">${esc(d.name)}<i>${discLabel(d)}</i></button>`).join('')
+    + `<button class="chip${cur === 'custom' ? ' on' : ''}" data-dchip="custom">Custom${cur === 'custom' ? `<i>${discLabel(S.discount)}</i>` : ''}</button>`;
+}
+function pickDiscount(id) {
+  if (S.discount?.id === id) { S.discount = null; return render(); }
+  if (id === 'custom') return customDiscount();
+  S.discount = (S.catalog?.discounts || []).find((d) => d.id === id) || null; render();
+}
+function customDiscount(after) {
+  let type = S.discount?.id === 'custom' ? S.discount.type : 'pct';
+  sheet(`<h2>Custom discount</h2>
+    <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
+    <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Use it</button></div>`, (v, close) => {
+    const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
+    v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-ok]').onclick = () => {
+      const n = parseFloat(v.querySelector('#cdv').value);
+      if (!(n > 0) || (type === 'pct' && n > 100)) return toast(type === 'pct' ? 'Pick 1 to 100' : 'Pick an amount', true);
+      S.discount = { id: 'custom', name: 'Custom', type, value: type === 'pct' ? n : Math.round(n * 100) };
+      close(); after?.(); render();
+    };
+    setTimeout(() => v.querySelector('#cdv').focus(), 50);
+  });
+}
 function discountSheet() {
   const list = S.catalog?.discounts || [];
-  sheet(`<h2>Discount</h2>${list.length ? list.map((d) => `<button class="row disc" data-d="${esc(d.id)}"><div class="n"><b>${esc(d.name)}</b></div><span class="tag">${discLabel(d)}</span></button>`).join('') : '<p style="color:var(--muted)">No discounts set up yet.</p>'}
+  sheet(`<h2>Discount</h2>${list.length ? list.map((d) => `<button class="row disc" data-d="${esc(d.id)}"><div class="n"><b>${esc(d.name)}</b></div><span class="tag">${discLabel(d)}</span></button>`).join('') : '<p style="color:var(--muted)">No discounts set up yet.</p>'}<button class="row disc" data-custom><div class="n"><b>Custom</b></div><span class="tag">type it in</span></button>
     <div class="acts"><button class="btn o" data-x>Cancel</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { S.discount = list.find((d) => d.id === b.dataset.d); close(); render(); });
+    v.querySelector('[data-custom]').onclick = () => { close(); customDiscount(); };
   });
 }
 
@@ -484,7 +513,7 @@ function customerSheet(note) {
 }
 
 function orderBody(method) {
-  return { method, discount_id: S.discount?.id || null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents })),
+  return { method, discount_id: S.discount && S.discount.id !== 'custom' ? S.discount.id : null, custom_discount: S.discount?.id === 'custom' ? { type: S.discount.type, value: S.discount.value } : null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents })),
     ...(S.customer?.id ? { customer_id: S.customer.id } : S.customer ? { customer: S.customer } : {}) };
 }
 

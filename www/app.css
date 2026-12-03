@@ -120,7 +120,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .fpanel .bigflyer{display:block;width:100%;flex:1 1 auto;min-height:0;max-height:66vh;object-fit:contain;border-radius:16px;background:#000}
 .fpanel h2{font-size:28px;margin:10px 0 0}.fpanel .fwhen{color:var(--muted);margin:0}
 .fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px;background:var(--panel);color:var(--ink)}
-.fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
+.fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}.fpanel .fdisc{display:flex;flex-wrap:wrap;gap:8px;flex:1}.fpanel .fdisc .chip{padding:12px 14px;font-size:15px}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
 .tile.sel{outline:4px solid var(--sea);outline-offset:2px}
 @media (max-width:760px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 100px;overflow:visible}.fpanel .bigflyer{max-height:70vh}}
 /* Money tab: informal cash drawer and payouts */
@@ -135,7 +135,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .row.pay.paid{opacity:.6}.row.pay.paid b{text-decoration:line-through}
 .sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.sugg small{width:100%;color:var(--muted)}
 .chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
-.chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.chip.on{background:var(--green);color:#fff;border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
 .methods{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
 @media (max-width:760px){.acts4{grid-template-columns:repeat(2,1fr)}}
