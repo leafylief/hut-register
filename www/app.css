@@ -194,3 +194,5 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .row.staff .tel{font-weight:600;color:var(--green)}
 
 .glcol{display:flex;flex-direction:column;gap:12px}.glcol .card{margin:0}
+
+.salesbtn{cursor:pointer;color:var(--ink);text-align:inherit;font:inherit;border:1px solid var(--green)!important}.salesbtn.on{background:var(--sea2)}

@@ -185,6 +185,7 @@ const VIEWS = {
     const inn = S.guests.filter((g) => g.checked_in_at).reduce((n, g) => n + 1 + g.plus_in, 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
     const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
+    const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).map((x) => guestRow(x)).join('');
     const shows = (S.catalog?.events || []).filter((e) => e.kind !== 'class' || e.id === S.eventId);
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
@@ -192,12 +193,11 @@ const VIEWS = {
     return `<div class="page">${strip}
 
       <div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}" style="margin:0;font-size:18px;padding:14px 16px"><button class="btn" id="addGuest">Add</button></div>
-      <div class="stat"><div class="card"><b>${paid.length}</b>paid tickets</div><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
-      <div class="glcols"><div class="glcol"><div class="card"><div class="hrow"><h3>Permanent guests</h3><button class="btn o sm" id="editPerm">Edit</button></div>
-        ${perm.filter((x) => hit(x.name)).map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${perm.length ? 'No match.' : 'No one yet. They show up on every night.'}</p>`}</div>
-      <div class="card"><div class="hrow"><h3>Guest list</h3></div>${groups.map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return g.length ? `<div class="grp">${l}</div>${g.map((x) => guestRow(x)).join('')}` : ''; }).join('') || '<p style="color:var(--muted)">No one on the guest list for this night.</p>'}</div></div>
-      <div class="card"><div class="hrow"><h3>Paid tickets</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span></div>
-        ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div></div>`;
+      <div class="stat"><button class="card salesbtn${S.showSales ? ' on' : ''}" id="salesBtn"><b>${paid.length}</b>ticket sales ›</button><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
+      ${S.showSales ? `<div class="card"><div class="hrow"><h3>Ticket sales</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span><button class="btn o sm" id="salesBtn2">Back</button></div>
+        ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div>`
+      : `<div class="glcols"><div class="card"><div class="hrow"><h3>Requiem crew</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
+      <div class="glcol">${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card"><div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div>`}`;
   },
 
   scan() {
@@ -349,6 +349,8 @@ function wire() {
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
+  on('#salesBtn', () => { S.showSales = !S.showSales; render(); });
+  on('#salesBtn2', () => { S.showSales = false; render(); });
   on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
   on('[data-gp]', (b) => { const el = document.getElementById('pi_' + b.dataset.gp); const g = S.guests.find((x) => x.id === b.dataset.gp); el.textContent = Math.min(g.plus, +el.textContent + 1); });
   on('[data-gm]', (b) => { const el = document.getElementById('pi_' + b.dataset.gm); el.textContent = Math.max(0, +el.textContent - 1); });
@@ -649,7 +651,7 @@ function showPicker() {
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
-  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Crew</option><option value="permanent">Permanent (every night)</option><option value="tickets">Paid ticket</option></select>
+  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option><option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" type="number" min="0" max="20" value="0"><label>Phone (optional)</label><input id="gph" inputmode="tel">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
