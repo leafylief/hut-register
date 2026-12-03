@@ -97,6 +97,32 @@ function renderLogin() {
   draw();
 }
 
+// ---------- crew roles ----------
+// The usual jobs on a show night. Roles added with Edit roles show up too.
+const ROLES = ['Door', 'Sound', 'Lights', 'Bar', 'Setup', 'Breakdown'];
+function crewRoles(sh) {
+  const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
+  const extra = ROLES.filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
+  return [...have, ...extra].sort((a, b) => { const ia = ROLES.indexOf(a.role), ib = ROLES.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+}
+async function saveRoles(list) {
+  const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
+  S.show = await api('show/' + S.eventId, { roles: text || ' ' }); S.money = null; render();
+}
+function assignSheet(i) {
+  const list = crewRoles(S.show), r = list[i]; if (!r) return;
+  const names = (S.info?.staff || []).map((p) => p.name);
+  r.people.forEach((n) => { if (!names.includes(n)) names.push(n); });
+  const picked = new Set(r.people);
+  sheet(`<h2>${esc(r.role)}</h2><p style="color:var(--muted);margin:0 0 10px">Tap everyone working ${esc(r.role.toLowerCase())} tonight.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${names.map((n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
+    v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { const n = b.dataset.n; picked.has(n) ? picked.delete(n) : picked.add(n); b.classList.toggle('on'); });
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-ok]').onclick = async () => { r.people = names.filter((n) => picked.has(n)); try { await saveRoles(list); close(); } catch (e) { toast(e.message, true); } };
+  });
+}
+
 // ---------- sell ----------
 const lineKey = (it, price) => it.product_id + ':' + (price ?? '');
 function cartTotals() {
@@ -212,7 +238,7 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit roles</button></div><div class="card">${crewRoles(sh).map((r, i) => `<button class="rolerow" data-role="${i}"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.length ? r.people.map((n) => `<span class="chip on">${esc(n.split(' ')[0])}</span>`).join('') : '<span class="tapto">Tap to assign</span>'}</span></button>`).join('')}</div>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
@@ -336,7 +362,8 @@ function wire() {
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
-  on('#editCrew', () => textSheet('Edit crew', 'One role per line: role: names', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
+  on('[data-role]', (b) => assignSheet(+b.dataset.role));
+  on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { S.money = await api('payout/' + b.dataset.pamt, { amount_cents: c }); render(); }));

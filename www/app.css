@@ -220,3 +220,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 /* Guest columns: name on its own line, controls under it */
 .glcols .row{flex-wrap:wrap;gap:6px 8px}.glcols .row .n{flex:1 1 100%;min-width:0}.glcols .row .n b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .glcols .row .btn{margin-left:auto;padding:8px 14px!important}
+
+.rolerow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);min-height:48px}.rolerow:last-child{border-bottom:0}
+.rolerow .rname{width:90px;flex:none;font-weight:700;font-size:15px}.rolerow .rppl{display:flex;flex-wrap:wrap;gap:6px}.rolerow .chip{padding:4px 10px;font-size:14px}
+.rolerow .tapto{color:var(--muted);font-size:14px}.chip.big{padding:12px 16px;font-size:16px}
