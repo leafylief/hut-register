@@ -147,8 +147,8 @@ function classStage(items) {
   const dates = cur.dates.map((d) => { const n = S.cart.filter((l) => l.product_id === d.product_id).reduce((a, l) => a + l.qty, 0);
     return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
   return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
-    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<h2>${esc(cur.name)}</h2><p class="fwhen">Tap a date to add a drop in</p>
-    <div class="dates">${dates}</div></section></div>`;
+    <h2 style="margin-top:0">${esc(cur.name)}</h2><p class="fwhen">Tap a date to add a drop in</p>
+    <div class="dates" style="margin:6px 0 12px">${dates}</div>${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}</section></div>`;
 }
 function addClassDate(pid) {
   const it = S.catalog.items.find((i) => i.product_id === pid); if (!it) return;
@@ -215,7 +215,7 @@ const VIEWS = {
       <div class="lcol"><div class="hrow"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
-      <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
+      <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
   },
 
   flyer() {
@@ -326,7 +326,7 @@ function wire() {
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
   on('#clearWho', () => { S.customer = null; render(); });
-  on('#cash', () => cashSheet());
+  on('#cash', () => needPerson(() => cashSheet()));
   on('#addDisc', () => discountSheet());
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
@@ -346,7 +346,7 @@ function wire() {
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
-  on('#charge', () => charge());
+  on('#charge', () => needPerson(() => charge()));
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
@@ -395,7 +395,7 @@ function addItem(pid) {
     const ex = S.cart.find((l) => l.key === k);
     if (ex) ex.qty++; else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(unit)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit, qty: 1, taxable: it.taxable, price_cents: it.max_cents ? unit : null, needs_person: it.needs_person });
     render();
-    if (it.needs_person && !S.customer) customerSheet('Token packs need a person, so the tokens land in their wallet.');
+
   };
   if (it.flyer) { if (S.flyerFor === it.product_id) return addFromPanel(); S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
@@ -559,7 +559,12 @@ function personPaySheet() {
   });
 }
 
-function customerSheet(note) {
+// A pack needs a person before paying, so the tokens have a wallet. Asked at checkout, then pay goes on.
+function needPerson(then) {
+  if (!S.cart.some((l) => l.needs_person) || S.customer) return then();
+  customerSheet('Who is this pack for? The tokens go in their wallet.', then);
+}
+function customerSheet(note, then) {
   sheet(`<h2>Customer</h2>${note ? `<p style="color:var(--muted);margin:0">${esc(note)}</p>` : ''}
     <label>Search people</label><input id="cq" placeholder="Name, phone or email" autocomplete="off"><div id="cres"></div>
     <div class="grp" style="margin-top:14px">Or add someone new</div>
@@ -570,13 +575,13 @@ function customerSheet(note) {
       if (q.value.trim().length < 2) return (v.querySelector('#cres').innerHTML = '');
       const j = await api('door/search', { q: q.value }).catch(() => ({ results: [] }));
       v.querySelector('#cres').innerHTML = j.results.map((c) => `<div class="row"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')} · ${c.balance} tokens</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div><button class="btn" data-pick="${c.id}">Pick</button></div>`).join('');
-      v.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.pick); close(); render(); });
+      v.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.pick); close(); render(); then?.(); });
     }, 250); };
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = () => {
       const c = { name: v.querySelector('#cn').value.trim(), phone: v.querySelector('#cp').value.trim(), email: v.querySelector('#ce').value.trim() };
       if (!c.name && !c.phone && !c.email) return toast('Add a name, phone or email', true);
-      S.customer = c; close(); render();
+      S.customer = c; close(); render(); then?.();
     };
   });
 }
@@ -799,6 +804,7 @@ async function boot() {
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
   }
+  if (!S.token) { try { const j = await api('login', { pin: '' }); if (j.token) { S.token = j.token; await saveP('token', j.token); } } catch {} }
   if (!S.token) return render();
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   if (NATIVE) setupTerminal().catch((e) => toast('Card reader setup: ' + e.message, true));
