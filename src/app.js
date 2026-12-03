@@ -325,14 +325,13 @@ const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash')
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
-  return `<div class="row"><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>
-    ${p.checked_in_at ? '<span class="tag">in</span>' : `<button class="btn" style="padding:10px 14px" data-bin="${p.id}">Check in</button>`}</div>`;
+  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? '' : `data-bin="${p.id}"`}><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
+// Tap a name to check them in (with their plus ones). Tap again to undo.
 function guestRow(g, tag = '') {
-  return `<div class="row"><div class="n"><b>${esc(g.name)}${g.plus ? ` <span style="color:var(--muted);font-weight:500">+${g.plus}</span>` : ''}</b>
-    <small>${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' ? '' : esc(g.added_by || '')}</small>${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div>
-    ${g.checked_in_at ? `<span class="tag">in${g.plus ? ' +' + g.plus_in : ''}</span><button class="toggle" data-gundo="${g.id}">Undo</button>`
-      : `${g.plus ? `<div class="stepper"><button data-gm="${g.id}">−</button><b id="pi_${g.id}">${g.plus}</b><button data-gp="${g.id}">+</button></div>` : ''}<button class="btn" style="padding:10px 14px" data-gin="${g.id}">Check in</button>`}</div>`;
+  const sub = `${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' || g.added_by === 'test' ? '' : esc(g.added_by || '')}`;
+  return `<button class="row tapin${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}${g.plus ? ` <span class="pl">+${g.plus}</span>` : ''}</b>
+    ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div>${g.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
 
 // ---------- wiring ----------
@@ -395,11 +394,10 @@ function wire() {
   on('[data-gin]', async (b) => {
     const g = S.guests.find((x) => x.id === b.dataset.gin);
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    const pi = document.getElementById('pi_' + g.id);
-    try { await api('door/guestin', { guest_id: g.id, plus_in: pi ? +pi.textContent : 0 }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
+    try { await api('door/guestin', { guest_id: g.id, plus_in: g.plus }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
   });
   on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); toast('Checked in'); await loadGuests(); } catch (e) { toast(e.message, true); } });
-  on('[data-gundo]', async (b) => { try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-gundo]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gundo); if (!confirm(`Undo check in for ${g?.name || 'this person'}?`)) return; try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   // check in
   on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
