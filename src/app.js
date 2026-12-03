@@ -193,11 +193,11 @@ const VIEWS = {
 
       <div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}" style="margin:0;font-size:18px;padding:14px 16px"><button class="btn" id="addGuest">Add</button></div>
       <div class="stat"><div class="card"><b>${paid.length}</b>paid tickets</div><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
-      <div class="card" style="margin-top:12px"><div class="hrow"><h3>Paid tickets</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span></div>
-        ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div>
-      <div class="glcols"><div class="card"><div class="hrow"><h3>Permanent guests</h3><button class="btn o sm" id="editPerm">Edit</button></div>
+      <div class="glcols"><div class="glcol"><div class="card"><div class="hrow"><h3>Permanent guests</h3><button class="btn o sm" id="editPerm">Edit</button></div>
         ${perm.filter((x) => hit(x.name)).map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${perm.length ? 'No match.' : 'No one yet. They show up on every night.'}</p>`}</div>
-      <div class="card"><div class="hrow"><h3>Guest list</h3></div>${groups.map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return g.length ? `<div class="grp">${l}</div>${g.map((x) => guestRow(x)).join('')}` : ''; }).join('') || '<p style="color:var(--muted)">No one on the guest list for this night.</p>'}</div></div></div>`;
+      <div class="card"><div class="hrow"><h3>Guest list</h3></div>${groups.map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return g.length ? `<div class="grp">${l}</div>${g.map((x) => guestRow(x)).join('')}` : ''; }).join('') || '<p style="color:var(--muted)">No one on the guest list for this night.</p>'}</div></div>
+      <div class="card"><div class="hrow"><h3>Paid tickets</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span></div>
+        ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div></div>`;
   },
 
   scan() {
@@ -211,10 +211,11 @@ const VIEWS = {
     const sh = S.show;
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
-    return `<div class="page"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div>${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}
+    const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
+    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div>${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}
       <div class="hrow" style="margin-top:14px"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div>
       <div class="hrow" style="margin-top:14px"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
-      <div class="card">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a><a class="chip" href="sms:${esc(p.phone.replace(/[^\d+]/g, ''))}">Text</a>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div>`;
+      <div class="card">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div>`;
   },
 
   flyer() {
@@ -267,12 +268,21 @@ const VIEWS = {
   },
 
   gear() {
+    const staff = S.info?.staff || [], door = staff.filter((p) => /door/i.test(p.role || '')), names = (door.length ? door : staff).map((p) => p.name);
+    if (S.flyerBy && !names.includes(S.flyerBy)) names.unshift(S.flyerBy);
+    const n = S.net || {};
     return `<div class="page"><h2>Settings</h2>
+      <div class="card"><div class="grp">Working the door</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(nm)}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
+        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p></div>
+      <div class="card"><div class="grp">Connection</div>
+        <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
+        <button class="btn o sm" id="pingNow">Check again</button></div>
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
-      <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">Loading…</div></div>
+      <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
       <div class="card"><div class="grp">System</div><p style="word-break:break-all">${esc(S.server)}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id="server">Change</button><button class="btn o" id="refresh">Refresh items</button><button class="btn bad" id="signout">Sign out</button></div></div></div>`;
   },
@@ -298,6 +308,9 @@ function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
+  on('#evPick2', () => showPicker());
+  on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
+  on('#pingNow', () => checkNet());
   on('[data-class]', (b) => { S.classFor = b.dataset.class; render(); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
   on('#stripToggle', () => { S.stripOpen = !S.stripOpen; render(); });
@@ -747,8 +760,11 @@ async function loadTab() {
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
+      if (!S.info) { S.info = await api('info'); render(); }
+      checkNet();
       const j = await api('summary'); const el = document.getElementById('summary');
-      if (el) el.innerHTML = j.by_method.length ? j.by_method.map((m) => `<div class="set"><span class="t">${m.method === 'cash' ? 'Cash' : 'Card'}</span><span>${m.n} sales · ${money(m.total)} (GRT ${money(m.tax)})</span></div>`).join('') : 'No sales yet today.';
+      S.summary = j.by_method.length ? j.by_method.map((m) => `<div class="set"><span class="t">${m.method === 'cash' ? 'Cash' : 'Card'}</span><span>${m.n} sales · ${money(m.total)} (GRT ${money(m.tax)})</span></div>`).join('') : 'No sales yet today.';
+      if (el) el.innerHTML = S.summary;
     }
   } catch (e) { toast(e.message, true); }
 }
@@ -757,6 +773,18 @@ function applyTheme() {
   document.documentElement.classList.toggle('dark', S.theme === 'dark');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.theme === 'dark' ? '#0e1412' : '#18231F');
 }
+
+async function checkNet() {
+  const t = performance.now();
+  try {
+    if (!navigator.onLine) throw new Error('offline');
+    const r = await fetch(S.server + '/register/index.html?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    const c = navigator.connection;
+    S.net = { ok: r.ok, ms: Math.round(performance.now() - t), type: c?.type === 'wifi' ? 'wifi' : c?.type === 'cellular' ? 'cellular' : '' };
+  } catch { S.net = { ok: false }; }
+  if (S.tab === 'gear') render();
+}
+window.addEventListener('online', checkNet); window.addEventListener('offline', checkNet);
 
 async function boot() {
   S.server = (await loadP('server')) || DEFAULT_SERVER;

@@ -184,3 +184,13 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 
 .tile .nm.packn{font-size:44px;line-height:1;font-family:'Cormorant Garamond',serif;font-weight:700}
 .set .t:empty{display:none}
+
+.showcols{display:flex;gap:18px;align-items:flex-start;padding-left:16px}.showcols .page{flex:1;min-width:0}
+.showflyer{flex:0 0 clamp(260px,46%,560px);position:sticky;top:12px;margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.showflyer img,.showflyer .noimg{width:100%;border-radius:16px;object-fit:contain;max-height:72vh;background:#000}
+.showflyer .noimg{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:var(--line)}
+@media (max-width:760px){.showcols{flex-direction:column;padding:0}.showflyer{position:static;width:100%;padding:0 16px;flex:none}}
+.netdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:8px}.netdot.on{background:var(--ok)}.netdot.off{background:var(--bad)}
+.row.staff .tel{font-weight:600;color:var(--green)}
+
+.glcol{display:flex;flex-direction:column;gap:12px}.glcol .card{margin:0}
