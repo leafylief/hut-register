@@ -190,12 +190,10 @@ const VIEWS = {
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
       : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
-    return `<div class="page">${strip}
-
-      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}" style="margin:0;font-size:18px;padding:14px 16px"><button class="btn" id="addGuest">Add</button></div>
+    return `<div class="page"><div class="gltop">${strip}<input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       <div class="stat"><button class="card salesbtn${S.showSales ? ' on' : ''}" id="salesBtn"><b>${paid.length}</b>ticket sales ›</button><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
-      ${S.showSales ? `<div class="card"><div class="hrow"><h3>Ticket sales</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span><button class="btn o sm" id="salesBtn2">Back</button></div>
-        ${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div>`
+      ${S.showSales ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span><button class="btn o sm" id="salesBtn2">Back</button></div>
+        <div class="rowgrid">${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div></div>`
       : `<div class="glcols"><div class="card"><div class="hrow"><h3>Requiem crew</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
       <div class="glcol">${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card"><div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div>`}`;
   },
@@ -212,10 +210,10 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div>${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}
+    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}</div>
       <div class="hrow" style="margin-top:14px"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div>
       <div class="hrow" style="margin-top:14px"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
-      <div class="card">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div>`;
+      <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div>`;
   },
 
   flyer() {
@@ -252,7 +250,8 @@ const VIEWS = {
     const list = S.info?.etiquette;
     return `<div class="page vibe"><h2>Dance floor etiquette</h2>
       <p class="lead">to achieve immaculate vibes at this event, we ask everyone to contribute to our dance floor etiquette</p>
-      ${list ? `<ol>${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p style="color:var(--muted)">Loading…</p>'}</div>`;
+      ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}
+      ${S.info?.house?.length ? `<h3 style="margin-top:22px">House rules</h3><ul class="etq house">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`;
   },
 
   waiver() {
@@ -271,7 +270,7 @@ const VIEWS = {
     const staff = S.info?.staff || [], door = staff.filter((p) => /door/i.test(p.role || '')), names = (door.length ? door : staff).map((p) => p.name);
     if (S.flyerBy && !names.includes(S.flyerBy)) names.unshift(S.flyerBy);
     const n = S.net || {};
-    return `<div class="page"><h2>Settings</h2>
+    return `<div class="page gear"><h2>Settings</h2>
       <div class="card"><div class="grp">Working the door</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(nm)}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p></div>
