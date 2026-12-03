@@ -163,8 +163,7 @@ const VIEWS = {
 
   scan() {
     return `<div class="page"><h2>Check in</h2>
-      <p style="color:var(--muted);margin-top:0">Scan a ticket or wallet QR, or find someone by name or phone.</p>
-      <button class="btn main" id="scanBtn" style="width:100%;padding:18px">${I.scan.replace('<svg', '<svg width="24" height="24"')} Scan a QR</button>
+      <p style="color:var(--muted);margin-top:0">Find someone by name, phone or email.</p>
       <input class="search" id="who" placeholder="Name, phone or email" autocomplete="off">
       <div id="scanOut"></div><div class="card" id="whoList" style="display:none"></div></div>`;
   },
