@@ -99,11 +99,16 @@ function renderLogin() {
 
 // ---------- crew roles ----------
 // The usual jobs on a show night. Roles added with Edit roles show up too.
-const ROLES = ['Door', 'Sound', 'Lights', 'Bar', 'Setup', 'Breakdown'];
+const ROLES = ['DJs', 'Door', 'Promotion'];
 function crewRoles(sh) {
   const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
   const extra = ROLES.filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
   return [...have, ...extra].sort((a, b) => { const ia = ROLES.indexOf(a.role), ib = ROLES.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+}
+function staffOpts(cur, blank) {
+  const names = (S.info?.staff || []).map((p) => p.name);
+  if (cur && !names.includes(cur)) names.unshift(cur);
+  return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }
 async function saveRoles(list) {
   const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
@@ -217,7 +222,7 @@ const VIEWS = {
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
       : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
-    return `<div class="showcols"><button class="showflyer" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       <div class="stat"><button class="card salesbtn${S.showSales ? ' on' : ''}" id="salesBtn"><b>${paid.length}</b>ticket sales ›</button><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
       ${S.showSales ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span><button class="btn o sm" id="salesBtn2">Back</button></div>
         <div class="rowgrid">${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div></div></div>`
@@ -238,7 +243,7 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit roles</button></div><div class="card">${crewRoles(sh).map((r, i) => `<button class="rolerow" data-role="${i}"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.length ? r.people.map((n) => `<span class="chip on">${esc(n.split(' ')[0])}</span>`).join('') : '<span class="tapto">Tap to assign</span>'}</span></button>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit roles</button></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${[...r.people, ''].map((n, j) => `<select class="rsel" data-ri="${i}" data-pj="${j}">${staffOpts(n, j === r.people.length)}</select>`).join('')}</span></div>`).join('')}</div>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
@@ -362,7 +367,12 @@ function wire() {
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
-  on('[data-role]', (b) => assignSheet(+b.dataset.role));
+  document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
+    const list = crewRoles(S.show), r = list[+sel.dataset.ri], j = +sel.dataset.pj;
+    if (sel.value) r.people[j] = sel.value; else r.people.splice(j, 1);
+    r.people = [...new Set(r.people.filter(Boolean))];
+    try { await saveRoles(list); } catch (e) { toast(e.message, true); }
+  });
   on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
