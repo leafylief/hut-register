@@ -1,4 +1,4 @@
-:root{--ink:#1d2b26;--green:#1f5f4f;--dark:#18231F;--sea:#bfe6d8;--sea2:#dff3ec;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
+:root{--panel:#fff;--ink:#1d2b26;--green:#1f5f4f;--dark:#18231F;--sea:#bfe6d8;--sea2:#dff3ec;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
   --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:Montserrat,system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--sea2),var(--pink));overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -113,17 +113,16 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .waiver input:not([type=checkbox]){width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px}
 .sigpad{display:block;width:100%;height:180px;border:2px dashed var(--line);border-radius:14px;background:#fff;touch-action:none}
 .waiver .acts{display:flex;gap:8px;margin-top:14px}.waiver .acts .btn{flex:1}
-/* Flyer panel: opens beside the tiles when a show's ticket is tapped */
-.fpanel{position:relative;width:46%;max-width:560px;min-width:320px;background:#fff;border-left:1px solid var(--line);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;animation:fslide .18s ease-out}
-@keyframes fslide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
-.fpanel .bigflyer{max-height:none;width:100%;height:auto;max-height:62vh}
+/* Tickets: the poster fills the space beside the ticket tiles, no popup */
+.stage{flex:1;min-height:0;display:flex}
+.grid.narrow{flex:0 0 auto;width:clamp(170px,30%,330px);grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
+.fpanel{flex:1;min-width:0;padding:4px 18px 18px 6px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.fpanel .bigflyer{display:block;width:100%;flex:1 1 auto;min-height:0;max-height:66vh;object-fit:contain;border-radius:16px;background:#000}
 .fpanel h2{font-size:28px;margin:10px 0 0}.fpanel .fwhen{color:var(--muted);margin:0}
-.fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px}
+.fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px;background:var(--panel);color:var(--ink)}
 .fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
-.fclose{position:absolute;top:22px;right:22px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:26px;line-height:1;z-index:2}
-.tile.sel{outline:4px solid var(--green);outline-offset:2px}
-@media (max-width:1000px){.fpanel{width:52%;min-width:0}}
-@media (max-width:760px){.fpanel{position:fixed;inset:0;width:auto;max-width:none;z-index:45;padding-top:calc(16px + var(--safe-t))}}
+.tile.sel{outline:4px solid var(--sea);outline-offset:2px}
+@media (max-width:760px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 100px;overflow:visible}.fpanel .bigflyer{max-height:70vh}}
 /* Money tab: informal cash drawer and payouts */
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hrow h2{margin:0}
 .btn.sm{padding:8px 12px;font-size:14px}
@@ -140,3 +139,23 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .methods{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
 @media (max-width:760px){.acts4{grid-template-columns:repeat(2,1fr)}}
+
+/* Dark theme (default). Light stays available in Settings. */
+html.dark{--panel:#161d1a;--ink:#e6efeb;--green:#4fbf98;--dark:#0b100e;--sea:#2f7d62;--sea2:#1f2b26;--plum:#e08ab3;--pink:#2a1f26;--line:#2a3631;--muted:#8fa39b;--bad:#ff7a9a;--ok:#5fd3a6}
+html.dark body{background:#0e1412;color:var(--ink)}
+html.dark h1,html.dark h2,html.dark h3{color:#9fe3c9}
+html.dark .tabs,html.dark .cart,html.dark .card,html.dark .sheet,html.dark .search,html.dark .btn.o,html.dark .cats button,html.dark .chip,html.dark .row.pay .amt,html.dark .fpanel{background:var(--panel);color:var(--ink)}
+html.dark .cats button.on,html.dark .chip.on{background:var(--green);color:#06120d;border-color:var(--green)}
+html.dark .btn.main{background:var(--green);color:#06120d}
+html.dark .tabs button.on{background:var(--sea2);color:var(--green)}
+html.dark .toggle{background:#24302b;color:var(--muted)}html.dark .toggle.on{background:var(--green);color:#06120d}
+html.dark .card{box-shadow:none;border:1px solid var(--line)}
+html.dark input,html.dark textarea,html.dark select{background:#0f1613;color:var(--ink);border-color:var(--line)}
+html.dark .veil{background:rgba(0,0,0,.6)}
+html.dark .login img{filter:invert(1)}
+html.dark .sigpad{background:#fff}
+html.dark .tile{box-shadow:none}
+html.dark .flag{background:#3a2a1c;color:#ffd7a8}
+.row.staff .tel{font-weight:700;color:var(--green);text-decoration:none;margin-right:8px;font-size:16px}
+.row.staff .chip{text-decoration:none;color:var(--ink)}
+.grid.narrow .tile{aspect-ratio:3/4}

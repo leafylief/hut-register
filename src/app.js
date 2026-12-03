@@ -1,4 +1,4 @@
-// Hut Register: the staff app for The Hut Warehouse.
+// Requiem: the staff register app for The Hut Warehouse.
 // Sell (tickets, drinks, classes) with a Stripe card reader or cash, run the guest list,
 // check people in, see the night's lineup and crew, and tick off flyering spots.
 // Everything talks to the Hut system's /api/pos API, so it's the same people, tickets,
@@ -17,7 +17,7 @@ const $app = document.getElementById('app');
 const S = {
   server: DEFAULT_SERVER, token: null, tab: 'sell', cat: 'tickets', catalog: null, eventId: null,
   cart: [], customer: null, reader: null, readerBusy: false, guests: [], guestQ: '', show: null, spots: [], flyerBy: '',
-  cartOpen: false, discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null, money: null,
+  cartOpen: false, theme: 'dark', discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null, money: null,
 };
 const money = (c) => '$' + (c / 100).toFixed(2);
 const short = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
@@ -49,17 +49,17 @@ async function api(path, body, method) {
 
 // ---------- icons ----------
 const I = {
-  sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18l-2 12H5z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>',
-  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="18" r="1.5"/></svg>',
+  sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M15 4v2M15 9v2M15 14v2" stroke-dasharray="0"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="5" r="2.2"/><path d="M7.5 7.2v7M7.5 14.2l-3 5.3M7.5 14.2l3 5.3M3.5 10l4-1.2 4 1.2"/><circle cx="16.5" cy="5" r="2.2"/><path d="M16.5 7.2v7M16.5 14.2l-3 5.3M16.5 14.2l3 5.3M12.5 10l4-1.2 4 1.2"/></svg>',
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 12h10"/></svg>',
-  show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+  show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   flyer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
   money: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>',
   vibe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>',
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Sell'], ['list', 'Guest list'], ['scan', 'Check in'], ['show', 'Show'], ['money', 'Money'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['flyer', 'Flyering'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['list', 'Guest list'], ['scan', 'Check in'], ['show', 'Line up'], ['money', 'Cash'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
@@ -80,7 +80,7 @@ function renderLogin() {
   let pin = '';
   const draw = () => {
     $app.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="img/logo-black.svg" alt="" style="height:54px"><h2 style="margin-top:8px">Hut Register</h2><p style="color:var(--muted);margin:0">Enter the door PIN</p>
+      <img src="img/logo-black.svg" alt="" style="height:54px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter the door PIN</p>
       <div class="pin">${Array.from({ length: Math.max(6, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
@@ -137,8 +137,8 @@ const VIEWS = {
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
       <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div></div>
-      ${flyerPanel()}
+      ${S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
+        : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted)">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
@@ -173,7 +173,9 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     return `<div class="page"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div>${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}
-      <div class="hrow" style="margin-top:14px"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div></div>`;
+      <div class="hrow" style="margin-top:14px"><h2>Crew</h2><button class="btn o sm" id="editCrew">Edit crew</button></div><div class="card">${sh.roles.length ? sh.roles.map((r) => `<div class="set"><span class="t" style="width:110px">${esc(r.role)}</span><span>${esc(r.people)}</span></div>`).join('') : '<span style="color:var(--muted)">No crew set for this night.</span>'}</div>
+      <div class="hrow" style="margin-top:14px"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
+      <div class="card">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a><a class="chip" href="sms:${esc(p.phone.replace(/[^\d+]/g, ''))}">Text</a>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div>`;
   },
 
   flyer() {
@@ -187,7 +189,7 @@ const VIEWS = {
 
   money() {
     const m = S.money;
-    if (!m) return `<div class="page"><h2>Money</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
+    if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     return `<div class="page money">
@@ -230,6 +232,7 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
+      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">Loading…</div></div>
       <div class="card"><div class="grp">System</div><p style="word-break:break-all">${esc(S.server)}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id="server">Change</button><button class="btn o" id="refresh">Refresh items</button><button class="btn bad" id="signout">Sign out</button></div></div></div>`;
@@ -249,7 +252,7 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   const ev = document.getElementById('ev'); if (ev) ev.onchange = () => { S.eventId = ev.value; saveP('event', ev.value); render(); loadTab(); };
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
-  on('[data-cat]', (b) => { S.cat = b.dataset.cat; S.flyerFor = null; render(); });
+  on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); });
   on('[data-add]', (b) => addItem(b.dataset.add));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
@@ -265,7 +268,9 @@ function wire() {
   on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = Math.min(20, S.flyerQty + 1); render(); });
   on('#fAdd', () => addFromPanel());
+  on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
+  on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
   on('#editCrew', () => textSheet('Edit crew', 'One role per line: role: names', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
@@ -323,7 +328,7 @@ function addItem(pid) {
     render();
     if (it.needs_person && !S.customer) customerSheet('Token packs need a person, so the tokens land in their wallet.');
   };
-  if (it.flyer) { S.flyerFor = S.flyerFor === it.product_id ? null : it.product_id; S.flyerQty = 1; S.flyerAmt = null; return render(); }
+  if (it.flyer) { if (S.flyerFor === it.product_id) return addFromPanel(); S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
@@ -341,11 +346,14 @@ function addItem(pid) {
 
 // Tickets for a show open the show's flyer in a panel beside the tiles (no popup), big,
 // so staff and the person at the door can see exactly what they're buying.
-function flyerPanel() {
-  const it = S.flyerFor && S.catalog?.items.find((i) => i.product_id === S.flyerFor);
+function flyerPanel(items) {
+  // The poster always fills the space beside the ticket tiles: the tapped show, else tonight's.
+  const shown = items.filter((i) => i.flyer);
+  const it = shown.find((i) => i.product_id === S.flyerFor) || shown.find((i) => i.occurrence_id === S.eventId) || shown[0];
   if (!it) return '';
+  S.flyerFor = it.product_id;
   const slide = it.max_cents && it.max_cents > it.price_cents;
-  return `<section class="fpanel"><button class="fclose" id="fClose" aria-label="Close">×</button>
+  return `<section class="fpanel">
     <img class="bigflyer" src="${esc(it.flyer)}" alt="">
     <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
@@ -364,7 +372,7 @@ function addFromPanel() {
   const k = lineKey(it, it.max_cents ? c : null), ex = S.cart.find((l) => l.key === k);
   if (ex) ex.qty += S.flyerQty;
   else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit: c, qty: S.flyerQty, taxable: it.taxable, price_cents: it.max_cents ? c : null });
-  S.flyerFor = null; S.flyerQty = 1; S.flyerAmt = null; render();
+  S.flyerQty = 1; S.flyerAmt = null; render(); toast('Added');
 }
 
 function discountSheet() {
@@ -636,7 +644,7 @@ async function loadTab() {
   try {
     if (S.tab === 'list') await loadGuests();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
-    if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); render(); }
+    if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
@@ -646,11 +654,17 @@ async function loadTab() {
   } catch (e) { toast(e.message, true); }
 }
 
+function applyTheme() {
+  document.documentElement.classList.toggle('dark', S.theme === 'dark');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.theme === 'dark' ? '#0e1412' : '#18231F');
+}
+
 async function boot() {
   S.server = (await loadP('server')) || DEFAULT_SERVER;
   S.token = (await loadP('token')) || null;
   S.eventId = (await loadP('event')) || null;
   S.flyerBy = (await loadP('flyerBy')) || '';
+  S.theme = (await loadP('theme')) || 'dark'; applyTheme();
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }

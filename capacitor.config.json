@@ -1,6 +1,6 @@
 {
   "appId": "com.thehutwarehouse.register",
-  "appName": "Hut Register",
+  "appName": "Requiem",
   "webDir": "www",
   "ios": { "contentInset": "never", "backgroundColor": "#18231F" },
   "android": { "backgroundColor": "#18231F" },
