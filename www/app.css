@@ -10,8 +10,18 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 /* top bar */
 .top{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) 16px 10px;background:var(--dark);color:#e8f4ef}
 .top img{height:30px}
-.top .ev{flex:1;min-width:0}
-.top select{width:100%;max-width:420px;background:#24332d;color:#e8f4ef;border:1px solid #33463f;border-radius:10px;padding:8px 10px}
+.top .ev{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;color:#e8f4ef;font-size:17px;font-weight:600}
+.top .ev img{height:40px;width:30px;object-fit:cover;border-radius:5px}
+.top .ev span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .ev small{display:block;font-size:12px;font-weight:500;opacity:.65}
+.evstrip{display:flex;gap:10px;overflow-x:auto;padding:2px 0 12px;margin-bottom:4px}
+.evcard{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:12px;padding:4px;border:2px solid transparent;color:var(--ink)}
+.evcard img,.evcard .noimg{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--line)}
+.evcard small{font-size:12px;color:var(--muted)}.evcard.on{border-color:var(--green)}.evcard.on small{color:var(--green);font-weight:700}
+.evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;max-height:70vh;overflow-y:auto}
+.evgrid .evcard{width:auto}.evgrid .evcard b{font-size:13px;text-align:center;line-height:1.2}
+.hrow h3{margin:0;font-size:18px}.vias{display:flex;gap:6px;flex-wrap:wrap}
+.via{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink)}
+.via.v-cash{background:#2f6b4f;color:#fff}.via.v-card,.via.v-pos{background:#3b5c99;color:#fff}.via.v-venmo{background:#3d95ce;color:#fff}.via.v-zelle{background:#6d1ed4;color:#fff}.via.v-online{background:#8a5a2b;color:#fff}.via.v-comp{background:#777;color:#fff}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;background:#24332d;color:#cfe8de;white-space:nowrap}
 .pill.on{background:var(--sea);color:var(--green)}.pill.warn{background:#5a2c3c;color:#ffd9e5}
 .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
