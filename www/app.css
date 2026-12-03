@@ -181,3 +181,5 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .evpicked em{font-style:normal;color:var(--green);font-weight:700;padding:0 8px}
 .pkclass{margin-bottom:10px}.pkc{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-align:left;font-size:16px}
 .pkc img{width:44px;height:58px;object-fit:cover;border-radius:8px}
+
+.tile .nm.packn{font-size:44px;line-height:1;font-family:'Cormorant Garamond',serif;font-weight:700}

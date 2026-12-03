@@ -127,7 +127,8 @@ function tile(it) {
     ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
-    <span class="shade"><div class="nm">${esc(it.event && it.kind === 'ticket' ? it.event : label)}</div><div class="pr">${it.event && it.kind === 'ticket' ? esc(label) + ' · ' : ''}${price}</div></span></button>`;
+    ${it.kind === 'pack' && it.token_qty ? `<span class="shade"><div class="nm packn">${it.token_qty}</div><div class="pr">${price} · ${short(Math.round(it.price_cents / it.token_qty))} each</div></span>`
+      : `<span class="shade"><div class="nm">${esc(it.event && it.kind === 'ticket' ? it.event : label)}</div><div class="pr">${it.event && it.kind === 'ticket' ? esc(label) + ' · ' : ''}${price}</div></span>`}</button>`;
 }
 // Classes: pick the class, then the date.
 function classGroups(list) {
