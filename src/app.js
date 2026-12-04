@@ -470,21 +470,25 @@ const VIEWS = {
 const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
 function ticketTotals() {
+  // One row of big buttons: ticket sales, cash, online, door sales, guests who came in, total dancers. Tap one for the names.
   const g = S.guests || [], b = S.bookings || [];
-  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0, in: !!x.checked_in_at })),
-    ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0, in: !!x.checked_in_at }))];
-  const sum = (f) => rows.filter(f).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
-  const all = sum(() => true), online = sum((r) => payLabel(r.via) === 'Online'), person = sum((r) => payLabel(r.via) !== 'Online');
-  const by = {}; rows.filter((r) => payLabel(r.via) !== 'Online').forEach((r) => { const k = payLabel(r.via); by[k] = by[k] || { n: 0, c: 0 }; by[k].n += r.qty; by[k].c += r.cents; });
-  const list = g.filter((x) => x.grp !== 'tickets'), guests = list.reduce((n, x) => n + 1 + (x.plus || 0), 0);
-  const inn = g.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0) + b.filter((x) => x.checked_in_at).length;
-  const cash = by.Cash || { n: 0, c: 0 };
-  const v = (o) => `${o.n}${o.c ? ` · ${money(o.c)}` : ''}`;
-  const line = (l, val, cls = '') => `<div class="mline${cls}"><span>${l}</span><span>${val}</span></div>`;
+  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ name: x.name, via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0, in: !!x.checked_in_at })),
+    ...b.map((x) => ({ name: x.name || 'Walk up', via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0, in: !!x.checked_in_at }))];
+  const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', door: (r) => !['Cash', 'Online'].includes(payLabel(r.via)) };
+  const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
+  const came = g.filter((x) => x.grp !== 'tickets' && (x.checked_in_at || x.plus_in));
+  const guests = came.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
+  const all = sum('all'), open = S.tsOpen;
+  const box = (k, label, o) => `<button class="${open === k ? 'on' : ''}" data-ts="${k}"><b>${o.n}</b>${label}${o.c ? `<small>${money(o.c)}</small>` : '<small>&nbsp;</small>'}</button>`;
+  const nameRow = (r) => `<div class="tsn"><span>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</span><span>${payLabel(r.via)}${r.cents ? ' · ' + money(r.cents) : ''}${r.in ? ' · in' : ''}</span></div>`;
+  const guestRow_ = (x) => `<div class="tsn"><span>${esc(x.name)}${x.plus_in ? ' +' + x.plus_in : ''}</span><span>${esc({ permanent: 'Requiem crew', crew: 'Crew', friends: 'Friends', guests: 'Guests' }[x.grp] || x.grp)}</span></div>`;
+  let detail = '';
+  if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
+  if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
+  if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
   return `<div class="card tsales"><div class="hrow"><h2>Ticket sales</h2></div>
-    <div class="tsbig"><div><b>${all.n}</b>tickets</div><div><b>${all.c ? money(all.c) : '—'}</b>ticket money</div><div><b>${guests}</b>guests</div><div><b>${all.n + guests}</b>total expected</div><div><b>${inn}</b>in the door</div></div>
-    <div class="tscols"><div>${line('Online', v(online))}${line('In person', v(person))}${Object.entries(by).map(([k, o]) => line('&nbsp;&nbsp;' + k, v(o), ' sub')).join('')}</div>
-    <div>${line('Cash tickets', v(cash))}${line('Cash share of tickets', all.n ? Math.round((cash.n / all.n) * 100) + '%' : '—')}${line('Guest list', guests)}${line('Tickets plus guests', all.n + guests)}</div></div></div>`;
+    <div class="tsrow">${box('all', 'ticket sales', all)}${box('cash', 'cash', sum('cash'))}${box('online', 'online', sum('online'))}${box('door', 'door sales', sum('door'))}${box('guests', 'guests', { n: guests, c: 0 })}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total dancers<small>&nbsp;</small></button></div>
+    ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 function paidRow(p) {
@@ -574,6 +578,7 @@ function wire() {
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
   on('#charge', () => needPerson(() => charge(tipNow())));
+  on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   on('[data-tipp]', (b) => { S.tipPct = +b.dataset.tipp; S.tipC = 0; render(); });
   on('#tipCustom', () => amountSheet('Custom tip', S.tipC || 0, async (c) => { S.tipC = c; S.tipPct = 0; render(); }));
   // guest list
