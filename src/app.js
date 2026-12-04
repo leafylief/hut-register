@@ -147,7 +147,7 @@ function addRoleSheet() {
 }
 function assignCrew(pre) {
   let role = pre || ROLES[0]; const picked = new Set();
-  sheet(`<h2>Assign</h2><label>Role</label><div class="prow" id="arR"></div><label>Who</label><div class="prow" id="arN"></div>
+  sheet(`<h2>${pre ? esc(pre) : 'Assign'}</h2>${pre ? '' : '<label>Role</label>'}<div class="prow" id="arR"${pre ? ' style="display:none"' : ''}></div>${pre ? '' : '<label>Who</label>'}<div class="prow" id="arN"></div>
     <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
     const draw = () => {
@@ -188,18 +188,21 @@ function assignSheet(i) {
 }
 
 async function saveLineup(list) {
-  const text = list.map((r) => [r.stage || 'Main', r.time_label || '', r.dj].join(' | ')).join('\n');
+  const text = list.map((r) => [r.stage || 'Inside', r.time_label || '', r.dj].join(' | ')).join('\n');
   S.show = await api('show/' + S.eventId, { lineup: text || ' ' }); S.money = null; render();
 }
 function setSheet(i) {
-  const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Main', time_label: '', dj: '' } : list[i];
+  const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Inside', time_label: '', dj: '' } : list[i];
+  let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
-  sheet(`<h2>${i == null ? 'Add a DJ' : 'Edit DJ'}</h2><label>DJ</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><input id="ss" value="${esc(cur.stage)}" style="${inp}"><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
+  sheet(`<h2>${i == null ? 'Add a DJ' : 'Edit DJ'}</h2><label>DJ</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
+    const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
+    drawSt();
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-rm]')?.addEventListener('click', async () => { list.splice(i, 1); close(); await saveLineup(list); });
     v.querySelector('[data-ok]').onclick = async () => {
-      const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage: v.querySelector('#ss').value.trim() || 'Main', time_label: v.querySelector('#st').value.trim().replace(/[|,]/g, ' ') };
+      const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage, time_label: v.querySelector('#st').value.trim().replace(/[|,]/g, ' ') };
       if (!r.dj) return toast('Add a name', true);
       if (i == null) list.push(r); else list[i] = r; close(); try { await saveLineup(list); } catch (e) { toast(e.message, true); }
     };
@@ -332,8 +335,8 @@ const VIEWS = {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>`}
-      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
+      ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}${S.catalog?.past?.length ? '<button id="pastBtn" class="btn o pastbtn2">Past shows</button>' : ''}</div>${flyerPanel(items)}</div>`
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
@@ -385,7 +388,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span class="djs">${String(s.dj || '').split(/\s+b2b\s+|\s*&\s*|\s*,\s*/i).filter(Boolean).map((n) => `<span class="dj1">${esc(n)}</span>`).join('')}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}${sh.lineup.some((o, j) => j !== i && o.stage === s.stage && o.time_label && o.time_label === s.time_label) ? ' <small class="b2b">b2b</small>' : ''}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
 </div>
@@ -408,20 +411,19 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     return `<div class="page money">
-      <div class="mleft"><div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
+      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
-      ${ticketTotals()}</div>
       <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(p.role || '')}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
           ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : `<button class="toggle" data-ppay="${p.id}" ${p.amount_cents ? '' : 'disabled'}>Pay</button>`}</div>`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
         ${m.suggest.map((x, i) => /^(dj|door)/i.test(x.role) ? `<div class="row pay"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
-        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div></div>`;
+        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div>`;
   },
 
   vibe() {
@@ -469,7 +471,7 @@ const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', online: 'Online', venmo: 
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
 function ticketTotals() {
   const g = S.guests || [], b = S.bookings || [];
-  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: 0, in: !!x.checked_in_at })),
+  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0, in: !!x.checked_in_at })),
     ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0, in: !!x.checked_in_at }))];
   const sum = (f) => rows.filter(f).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
   const all = sum(() => true), online = sum((r) => payLabel(r.via) === 'Online'), person = sum((r) => payLabel(r.via) !== 'Online');
@@ -1035,7 +1037,7 @@ async function pastNumbers(e) {
   if (!e) return;
   let j; try { j = await api('door/guests', { occurrence_id: e.id }); } catch (x) { return toast(x.message, true); }
   const g = j.guests || [], b = j.bookings || [];
-  const paid = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: 0 })), ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+  const paid = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
   const by = {}; paid.forEach((p) => { const k = payLabel(p.via); by[k] = by[k] || { n: 0, c: 0 }; by[k].n += p.qty; by[k].c += p.cents; });
   const sold = paid.reduce((n, p) => n + p.qty, 0), gross = paid.reduce((n, p) => n + p.cents, 0);
   const list = g.filter((x) => x.grp !== 'tickets'), heads = list.reduce((n, x) => n + 1 + (x.plus || 0), 0);
