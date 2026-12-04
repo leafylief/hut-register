@@ -102,7 +102,7 @@ function renderLogin() {
 
 // ---------- crew roles ----------
 // The usual jobs on a show night. Roles added with Edit roles show up too.
-const ROLES = ['Door', 'Security', 'Promotion'];
+const ROLES = ['Producer', 'Door', 'Security', 'Promotion'];
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
 function peopleFor(role) { const r = String(role || ''); if (/^dj/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
@@ -230,9 +230,10 @@ function classStage(items) {
     return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
   const oneBody = `<p class="fwhen">Pick a date, or sell one token to use later</p><div class="dates" style="margin:6px 0 12px">${dates}${one ? `<button class="datechip tokenchip${inSale(one.product_id) ? ' on' : ''}" data-cpack="${one.product_id}"><b>Token for later</b><small>${money(one.price_cents)}${inSale(one.product_id) ? ' · ' + inSale(one.product_id) + ' in sale' : ''}</small></button>` : ''}</div>`;
   const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
+  S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
   return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
-    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<h2>${esc(cur.title)}</h2>
+    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2><button class="btn o" id="classIn" style="margin-left:auto">Check in</button></div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}</section></div>`;
 }
@@ -279,7 +280,7 @@ const VIEWS = {
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
       : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
-    return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
@@ -302,7 +303,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
+    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${[...r.people, ''].map((n, j) => `<select class="rsel" data-ri="${i}" data-pj="${j}">${staffOpts(n, j === r.people.length, r.role)}</select>`).join('')}</span></div>`).join('')}</div>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
@@ -403,6 +404,7 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn', () => pastPicker());
+  on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
@@ -447,10 +449,10 @@ function wire() {
   on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
-  on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { S.money = await api('payout/' + b.dataset.pamt, { amount_cents: c }); render(); }));
+  on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
   on('[data-ppay]', (b) => paySheet(S.money.payouts.find((p) => p.id === b.dataset.ppay)));
   on('[data-punpay]', async (b) => { S.money = await api('payout/' + b.dataset.punpay, { paid: false }); render(); });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; amountSheet('Amount to pay ' + x.name, 0, async (c) => { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
   on('[data-psug]', async (b) => { const x = S.money.suggest[+b.dataset.psug]; try { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role }); render(); } catch (e) { toast(e.message, true); } });
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
@@ -634,7 +636,7 @@ function amountSheet(title, cents, save, extra = '') {
   sheet(`<h2>${esc(title)}</h2><input id="as" inputmode="decimal" placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:12px">${extra}
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
-    v.querySelector('[data-ok]').onclick = async () => { const c = dollars(i.value); if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); } };
+    v.querySelector('[data-ok]').onclick = async () => { const c = i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); } };
   });
 }
 function drawerSheet(kind) {
@@ -658,11 +660,11 @@ function paySheet(p) {
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
 // everyone else from the staff list. Anyone else can be typed in.
-const PAY_ROLES = ['DJs', 'Door', 'Security', 'Promotion'];
-async function personPaySheet() {
+const PAY_ROLES = ['DJs', 'Producer', 'Door', 'Security', 'Promotion'];
+async function personPaySheet(preRole) {
   if (!S.show || S.show.occ !== S.eventId) { try { S.show = { ...(await api('show/' + S.eventId)), occ: S.eventId }; } catch {} }
   if (!S.info) { try { S.info = await api('info'); } catch {} }
-  let role = 'DJs', name = '';
+  let role = preRole || 'DJs', name = '';
   const namesFor = (r) => peopleFor(r);
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
   sheet(`<h2>Pay in cash</h2><label>Role</label><div class="prow" id="rRow"></div>
@@ -691,9 +693,9 @@ async function personPaySheet() {
 // A pack needs a person before paying, so the tokens have a wallet. Asked at checkout, then pay goes on.
 function needPerson(then) {
   if (!S.cart.some((l) => l.needs_person) || S.customer) return then();
-  customerSheet('Who is this pack for? The tokens go in their wallet.', then);
+  customerSheet('Who are these tokens for? New people need a name, phone and email so their tokens are tracked.', then, true);
 }
-function customerSheet(note, then) {
+function customerSheet(note, then, strict) {
   sheet(`<h2>Customer</h2>${note ? `<p style="color:var(--muted);margin:0">${esc(note)}</p>` : ''}
     <label>Search people</label><input id="cq" placeholder="Name, phone or email" autocomplete="off"><div id="cres"></div>
     <div class="grp" style="margin-top:14px">Or add someone new</div>
@@ -709,6 +711,7 @@ function customerSheet(note, then) {
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = () => {
       const c = { name: v.querySelector('#cn').value.trim(), phone: v.querySelector('#cp').value.trim(), email: v.querySelector('#ce').value.trim() };
+      if (strict && (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email))) return toast('Add their name, a 10 digit phone and an email', true);
       if (!c.name && !c.phone && !c.email) return toast('Add a name, phone or email', true);
       S.customer = c; close(); render(); then?.();
     };
@@ -790,6 +793,38 @@ function drinkRows(items) {
   const row = (it) => { const n = it.name; if (/coconut/i.test(n)) return 1; for (let i = 0; i < DRINK_ROWS.length; i++) if (DRINK_ROWS[i].test(n)) return i; return 3; };
   const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
   return `<div class="grid drows">${rows.filter((r) => r.length).map((r) => `<div class="drow">${r.map(tile).join('')}</div>`).join('')}</div>`;
+}
+// Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
+function classCheckin(occId) {
+  const g = S.curClass; if (!g) return;
+  const now = Date.now() - 3 * 3600e3, dates = g.dates;
+  const occ = occId || (dates.find((d) => Date.parse(d.starts_at) >= now) || dates[dates.length - 1])?.occurrence_id;
+  sheet(`<h2>Check in · ${esc(g.title)}</h2><div class="dates" style="margin:4px 0 10px">${dates.map((d) => `<button class="datechip${d.occurrence_id === occ ? ' on' : ''}" data-cio="${d.occurrence_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>
+    <div id="ciroster"><p style="color:var(--muted)">Loading…</p></div>
+    <label>Find someone with tokens</label><input id="ciq" placeholder="Name, phone or email" autocomplete="off"><div id="cires"></div>
+    <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelectorAll('[data-cio]').forEach((b) => b.onclick = () => { close(); classCheckin(b.dataset.cio); });
+    const roster = async () => {
+      const j = await api('door/guests', { occurrence_id: occ }).catch(() => ({ bookings: [] }));
+      const bk = j.bookings || [];
+      v.querySelector('#ciroster').innerHTML = `<div class="grp">${bk.length} booked · ${bk.filter((b) => b.checked_in_at).length} here</div>` + (bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}" style="width:100%;text-align:left"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet.</p>');
+      v.querySelectorAll('[data-cib]').forEach((b) => b.onclick = async () => { if (b.classList.contains('isin')) return; try { await api('door/checkin', { booking_id: b.dataset.cib }); roster(); } catch (e) { toast(e.message, true); } });
+    };
+    roster();
+    let t; const q = v.querySelector('#ciq');
+    q.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+      if (q.value.trim().length < 2) return (v.querySelector('#cires').innerHTML = '');
+      const j = await api('door/search', { q: q.value }).catch(() => ({ results: [] }));
+      v.querySelector('#cires').innerHTML = j.results.map((c) => `<button class="row tapin" data-cic="${c.id}" style="width:100%;text-align:left"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')} · ${c.balance} token${c.balance === 1 ? '' : 's'}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div></button>`).join('') || '<p style="color:var(--muted)">No one found.</p>';
+      v.querySelectorAll('[data-cic]').forEach((b) => b.onclick = async () => {
+        const j2 = await api('door/checkin', { customer_id: b.dataset.cic, occurrence_id: occ, idem: 'ci_' + b.dataset.cic + '_' + occ }).catch((e) => ({ error: e.message }));
+        if (j2.error) return toast(j2.error, true);
+        toast(`${j2.customer?.name || 'Checked in'}${j2.balance != null ? ' · ' + j2.balance + ' tokens left' : ''}`);
+        q.value = ''; v.querySelector('#cires').innerHTML = ''; roster();
+      });
+    }, 250); };
+  });
 }
 function pastPicker() {
   const card = (e) => `<button class="evcard" data-past="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
