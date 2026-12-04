@@ -42,8 +42,8 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .grid{flex:1;overflow-y:auto;padding:4px 14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-content:start}
 .tile{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--green);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(31,95,79,.12);transition:transform .08s}
 .tile:active{transform:scale(.96)}
-.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.tile .shade{position:absolute;inset:auto 0 0 0;padding:28px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.tile img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover}
+.tile .shade{position:absolute;top:auto;right:0;bottom:0;left:0;padding:28px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
 .tile .nm{font-weight:600;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tile .pr{font-size:12px;opacity:.9;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .ini{position:absolute;top:12px;left:12px;font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:700;opacity:.9}
 .tile .when{position:absolute;top:8px;right:8px;font-size:11px;font-weight:600;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px}
@@ -86,7 +86,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .toggle{padding:7px 12px;border-radius:10px;font-size:13px;font-weight:600;background:var(--sea2);color:var(--muted)}.toggle.on{background:var(--green);color:#fff}
 
 /* sheets */
-.veil{position:fixed;inset:0;background:rgba(15,25,21,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.veil{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,25,21,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
 .sheet{background:#fff;border-radius:24px;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .sheet h2{font-size:30px;margin-bottom:8px}
 .sheet label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
@@ -103,7 +103,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .toast.bad{background:var(--bad)}
 
 @media (max-width:760px){
-  .cart{display:none}.cart.open{display:flex;position:fixed;inset:0;max-width:none;width:auto;z-index:40;padding-top:var(--safe-t)}
+  .cart{display:none}.cart.open{display:flex;position:fixed;top:0;right:0;bottom:0;left:0;max-width:none;width:auto;z-index:40;padding-top:var(--safe-t)}
   .mini-cart{display:flex;position:fixed;left:12px;right:12px;bottom:calc(76px + var(--safe-b));z-index:30}
   .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));padding-bottom:90px}
   .tabs button span{font-size:11px}
@@ -125,7 +125,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .waiver .acts{display:flex;gap:8px;margin-top:14px}.waiver .acts .btn{flex:1}
 /* Tickets: the poster fills the space beside the ticket tiles, no popup */
 .stage{flex:1;min-height:0;display:flex}
-.grid.narrow{flex:0 0 auto;width:clamp(170px,30%,330px);grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
+.grid.narrow{flex:0 0 auto;width:30%;width:clamp(170px,30%,330px);grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
 .fpanel{flex:1;min-width:0;padding:4px 18px 18px 6px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .fpanel .bigflyer{display:block;width:100%;flex:1 1 auto;min-height:0;max-height:66vh;object-fit:contain;border-radius:16px;background:#000}
 .fpanel h2{font-size:28px;margin:10px 0 0}.fpanel .fwhen{color:var(--muted);margin:0}
@@ -186,7 +186,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .set .t:empty{display:none}
 
 .showcols{display:flex;gap:18px;align-items:flex-start;padding-left:16px}.showcols .page{flex:1;min-width:0}
-.showflyer{flex:0 0 clamp(220px,30%,420px);position:sticky;top:12px;margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.showflyer{flex:0 0 30%;flex:0 0 clamp(220px,30%,420px);position:sticky;top:12px;margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:14px}
 .showflyer img,.showflyer .noimg{width:100%;border-radius:16px;object-fit:contain;max-height:72vh;background:#000}
 .showflyer .noimg{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:var(--line)}
 @media (max-width:760px){.showcols{flex-direction:column;padding:0}.showflyer{position:static;width:100%;padding:0 16px;flex:none}}
@@ -227,7 +227,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 
 .rolerow .rppl{flex-direction:column;align-items:stretch;flex:1}.rsel{width:100%;padding:8px 10px;border-radius:10px;font-size:15px}
 
-.showflyer.small{flex:0 0 clamp(150px,18%,240px)}
+.showflyer.small{flex:0 0 18%;flex:0 0 clamp(150px,18%,240px)}
 
 .row.tapin{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-height:52px;border-radius:10px;padding-left:8px;padding-right:8px}
 .row.tapin:active{background:var(--sea2)}.row.tapin .pl{color:var(--muted);font-weight:500}
@@ -292,7 +292,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cats .pastbtn{margin-left:auto;font-size:12px;padding:6px 12px;opacity:.75;background:transparent;border:1px solid var(--line)}
 .pastnum{display:flex;gap:16px;align-items:flex-start}.pastnum img{width:120px;border-radius:10px;flex:none}.pastnum>div{flex:1}
 
-.grid.drows{display:flex;flex-direction:column;gap:14px}.drow{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.grid.drows{display:flex;flex-direction:column;gap:14px}.drow{flex:0 0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 
 .cipage{flex:1;overflow-y:auto;padding:6px 16px 30px;display:flex;flex-direction:column;gap:12px}
 .cihead{display:flex;gap:16px;align-items:flex-start}.cihead>img{width:96px;height:96px;object-fit:cover;border-radius:14px;flex:none}.cihead>div:nth-child(2){flex:1;min-width:0}.cihead h2{margin:0 0 6px}
@@ -363,10 +363,10 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .stage>.cipage .cicols{grid-template-columns:1fr}.stage>.cipage .cidates{flex-wrap:wrap;overflow:visible}.stage>.cipage .cigrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage>.cipage .cicols .card .hrow{flex-wrap:nowrap}.stage>.cipage .cicols h3{white-space:nowrap}
 .row.pay.paid{background:var(--sea2);border-radius:12px;padding-left:8px;padding-right:8px}.row.pay.paid b{text-decoration:none}
 .tstage .tleft{flex:none;display:flex;flex-direction:column;gap:12px;padding:4px 0 12px 16px}.tstage .tleft .pastbtn2{width:100%}
-.tstage .tleft{width:clamp(150px,18vw,240px)}.tstage .tleft .showflyer{flex:none;width:100%;margin-top:4px;position:static}.showflyer img{background:transparent}
+.tstage .tleft{width:18vw;width:clamp(150px,18vw,240px)}.tstage .tleft .showflyer{flex:none;width:100%;margin-top:4px;position:static}.showflyer img{background:transparent}
 .pastfly{width:160px;border-radius:12px;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--green)}
 .pastbtn2.tilesize{grid-column:auto;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:16px}
-.grid.narrow.tcol{width:clamp(140px,16vw,200px);grid-template-columns:1fr}.tcol .pastbtn2{padding:10px 8px;font-size:14px;border-radius:12px;width:100%}
+.grid.narrow.tcol{width:16vw;width:clamp(140px,16vw,200px);grid-template-columns:1fr}.tcol .pastbtn2{padding:10px 8px;font-size:14px;border-radius:12px;width:100%}
 .tipsum{text-align:center;margin:6px 0 4px}.tipsum .big-total{font-size:44px;line-height:1.1;margin:0}.tipline{color:var(--muted);font-size:15px;margin-top:4px}.tipgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.tipb b{font-size:18px}
 .billgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.billgrid button{padding:14px 4px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:17px}.billgrid button.on{border-color:var(--green);color:var(--green)}
 .change{font-size:20px;font-weight:700;color:var(--green);margin-top:10px;text-align:center}
@@ -383,7 +383,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 
 .row.pay .paybtn{min-width:0;padding:6px 14px;font-size:14px}
 .row.pay .paybtn.open{background:var(--green);color:#06120d;border-color:var(--green)}
-.paydrawer{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center;padding:12px 14px;margin:2px 0 10px;border-radius:14px;background:color-mix(in srgb,var(--green) 8%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
+.paydrawer{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center;padding:12px 14px;margin:2px 0 10px;border-radius:14px;background:rgba(127,127,127,.08);background:color-mix(in srgb,var(--green) 8%,transparent);border:1px solid var(--line);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
 .paydrawer .pdamt{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel)}
 .paydrawer .pdamt span{color:var(--muted);font-weight:700}
 .paydrawer .pdamt input{border:0;background:transparent;color:inherit;font-size:18px;font-weight:700;width:100%;padding:9px 0;outline:none}
@@ -426,10 +426,11 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .fpanel.noflyer>.dates>* small,.fpanel.noflyer>.dates>* span{font-size:11px}
 
 /* Customer facing tip screen */
-.custscreen{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,var(--sea2),var(--pink));display:flex;flex-direction:column;animation:fadein .15s}
+.custscreen{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:linear-gradient(160deg,var(--sea2),var(--pink));display:flex;flex-direction:column;animation:fadein .15s}
 .custscreen .cstaff{display:flex;justify-content:space-between;padding:16px 20px}
 .custscreen .cstaff button{font-size:14px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:10px;border:1px solid var(--line)}
 .custscreen .cstaff button.on{background:var(--green);color:#06120d;border-color:var(--green)}
+.custscreen .cstaff .testflag{font-size:13px;font-weight:700;color:#ffb86b;border:1px solid #ffb86b;border-radius:10px;padding:8px 12px;letter-spacing:.02em}
 .custscreen .cbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 60px 60px;max-width:860px;margin:0 auto;width:100%;box-sizing:border-box}
 .custscreen .csub{margin:0;color:var(--muted);font-size:16px}
 .custscreen .ctotal{font-size:64px;font-weight:800;line-height:1;color:var(--ink)}
@@ -509,7 +510,7 @@ html.blue .custscreen{background:#0a1124}
 .glrow.many .plusbtn{flex:1 1 0;height:34px}
 .plusbtn.pluscount{width:64px}
 /* Check in: the class column hugs its tile, and the date row wraps instead of pushing the page sideways */
-.stage>.grid.narrow:not(.tcol){width:clamp(150px,15vw,190px);grid-template-columns:1fr}
+.stage>.grid.narrow:not(.tcol){width:15vw;width:clamp(150px,15vw,190px);grid-template-columns:1fr}
 .cipage{min-width:0}
 .cihead{flex-wrap:wrap}
 .cihead>div:first-child{flex:1 1 420px;min-width:0}
@@ -546,3 +547,13 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 @media (max-width:700px){.paysc .cpaywrap{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:22px;padding:0 18px 24px;overflow-y:auto}.paysc .cright{order:-1;flex:none;max-width:none;width:100%}.paysc .cpaywrap.two>.cetq2{flex:none;max-width:none;width:100%}.paysc .cetq2 h2{font-size:24px}.paysc .cetq2 .etq{font-size:16px}.paysc .cetq2 .etqfoot{font-size:17px}.custscreen .ctotal{font-size:48px}.custscreen.welcome h2{font-size:32px}.custscreen .cbody{padding:0 20px 30px}}
 .page.money.refunds .card{display:flex;flex-direction:column;min-height:0;max-height:100%}.page.money.refunds .refrow{gap:8px;align-items:center}.page.money.refunds .refrow.gone .n{opacity:.5}.page.money.refunds .refrow .btn.sm{flex:none}.btn.sm{padding:8px 14px;font-size:14px}.card.drawer .hrow #refOpen{margin-left:auto}
 .page.money.refunds{display:block!important}.page.money.refunds>.card{max-width:760px}
+
+/* Older Android tablets ship a web engine without aspect-ratio, which squashed the photo tiles and
+   flyers into thin slivers. These give them the same shapes the old way. */
+@supports not (aspect-ratio:1){
+.tile{padding:0}.tile::before{content:"";display:block;padding-top:100%}
+.grid.narrow .tile::before{padding-top:133.333%}
+.pastbtn2.tilesize{min-height:180px}
+.showflyer .noimg{min-height:240px}
+.evcard .noimg{padding-top:133.333%;height:0}
+}

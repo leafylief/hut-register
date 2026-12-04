@@ -11,7 +11,8 @@ import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning';
 
 const NATIVE = Capacitor.isNativePlatform();
 // In a browser the register talks to the site it was opened from; the installed app starts on the test site.
-const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : 'https://hut-test.lief-darling.workers.dev';
+// The installed app starts on the live site. The test site is picked by hand in Settings, System.
+const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : 'https://thehutwarehouse.com';
 const $app = document.getElementById('app');
 
 // ---------- state ----------
@@ -254,7 +255,7 @@ function tile(it) {
   const price = it.max_cents ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents);
   const label = it.event && it.kind !== 'pack' ? it.name.replace(it.event + ' · ', '') : it.name;
   const pic = it.image || it.flyer;
-  return `<button class="tile${S.flyerFor === it.product_id ? ' sel' : ''}" data-add="${it.product_id}" style=""${pic ? '' : `background:${color(it.name)}`}">
+  return `<button class="tile${S.flyerFor === it.product_id ? ' sel' : ''}" data-add="${it.product_id}" ${pic ? '' : ` style="background:${color(it.name)}"`}>
     ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
@@ -482,7 +483,7 @@ const VIEWS = {
         <button class="btn o sm" id="pingNow">Check again</button></div>
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
-        ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
+        ${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
       <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
@@ -1174,7 +1175,7 @@ async function payScreen() {
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         <button class="csmall" data-ck>Type card</button>`;
-    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button></div>
+    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${S.server.includes('hut-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
@@ -1461,7 +1462,9 @@ function serverSheet() {
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     v.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => (v.querySelector('#srv').value = b.dataset.s));
     v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = async () => { S.server = v.querySelector('#srv').value.replace(/\/+$/, ''); await saveP('server', S.server); S.token = null; await saveP('token', ''); close(); render(); };
+    v.querySelector('[data-ok]').onclick = async () => { const was = S.server; S.server = v.querySelector('#srv').value.replace(/\/+$/, ''); await saveP('server', S.server); S.token = null; await saveP('token', ''); close();
+      if (NATIVE && terminalReady && was !== S.server) { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; toast('Close Requiem all the way and open it again before using the card reader.', true); }
+      render(); };
   });
 }
 
@@ -1501,9 +1504,16 @@ async function search(q) {
 }
 
 // ---------- reader ----------
-let terminalReady = false;
-async function setupTerminal() {
-  if (!NATIVE || terminalReady) return;
+// The Stripe card reader library starts once per app launch and can't change modes after that.
+// Test mode there means a pretend reader (no card is ever read), so it's only turned on when someone
+// picks "Use a test reader". Finding the real M2 always starts it in real mode, on either site.
+let terminalReady = false, terminalSim = null, terminalServer = null;
+async function setupTerminal(simulated = false) {
+  if (!NATIVE) return;
+  if (terminalReady) {
+    if (terminalSim !== simulated || terminalServer !== S.server) throw new Error('Close Requiem all the way and open it again, then connect the reader.');
+    return;
+  }
   await StripeTerminal.addListener(TerminalEventsEnum.RequestedConnectionToken, async () => {
     try { const j = await api('connection_token', {}); await StripeTerminal.setConnectionToken({ token: j.secret }); }
     catch (e) { toast('Reader sign in failed: ' + e.message, true); }
@@ -1512,19 +1522,21 @@ async function setupTerminal() {
   await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader) { S.reader.battery = b.level; } });
   await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
   // Test mode follows the server: a test key means simulated readers are available.
-  await StripeTerminal.initialize({ isTest: S.server.includes('hut-test') });
-  terminalReady = true;
+  await StripeTerminal.initialize({ isTest: !!simulated });
+  terminalReady = true; terminalSim = !!simulated; terminalServer = S.server;
 }
 async function connectReader(simulated) {
   try {
-    await setupTerminal();
+    if (simulated && !S.server.includes('hut-test')) return toast('The test reader only works on the test site.', true);
+    await setupTerminal(simulated);
     const loc = (await api('location')).location;
     toast(simulated ? 'Starting the test reader…' : 'Looking for readers. Turn the reader on.');
     const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: simulated ? 0 : 6000 });
     if (!readers?.length) return toast('No reader found. Is it on and charged?', true);
-    const r = readers[0];
+    const r = readers.find((x) => !!x.simulated === !!simulated) || readers[0];
+    if (!!r.simulated !== !!simulated) return toast(simulated ? 'No test reader found.' : 'Only a pretend reader showed up. Close Requiem all the way, open it again and find the reader.', true);
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
-    S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel };
+    S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: !!simulated };
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected');
   } catch (e) { toast(e.message || 'Could not connect the reader', true); }
@@ -1601,6 +1613,6 @@ async function boot() {
   if (!S.token) { try { const j = await api('login', { pin: '' }); if (j.token) { S.token = j.token; await saveP('token', j.token); } } catch {} }
   if (!S.token) return render();
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
-  if (NATIVE) setupTerminal().catch((e) => toast('Card reader setup: ' + e.message, true));
+  if (NATIVE && !S.server.includes('hut-test')) setupTerminal(false).catch((e) => toast('Card reader setup: ' + e.message, true));
 }
 boot();
