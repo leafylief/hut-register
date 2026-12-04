@@ -488,7 +488,7 @@ function ticketTotals() {
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
   return `<div class="card tsales"><div class="hrow"><h2>Ticket sales</h2></div>
-    <div class="tsrow">${box('all', 'ticket sales', all)}${box('cash', 'cash', sum('cash'))}${box('online', 'online', sum('online'))}${box('door', 'door sales', sum('door'))}${box('guests', 'guests', { n: guests, c: 0 })}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total dancers<small>&nbsp;</small></button></div>
+    <div class="tsrow">${box('all', 'ticket sales', all)}${box('cash', 'cash', sum('cash'))}${box('online', 'online sales', sum('online'))}${box('door', 'door sales', sum('door'))}${box('guests', 'guests', { n: guests, c: 0 })}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total dancers<small>&nbsp;</small></button></div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
