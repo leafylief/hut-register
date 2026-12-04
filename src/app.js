@@ -41,7 +41,7 @@ async function api(path, body, method) {
     headers: { 'content-type': 'application/json', ...(S.token && S.token !== 'session' ? { authorization: 'Bearer ' + S.token } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const j = await r.json().catch(() => ({ error: 'The Hut system did not answer' }));
+  const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
   if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(j.error), { status: r.status, data: j });
   return j;
@@ -59,7 +59,10 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['scan', 'QR scan'], ['gear', 'Settings']];
+// Extra tabs stay hidden until someone switches them on in Settings.
+const EXTRA = [['waiver', 'Waiver'], ['scan', 'QR scanner']];
+const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
@@ -68,11 +71,11 @@ function render() {
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   const readerPill = S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   $app.innerHTML = `
-    <div class="top"><img src="img/logo-white.svg" alt="The Hut">
+    <div class="top"><img src="img/requiem-192.png" alt="Requiem" class="rqlogo">
       <button class="ev" id="evPick">${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>
       <button id="readerPill">${readerPill}</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
+    <nav class="tabs">${TABS.filter(([k]) => tabOn(k)).map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   wire();
 }
 
@@ -80,7 +83,7 @@ function renderLogin() {
   let pin = '';
   const draw = () => {
     $app.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="img/logo-black.svg" alt="" style="height:54px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter the door PIN</p>
+      <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter the door PIN</p>
       <div class="pin">${Array.from({ length: Math.max(6, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
@@ -230,8 +233,9 @@ const VIEWS = {
   },
 
   scan() {
-    return `<div class="page"><h2>Check in</h2>
-      <p style="color:var(--muted);margin-top:0">Find someone by name, phone or email.</p>
+    return `<div class="page"><h2>QR scan</h2>
+      <button class="btn main" id="qrGo" style="width:100%;padding:22px;font-size:20px;margin-bottom:14px">Scan a ticket QR code</button>
+      <p style="color:var(--muted);margin-top:0">Or find someone by name, phone or email.</p>
       <input class="search" id="who" placeholder="Name, phone or email" autocomplete="off">
       <div id="scanOut"></div><div class="card" id="whoList" style="display:none"></div></div>`;
   },
@@ -312,6 +316,7 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
+      <div class="card"><div class="grp">Extra tabs</div><div style="display:flex;gap:8px;flex-wrap:wrap">${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${l} ${(S.extraTabs || []).includes(k) ? 'on' : 'off'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
       <div class="card"><div class="grp">System</div><p style="word-break:break-all">${esc(S.server)}</p>
@@ -339,6 +344,8 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#evPick2', () => showPicker());
+  on('#qrGo', () => scanQR());
+  on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
   on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
   on('#pingNow', () => checkNet());
   on('[data-class]', (b) => { S.classFor = b.dataset.class; const d = classGroups(itemsFor('classes')).find((g) => g.key === b.dataset.class)?.dates.find((x) => new Date(x.starts_at) > Date.now() - 3 * 3600e3); if (d && d.occurrence_id !== S.eventId) return pickEvent(d.occurrence_id); render(); });
@@ -837,6 +844,8 @@ async function boot() {
   S.eventId = (await loadP('event')) || null;
   S.flyerBy = (await loadP('flyerBy')) || '';
   S.theme = (await loadP('theme')) || 'dark'; applyTheme();
+  S.extraTabs = JSON.parse((await loadP('extraTabs')) || '[]');
+  if (!tabOn(S.tab)) S.tab = 'sell';
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
