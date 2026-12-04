@@ -253,3 +253,6 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 /* Totals sit right under the items instead of at the bottom of the panel */
 .lines{flex:0 1 auto;max-height:55vh}
 .cart .tot{border-top:1px solid var(--line);margin-top:4px}
+
+/* A little more breathing room in the sale panel */
+.cart .tot{padding:12px 16px}.cart .tot div{padding:4px 0}.cart .lines .line{padding-top:7px;padding-bottom:7px}.cart .pay{margin-top:5px}
