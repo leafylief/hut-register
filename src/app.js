@@ -49,6 +49,9 @@ async function api(path, body, method) {
 
 // ---------- icons ----------
 const I = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  cin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  buy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12"/></svg>',
   sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M15 4v2M15 9v2M15 14v2" stroke-dasharray="0"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="5" r="2.2"/><path d="M7.5 7.2v7M7.5 14.2l-3 5.3M7.5 14.2l3 5.3M3.5 10l4-1.2 4 1.2"/><circle cx="16.5" cy="5" r="2.2"/><path d="M16.5 7.2v7M16.5 14.2l-3 5.3M16.5 14.2l3 5.3M12.5 10l4-1.2 4 1.2"/></svg>',
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 12h10"/></svg>',
@@ -62,6 +65,10 @@ const I = {
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['scan', 'QR scan'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver'], ['scan', 'QR scanner']];
+// Classes only (tickets off, classes on): the app becomes a class studio register.
+const CTABS = [['cal', 'Calendar'], ['buy', 'Purchase classes'], ['cin', 'Check in'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const classMode = () => catOff('tickets') && !catOff('classes');
+const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
 const catOff = (k) => (S.offCats || []).includes(k === 'checkin' ? 'classes' : k);
 const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
@@ -69,14 +76,16 @@ const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes
 // ---------- render ----------
 function render() {
   if (!S.token) return renderLogin();
+  if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
+  if (S.tab === 'buy') S.cat = 'classes';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   const readerPill = S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-192.png" alt="Requiem" class="rqlogo">
-      <button class="ev" id="evPick">${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>
+      ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
       <button id="readerPill">${readerPill}</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
-    <nav class="tabs">${TABS.filter(([k]) => tabOn(k)).map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
+    <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   wire();
 }
 
@@ -117,6 +126,31 @@ function staffOpts(cur, blank, role) {
   const names = [...peopleFor(role)];
   if (cur && !names.includes(cur)) names.unshift(cur);
   return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Someone else</option>';
+}
+// Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
+function assignCrew() {
+  let role = ROLES[0]; const picked = new Set();
+  sheet(`<h2>Assign</h2><label>Role</label><div class="prow" id="arR"></div><label>Who</label><div class="prow" id="arN"></div>
+    <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
+    const draw = () => {
+      const cur = crewRoles(S.show).find((r) => r.role === role)?.people || [];
+      v.querySelector('#arR').innerHTML = ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-ar="${esc(r)}">${esc(r)}</button>`).join('');
+      const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
+      v.querySelector('#arN').innerHTML = names.map((n) => `<button class="chip big${picked.has(n) || cur.includes(n) ? ' on' : ''}${cur.includes(n) ? ' had' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('');
+      v.querySelectorAll('[data-ar]').forEach((b) => b.onclick = () => { role = b.dataset.ar; picked.clear(); draw(); });
+      v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { const n = b.dataset.an; if (cur.includes(n)) return; picked.has(n) ? picked.delete(n) : picked.add(n); draw(); });
+    };
+    draw();
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-ok]').onclick = async () => {
+      const other = v.querySelector('#arO').value.trim(); if (other) other.split(/\s*,\s*/).filter(Boolean).forEach((n) => picked.add(n));
+      if (!picked.size) return close();
+      const list = crewRoles(S.show), r = list.find((x) => x.role === role);
+      r.people = [...new Set([...r.people, ...picked])];
+      try { await saveRoles(list); close(); } catch (e) { toast(e.message, true); }
+    };
+  });
 }
 async function saveRoles(list) {
   const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
@@ -235,7 +269,7 @@ function classStage(items) {
   S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
   return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
-    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2><button class="btn o" id="classIn" style="margin-left:auto">Check in</button></div>
+    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2>${classMode() ? '' : '<button class="btn o" id="classIn" style="margin-left:auto">Check in</button>'}</div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}</section></div>`;
 }
@@ -248,11 +282,14 @@ function addClassDate(pid) {
 function color(s) { const c = ['#1f5f4f', '#8f5371', '#2d6f8f', '#7a5a2f', '#4a5d8f', '#6d3f5c', '#2f7d62', '#9a4a3a']; let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return c[h % c.length]; }
 
 const VIEWS = {
+  buy() { return VIEWS.sell(); },
+  cin() { return `<div class="reg">${checkinStage()}</div>`; },
+  cal() { return calView(); },
   sell() {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      <div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>
+      ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>`}
       ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
@@ -306,7 +343,8 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${[...r.people, ''].map((n, j) => `<select class="rsel" data-ri="${i}" data-pj="${j}">${staffOpts(n, j === r.people.length, r.role)}</select>`).join('')}</span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || '<span style="color:var(--muted)">No one yet</span>'}</span></div>`).join('')}</div>
+        <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Assign</button>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
@@ -376,12 +414,10 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
-      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['tickets', 'Tickets'], ['classes', 'Classes and check in']].map(([k, l]) => `<button class="chip ${(S.offCats || []).includes(k) ? '' : 'on'}" data-ocat="${k}">${l} ${(S.offCats || []).includes(k) ? 'off' : 'on'}</button>`).join('')}</div></div>
-      <div class="card"><div class="grp">Extra tabs</div><div style="display:flex;gap:8px;flex-wrap:wrap">${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${l} ${(S.extraTabs || []).includes(k) ? 'on' : 'off'}</button>`).join('')}</div></div>
+      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['tickets', 'Show tickets'], ['classes', 'Show classes']].map(([k, l]) => `<button class="chip ${(S.offCats || []).includes(k) ? '' : 'on'}" data-ocat="${k}">${(S.offCats || []).includes(k) ? '' : '✓ '}${l}</button>`).join('')}${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
-      <div class="card"><div class="grp">System</div><p style="word-break:break-all">${esc(S.server)}</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id="server">Change</button><button class="btn o" id="refresh">Refresh items</button><button class="btn bad" id="signout">Sign out</button></div></div></div>`;
+</div>`;
   },
 };
 
@@ -421,6 +457,7 @@ function wire() {
   on('#stripToggle', () => { S.stripOpen = !S.stripOpen; render(); });
   on('[data-pickev]', (b) => pickEvent(b.dataset.pickev));
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
+  on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; render(); ciLoad(); });
   on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
@@ -448,6 +485,8 @@ function wire() {
   on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
+  on('#assignBtn', () => assignCrew());
+  on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
     const list = crewRoles(S.show), r = list[+sel.dataset.ri], j = +sel.dataset.pj;
     if (sel.value === '__custom') return nameSheet(r.role, async (nm) => { r.people[j] = nm; r.people = [...new Set(r.people.filter(Boolean))]; try { await saveRoles(list); } catch (e) { toast(e.message, true); } }, () => render());
@@ -803,6 +842,28 @@ function drinkRows(items) {
   const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
   return `<div class="grid drows">${rows.filter((r) => r.length).map((r) => `<div class="drow">${r.map(tile).join('')}</div>`).join('')}</div>`;
 }
+// Calendar for classes mode: month grids of class dates with how many are booked and here.
+function calDates() { return ciGroups().flatMap((g) => g.dates.map((d) => ({ ...d, cls: g.title }))).sort((a, b) => a.starts_at.localeCompare(b.starts_at)); }
+async function calLoad() {
+  S.calN = S.calN || {};
+  const ds = calDates().filter((d) => Date.parse(d.starts_at) > Date.now() - 864e5 * 2).slice(0, 20);
+  await Promise.all(ds.map(async (d) => { try { const j = await api('door/guests', { occurrence_id: d.occurrence_id }); const b = j.bookings || []; S.calN[d.occurrence_id] = { n: b.length, here: b.filter((x) => x.checked_in_at).length }; } catch {} }));
+  if (S.tab === 'cal') render();
+}
+function calView() {
+  const ds = calDates(); if (!ds.length) return '<div class="page"><h2>Calendar</h2><p style="color:var(--muted)">No classes coming up.</p></div>';
+  const byDay = {}; ds.forEach((d) => { const k = new Date(d.starts_at).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); (byDay[k] = byDay[k] || []).push(d); });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const months = [...new Set(Object.keys(byDay).map((k) => k.slice(0, 7)))].slice(0, 2);
+  const month = (ym) => {
+    const [y, m] = ym.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = first.getUTCDay();
+    const cells = [...Array(lead).fill(''), ...Array.from({ length: days }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)];
+    return `<div class="card calm"><h3>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3><div class="calg">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<div class="calw">${w}</div>`).join('')}
+      ${cells.map((k) => !k ? '<div></div>' : `<div class="cald${k === today ? ' today' : ''}${k < today ? ' past' : ''}"><span class="dn">${+k.slice(8)}</span>${(byDay[k] || []).map((d) => { const c = S.calN?.[d.occurrence_id];
+        return `<button class="calc" data-calgo="${d.occurrence_id}" data-calcls="${esc(d.cls)}"><b>${esc(when(d.starts_at, { hour: 'numeric', minute: '2-digit' }))}</b><span>${esc(d.cls)}</span>${c ? `<small>${c.n} booked${c.here ? ' · ' + c.here + ' here' : ''}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div></div>`;
+  };
+  return `<div class="page"><div class="calwrap">${months.map(month).join('')}</div></div>`;
+}
 // Check in page: classes and dates across the top, the booked list on the left, walk ins on the right.
 function ciGroups() {
   const m = new Map();
@@ -1016,6 +1077,8 @@ async function loadGuests() { if (!S.eventId) return; const j = await api('door/
 async function loadTab() {
   try {
     if (S.tab === 'list') await loadGuests();
+    if (S.tab === 'cin') ciLoad();
+    if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); }
