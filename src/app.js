@@ -957,7 +957,7 @@ async function charge(tip = 0) {
 
 function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.stripOpen = false; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
-  const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = S.tab === 'money' ? [] : classGroups(evs.filter((e) => e.class_key).map((e) => ({ ...e, image: e.flyer })));
+  const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
   sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
