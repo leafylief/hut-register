@@ -661,9 +661,11 @@ function flyerPanel(items) {
   const it = shown.find((i) => i.product_id === S.flyerFor && i.occurrence_id === S.eventId) || shown.find((i) => i.occurrence_id === S.eventId) || shown.find((i) => i.product_id === S.flyerFor) || shown[0];
   if (!it) return '';
   S.flyerFor = it.product_id;
+  // Only slide the flyer in when the show changes, not on every tap of + or −.
+  setTimeout(() => { S.lastFly = it.product_id; }, 0);
   const slide = it.max_cents && it.max_cents > it.price_cents;
   return `<section class="fpanel">
-    ${it.flyer ? `<img class="bigflyer swapin" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
+    ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
