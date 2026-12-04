@@ -544,3 +544,5 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 .etq,.etqfoot{font-family:Lexend,sans-serif}.etq{font-weight:300}.etqfoot{font-weight:400}
 /* Phones: the pay screen stacks, payment first, etiquette underneath. */
 @media (max-width:700px){.paysc .cpaywrap{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:22px;padding:0 18px 24px;overflow-y:auto}.paysc .cright{order:-1;flex:none;max-width:none;width:100%}.paysc .cpaywrap.two>.cetq2{flex:none;max-width:none;width:100%}.paysc .cetq2 h2{font-size:24px}.paysc .cetq2 .etq{font-size:16px}.paysc .cetq2 .etqfoot{font-size:17px}.custscreen .ctotal{font-size:48px}.custscreen.welcome h2{font-size:32px}.custscreen .cbody{padding:0 20px 30px}}
+.page.money.refunds .card{display:flex;flex-direction:column;min-height:0;max-height:100%}.page.money.refunds .refrow{gap:8px;align-items:center}.page.money.refunds .refrow.gone .n{opacity:.5}.page.money.refunds .refrow .btn.sm{flex:none}.btn.sm{padding:8px 14px;font-size:14px}.card.drawer .hrow #refOpen{margin-left:auto}
+.page.money.refunds{display:block!important}.page.money.refunds>.card{max-width:760px}

@@ -425,8 +425,16 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
+    if (S.refundView) {
+      const rows = S.sales || [];
+      return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page money refunds">
+        <div class="card"><div class="hrow"><h2>Refunds</h2><button class="btn o sm" id="refBack">Back to cash</button></div>
+        <p class="sub">Tonight's sales. A card sale goes back to the card. A cash sale comes out of the drawer.</p>
+        ${S.sales == null ? '<p class="sub">Loading…</p>' : rows.length ? rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${PAY[r.method] || 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+          ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Admin page</span>' : S.refundAsk === r.order_id ? `<button class="btn bad sm" data-refgo="${r.order_id}">Refund ${money(r.total_cents)}</button><button class="btn o sm" data-refno>Keep</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('') : '<p class="sub">No sales yet tonight.</p>'}</div></div></div>`;
+    }
     return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page money">
-      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
+      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span><button class="btn o sm" id="refOpen">Refunds</button></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
@@ -614,6 +622,17 @@ function wire() {
   });
   on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
+  const loadSales = async () => { try { S.sales = (await api('sales')).sales; } catch (e) { S.sales = []; toast(e.message, true); } render(); };
+  on('#refOpen', () => { S.refundView = true; S.refundAsk = null; S.sales = null; render(); loadSales(); });
+  on('#refBack', async () => { S.refundView = false; render(); if (S.eventId) { S.money = await api('money/' + S.eventId); render(); } });
+  on('[data-refask]', (b) => { S.refundAsk = b.dataset.refask; render(); });
+  on('[data-refno]', () => { S.refundAsk = null; render(); });
+  on('[data-refgo]', async (b) => {
+    b.disabled = true;
+    try { const r = await api('refund', { order_id: b.dataset.refgo }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
+    catch (e) { toast(e.message, true); }
+    S.refundAsk = null; await loadSales();
+  });
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
