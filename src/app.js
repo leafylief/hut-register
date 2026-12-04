@@ -501,7 +501,7 @@ function customDiscount(after) {
   sheet(`<h2>Custom discount</h2>
     <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
     <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Use it</button></div>`, (v, close) => {
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Discount it</button></div>`, (v, close) => {
     const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
     v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
     v.querySelector('[data-x]').onclick = close;
