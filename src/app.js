@@ -249,8 +249,9 @@ const VIEWS = {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>
       ${S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
+        : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
@@ -279,11 +280,13 @@ const VIEWS = {
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
       : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
     return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
-      <div class="stat"><button class="card salesbtn${S.showSales ? ' on' : ''}" id="salesBtn"><b>${paid.length}</b>ticket sales ›</button><div class="card"><b>${heads}</b>on the guest list</div><div class="card"><b>${inn}</b>in the door</div></div>
-      ${S.showSales ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias">${Object.entries(byVia).map(([k, n]) => `<span class="via">${k} ${n}</span>`).join('')}</span><button class="btn o sm" id="salesBtn2">Back</button></div>
-        <div class="rowgrid">${paid.filter((p) => hit(p.name)).map(paidRow).join('') || '<p style="color:var(--muted)">No tickets sold for this night yet.</p>'}</div></div></div></div>`
+      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button></div>
+      ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
+        <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
+      : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
+        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
       : `<div class="glcols"><div class="card"><div class="hrow"><h3>Requiem crew</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
-      <div class="glcol">${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card"><div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div></div>`}`;
+      ${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card"><div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div>`}`;
   },
 
   scan() {
@@ -338,10 +341,10 @@ const VIEWS = {
 
   vibe() {
     const list = S.info?.etiquette;
-    return `<div class="page vibe"><h2>Dance floor etiquette</h2>
+    return `<div class="page vibe vibe2"><div><h2>Dance floor etiquette</h2>
       <p class="lead">to achieve immaculate vibes at this event, we ask everyone to contribute to our dance floor etiquette</p>
-      ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}
-      ${S.info?.house?.length ? `<ul class="etq house" style="margin-top:22px">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`;
+      ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}</div>
+      ${S.info?.house?.length ? `<div><h2>Communicate to the guests</h2><ul class="etq house">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}</div>`;
   },
 
   waiver() {
@@ -399,6 +402,7 @@ function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
+  on('#pastBtn', () => pastPicker());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
@@ -455,7 +459,8 @@ function wire() {
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
-  on('#salesBtn', () => { S.showSales = !S.showSales; render(); });
+  on('[data-glv]', (b) => { S.glView = b.dataset.glv; render(); });
+  on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   on('#salesBtn2', () => { S.showSales = false; render(); });
   on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
   on('[data-gp]', (b) => { const el = document.getElementById('pi_' + b.dataset.gp); const g = S.guests.find((x) => x.id === b.dataset.gp); el.textContent = Math.min(g.plus, +el.textContent + 1); });
@@ -778,6 +783,34 @@ function showPicker() {
     v.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pk); });
     v.querySelectorAll('[data-pkc]').forEach((b) => b.onclick = () => { const d = v.querySelector(`[data-pkd="${b.dataset.pkc}"]`); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
   });
+}
+// Drinks in three rows: waters, then coconut water, jun and cacao, then the TRIP cans and Suja shots.
+const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao/i, /trip|suja/i];
+function drinkRows(items) {
+  const row = (it) => { const n = it.name; if (/coconut/i.test(n)) return 1; for (let i = 0; i < DRINK_ROWS.length; i++) if (DRINK_ROWS[i].test(n)) return i; return 3; };
+  const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
+  return `<div class="grid drows">${rows.filter((r) => r.length).map((r) => `<div class="drow">${r.map(tile).join('')}</div>`).join('')}</div>`;
+}
+function pastPicker() {
+  const card = (e) => `<button class="evcard" data-past="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
+  sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div>`, (v, close) => {
+    v.querySelectorAll('[data-past]').forEach((b) => b.onclick = () => { close(); pastNumbers((S.catalog.past || []).find((e) => e.id === b.dataset.past)); });
+  });
+}
+async function pastNumbers(e) {
+  if (!e) return;
+  let j; try { j = await api('door/guests', { occurrence_id: e.id }); } catch (x) { return toast(x.message, true); }
+  const g = j.guests || [], b = j.bookings || [];
+  const paid = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: 0 })), ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+  const by = {}; paid.forEach((p) => { const k = payLabel(p.via); by[k] = by[k] || { n: 0, c: 0 }; by[k].n += p.qty; by[k].c += p.cents; });
+  const sold = paid.reduce((n, p) => n + p.qty, 0), gross = paid.reduce((n, p) => n + p.cents, 0);
+  const list = g.filter((x) => x.grp !== 'tickets'), heads = list.reduce((n, x) => n + 1 + (x.plus || 0), 0);
+  const inn = g.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0) + b.filter((x) => x.checked_in_at).length;
+  const row = (l, v) => `<div class="mline"><span>${l}</span><span>${v}</span></div>`;
+  sheet(`<div class="pastnum">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : ''}<div><h2>${esc(e.title)}</h2><p style="color:var(--muted);margin-top:-6px">${esc(when(e.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>
+    ${row('Tickets sold', sold)}${gross ? row('Ticket money', money(gross)) : ''}${Object.entries(by).map(([k, v]) => row('&nbsp;&nbsp;' + k, v.n + (v.c ? ' · ' + money(v.c) : ''))).join('')}
+    ${row('On the guest list', heads)}${row('In the door', inn)}</div></div>
+    <div class="acts"><button class="btn o" data-x>Close</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);

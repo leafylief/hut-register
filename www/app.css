@@ -278,3 +278,18 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 
 /* Discounts in two columns so Custom sits under Friends */
 .cart .cdisc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cart .cdisc .chip{width:100%;text-align:left}
+
+.glcols.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:1000px){.glcols.four{grid-template-columns:1fr 1fr}}
+
+.salescard .rowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}@media (max-width:700px){.salescard .rowgrid{grid-template-columns:1fr}}
+
+.viab{border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;margin:0 4px 4px 0}.viab.on{background:var(--accent,#3b6fd8);color:#fff}
+
+.page.vibe.vibe2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;align-items:start}@media (max-width:760px){.page.vibe.vibe2{grid-template-columns:1fr}}
+.showcols{flex:1;min-height:0;align-items:stretch}.showcols>.showflyer{align-self:flex-start}.showcols>.page{overflow-y:auto;height:100%}
+.glrow .gname.isin,.row.tapin.isin{background:var(--green);opacity:1;color:#06102a}.glrow .gname.isin b,.row.tapin.isin b{text-decoration:none;color:#06102a}.glrow .gname.isin small,.row.tapin.isin small{color:#06102a}
+
+.cats .pastbtn{margin-left:auto;font-size:12px;padding:6px 12px;opacity:.75;background:transparent;border:1px solid var(--line)}
+.pastnum{display:flex;gap:16px;align-items:flex-start}.pastnum img{width:120px;border-radius:10px;flex:none}.pastnum>div{flex:1}
+
+.grid.drows{display:flex;flex-direction:column;gap:14px}.drow{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
