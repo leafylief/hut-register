@@ -1,8 +1,8 @@
 # Builds the Hut Register for Android and iPhone/iPad on GitHub's machines, so no Mac or
 # Android Studio is needed. Every push to main builds both and puts them on the
 # "latest" release page:
-#   hut-register.apk  tap it on any Android phone or tablet to install
-#   hut-register.ipa  unsigned; install on an iPad or iPhone with SideStore (signs it
+#   Requiem.apk       tap it on any Android phone or tablet to install
+#   Requiem.ipa       unsigned; install on an iPad or iPhone with SideStore (signs it
 #                     with a free Apple ID)
 name: Build Hut Register
 on:
@@ -39,11 +39,11 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../hut-register.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../Requiem.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: hut-register.apk
+          path: Requiem.apk
 
   ios:
     runs-on: macos-15-intel
@@ -63,11 +63,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           mkdir -p Payload && cp -R "$APP" Payload/
-          zip -qr hut-register.ipa Payload
+          zip -qr Requiem.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios
-          path: hut-register.ipa
+          path: Requiem.ipa
 
   release:
     needs: [android, ios]
@@ -81,13 +81,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Hut Register (latest build)
+          name: Requiem (latest build)
           body: |
             Build ${{ github.run_number }} from ${{ github.sha }}.
-            Android: download hut-register.apk on the tablet and tap it.
-            iPad/iPhone: open hut-register.ipa in SideStore.
+            Android: download Requiem.apk on the tablet and tap it.
+            iPad/iPhone: open Requiem.ipa in SideStore.
           prerelease: false
           make_latest: true
           files: |
-            out/android/hut-register.apk
-            out/ios/hut-register.ipa
+            out/android/Requiem.apk
+            out/ios/Requiem.ipa
