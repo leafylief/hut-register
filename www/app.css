@@ -557,3 +557,20 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 .showflyer .noimg{min-height:240px}
 .evcard .noimg{padding-top:133.333%;height:0}
 }
+.showcols{padding-left:0}
+/* Tablets held upright: the sale goes across the bottom so the tickets and drinks get the full width. */
+@media (orientation:portrait) and (min-width:700px){
+  .reg{flex-direction:column;min-height:0}
+  .reg>.left{flex:1;min-height:0;width:100%}
+  .reg>.cart{width:auto;max-width:none;flex:none;max-height:34vh;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto 1fr auto;column-gap:16px}
+  .reg>.cart>h3{grid-column:1;grid-row:1}
+  .reg>.cart>.lines{grid-column:1;grid-row:2/4;overflow-y:auto;min-height:0}
+  .reg>.cart>.tot{grid-column:2;grid-row:1/3;align-self:end}
+  .reg>.cart>.pay{grid-column:2;grid-row:3}
+  .reg>.cart>*:not(h3):not(.lines):not(.tot):not(.pay){grid-column:1/3}
+  .fpanel .bigflyer{max-height:46vh}
+  .lineup3{grid-template-columns:1fr 1fr}
+  .lineup3>.lcol:nth-child(3){grid-column:1/3}
+  .lineup3 .stafflist{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+}
+@media (orientation:portrait) and (min-width:700px){.reg>.cart .pay .btn{white-space:nowrap}}
