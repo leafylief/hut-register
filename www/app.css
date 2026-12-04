@@ -366,3 +366,4 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .tstage .tleft{width:clamp(150px,18vw,240px)}.tstage .tleft .showflyer{flex:none;width:100%;margin-top:4px;position:static}.showflyer img{background:transparent}
 .pastfly{width:160px;border-radius:12px;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--green)}
 .pastbtn2.tilesize{grid-column:auto;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:16px}
+.grid.narrow.tcol{width:clamp(140px,16vw,200px);grid-template-columns:1fr}.tcol .pastbtn2{padding:10px 8px;font-size:14px;border-radius:12px;width:100%}
