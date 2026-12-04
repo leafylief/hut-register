@@ -298,7 +298,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cihead{display:flex;gap:16px;align-items:flex-start}.cihead>img{width:96px;height:96px;object-fit:cover;border-radius:14px;flex:none}.cihead>div:nth-child(2){flex:1;min-width:0}.cihead h2{margin:0 0 6px}
 .cidates{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cidates .datechip{min-width:96px;padding:8px 12px}
 .cistats{display:flex;gap:8px;flex:none}.cistats>div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;text-align:center;font-size:12px;color:var(--muted);min-width:74px}.cistats b{display:block;font-size:26px;color:var(--ink)}
-.cicols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}.cicols .card{margin:0}
+.cicols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:start}.cicols .card{margin:0}
 .cigrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cigrid .row{width:100%;text-align:left;margin:0}
 .cirow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.cirow .n{flex:1;min-width:0}.cirow .n b{display:block}.cirow .n small{color:var(--muted)}.cirow .btn{padding:10px 14px;font-size:14px}.cirow .btn small{display:block;font-size:11px;opacity:.8}.citok{color:var(--muted);font-size:13px}
 #cires{margin-top:6px}
@@ -311,3 +311,5 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--sea2);border-radius:8px;padding:4px 6px;color:var(--ink);font-size:11px;line-height:1.25}.calc b{font-size:12px}.calc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.calc small{color:var(--green);font-weight:700}
 
 .pchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;margin:3px 6px 3px 0;border-radius:999px;background:var(--sea2);color:var(--ink);font-weight:600;font-size:14px}.pchip span{opacity:.6}.chip.had{opacity:.55}
+
+.bookfor{margin-top:10px}.bookfor h3{margin:0}.bfwho b{display:block;font-size:18px}.bfwho small{color:var(--muted)}.bfnew{display:grid;grid-template-columns:1.2fr 1fr 1.3fr auto;gap:6px;margin-top:8px}.bfnew input{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);min-width:0;font-size:15px}#bfres{margin-top:4px}@media (max-width:760px){.bfnew{grid-template-columns:1fr 1fr}}

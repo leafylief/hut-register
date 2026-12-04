@@ -271,7 +271,33 @@ function classStage(items) {
   return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
     ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2>${classMode() ? '' : '<button class="btn o" id="classIn" style="margin-left:auto">Check in</button>'}</div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
-    ${opt === 'one' ? oneBody : packBody}</section></div>`;
+    ${opt === 'one' ? oneBody : packBody}
+    ${bookFor()}</section></div>`;
+}
+// Who the class is booked for: search someone on file or add them new. It rides on the sale.
+function bookFor() {
+  const c = S.customer;
+  return `<div class="card bookfor"><div class="hrow"><h3>Book for</h3>${c ? '<button class="btn o sm" id="bfClear" style="margin-left:auto">Change</button>' : ''}</div>
+    ${c ? `<div class="bfwho"><b>${esc(c.name || c.phone || c.email)}</b><small>${esc([c.phone, c.email].filter(Boolean).join(' · '))}${c.balance != null ? ` · ${c.balance} token${c.balance === 1 ? '' : 's'}` : ''}</small></div>`
+    : `<input id="bfq" class="search" placeholder="Search name, phone or email" autocomplete="off" style="width:100%"><div id="bfres"></div>
+      <div class="bfnew"><input id="bfn" placeholder="Name"><input id="bfp" placeholder="Phone" inputmode="tel"><input id="bfe" placeholder="Email" inputmode="email"><button class="btn main" id="bfAdd">Add</button></div>`}</div>`;
+}
+function wireBookFor() {
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
+  on('#bfClear', () => { S.customer = null; render(); });
+  on('#bfAdd', () => {
+    const c = { name: document.getElementById('bfn').value.trim(), phone: document.getElementById('bfp').value.trim(), email: document.getElementById('bfe').value.trim() };
+    if (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email)) return toast('Add their name, a 10 digit phone and an email', true);
+    S.customer = c; render();
+  });
+  const q = document.getElementById('bfq'); if (!q) return;
+  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const box = document.getElementById('bfres'); if (!box) return;
+    if (q.value.trim().length < 2) return (box.innerHTML = '');
+    const j = await api('door/search', { q: q.value }).catch(() => ({ results: [] }));
+    box.innerHTML = j.results.map((c) => `<button class="row tapin" data-bf="${c.id}" style="width:100%;text-align:left"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')} · ${c.balance} token${c.balance === 1 ? '' : 's'}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div></button>`).join('') || '<p style="color:var(--muted)">No one found. Add them below.</p>';
+    box.querySelectorAll('[data-bf]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.bf); render(); });
+  }, 250); };
 }
 function addClassDate(pid) {
   const it = S.catalog.items.find((i) => i.product_id === pid); if (!it) return;
@@ -391,7 +417,7 @@ const VIEWS = {
   waiver() {
     const w = S.info?.waiver;
     if (!w) return `<div class="page"><h2>Waiver</h2><p style="color:var(--muted)">Loading…</p></div>`;
-    return `<div class="page waiver"><h2>Waiver</h2>${/^DRAFT/.test(w) ? '<div class="flag" style="margin-bottom:10px">Draft text. Lief still needs to approve the final waiver.</div>' : ''}
+    return `<div class="page waiver"><h2>Waiver</h2>
       <div class="card wtext">${esc(w).replace(/\n/g, '<br>')}</div>
       <div class="card"><label>Full name</label><input id="wn" autocomplete="off">
         <div style="display:flex;gap:8px"><div style="flex:1"><label>Phone</label><input id="wp" inputmode="tel" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
@@ -415,7 +441,7 @@ const VIEWS = {
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
       <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['tickets', 'Show tickets'], ['classes', 'Show classes']].map(([k, l]) => `<button class="chip ${(S.offCats || []).includes(k) ? '' : 'on'}" data-ocat="${k}">${(S.offCats || []).includes(k) ? '' : '✓ '}${l}</button>`).join('')}${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
-      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
+      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
@@ -486,6 +512,7 @@ function wire() {
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
   on('#assignBtn', () => assignCrew());
+  wireBookFor();
   on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
     const list = crewRoles(S.show), r = list[+sel.dataset.ri], j = +sel.dataset.pj;
@@ -910,11 +937,11 @@ function checkinStage() {
     ${gs.length > 1 ? `<div class="dates">${gs.map((x) => `<button class="optchip${x.title === g.title ? ' on' : ''}" data-cig="${esc(x.title)}"><b>${esc(x.title)}</b></button>`).join('')}</div>` : ''}
     <div class="cihead">${g.photo ? `<img src="${esc(g.photo)}" alt="">` : ''}<div><h2>${esc(g.title)}</h2><div class="dates cidates">${g.dates.slice(0, 8).map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('')}</div></div>
       <div class="cistats"><div><b>${bk ? bk.length : '…'}</b>booked</div><div><b>${bk ? here : '…'}</b>here</div><div><b>${bk ? bk.length - here : '…'}</b>to come</div></div></div>
-    <div class="cicols"><div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the right.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div>
-    <div class="card"><div class="hrow"><h3>Walk in</h3><button class="btn o" id="ciNew" style="margin-left:auto">New person</button></div>
+    <div class="cicols"><div class="card"><div class="hrow"><h3>Walk in</h3><button class="btn o" id="ciNew" style="margin-left:auto">New person</button></div>
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
-      <div id="cires"></div></div></div></div>`;
+      <div id="cires"></div></div>
+    <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the left.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div>`;
 }
 // Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
 function classCheckin(occId) {
