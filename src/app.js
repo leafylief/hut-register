@@ -115,7 +115,7 @@ function crewRoles(sh) {
 function staffOpts(cur, blank, role) {
   const names = [...peopleFor(role)];
   if (cur && !names.includes(cur)) names.unshift(cur);
-  return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Type a name…</option>';
+  return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Someone else</option>';
 }
 async function saveRoles(list) {
   const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
@@ -662,7 +662,7 @@ async function personPaySheet() {
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
   sheet(`<h2>Pay in cash</h2><label>Role</label><div class="prow" id="rRow"></div>
     <label>Who</label><div class="prow" id="nRow"></div>
-    <input id="pn" placeholder="Or type a name" style="${inp};margin-top:8px">
+    <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
     <label>Amount</label><input id="pa" inputmode="decimal" placeholder="0.00" style="${inp}">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     const draw = () => {

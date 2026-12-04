@@ -275,3 +275,6 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .glcols .row.glrow{flex-wrap:nowrap}
 
 .setbtn{width:100%;text-align:left;color:var(--ink);display:flex;align-items:center}.setbtn .ed{margin-left:auto;color:var(--muted);font-size:13px}
+
+/* Discounts in two columns so Custom sits under Friends */
+.cart .cdisc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cart .cdisc .chip{width:100%;text-align:left}
