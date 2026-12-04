@@ -128,8 +128,8 @@ function staffOpts(cur, blank, role) {
   return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Someone else</option>';
 }
 // Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
-function assignCrew() {
-  let role = ROLES[0]; const picked = new Set();
+function assignCrew(pre) {
+  let role = pre || ROLES[0]; const picked = new Set();
   sheet(`<h2>Assign</h2><label>Role</label><div class="prow" id="arR"></div><label>Who</label><div class="prow" id="arN"></div>
     <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
@@ -368,8 +368,8 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || '<span style="color:var(--muted)">No one yet</span>'}</span></div>`).join('')}</div>
+    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span class="djs">${String(s.dj || '').split(/\s+b2b\s+|\s*&\s*|\s*,\s*/i).filter(Boolean).map((n) => `<span class="dj1">${esc(n)}</span>`).join('')}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Assign</button>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
@@ -510,8 +510,9 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
-  on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
+  on('#editStaff', () => textSheet('Staff', 'One person per line: name | phone', (S.info?.staff || []).map((p) => [p.name, p.phone].join(' | ')).join('\n'), 'Mitch | 505 555 0101', async (t) => { S.info = await api('staff', { staff: t }); render(); }, true));
   on('#assignBtn', () => assignCrew());
+  on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
   wireBookFor();
   on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
@@ -699,11 +700,12 @@ function wireWaiver() {
 const dollars = (v) => Math.round(parseFloat(String(v).replace(/[$,\s]/g, '')) * 100);
 const myName = () => S.flyerBy || '';
 
-function textSheet(title, hint, value, placeholder, save) {
+function textSheet(title, hint, value, placeholder, save, locked) {
   sheet(`<h2>${esc(title)}</h2><p style="color:var(--muted);margin:0 0 8px">${esc(hint)}</p>
-    <textarea id="ts" rows="9" placeholder="${esc(placeholder)}" style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px">${esc(value)}</textarea>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
+    <textarea id="ts" rows="9" placeholder="${esc(placeholder)}" ${locked ? 'readonly' : ''} style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px${locked ? ';opacity:.8' : ''}">${esc(value)}</textarea>
+    <div class="acts"><button class="btn o" data-x>${locked ? 'Close' : 'Cancel'}</button>${locked ? '<button class="btn o" data-unlock>Edit</button>' : ''}<button class="btn main" data-ok style="${locked ? 'display:none' : ''}">Save</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
+    const ul = v.querySelector('[data-unlock]'); if (ul) ul.onclick = () => { const t = v.querySelector('#ts'); t.readOnly = false; t.style.opacity = 1; t.focus(); ul.remove(); v.querySelector('[data-ok]').style.display = ''; v.querySelector('[data-x]').textContent = 'Cancel'; };
     v.querySelector('[data-ok]').onclick = async () => { try { await save(v.querySelector('#ts').value); close(); } catch (e) { toast(e.message, true); } };
   });
 }
