@@ -197,7 +197,7 @@ const VIEWS = {
       <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
-      <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted)">Close</button>' : ''}</h3>
+      <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cart.length ? '<button id="clearTop" class="clearall">Clear all</button>' : ''}${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         <div class="who">${S.customer ? `<span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button>` : `<span style="color:var(--muted)">No customer</span><button id="addWho" style="color:var(--green);font-weight:700">Add customer</button>`}</div>
@@ -351,6 +351,7 @@ function wire() {
   on('[data-add]', (b) => addItem(b.dataset.add));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
+  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
@@ -360,8 +361,8 @@ function wire() {
   on('#addDisc', () => discountSheet());
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
-  on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
-  on('#fPlus', () => { keepAmt(); S.flyerQty = Math.min(20, S.flyerQty + 1); render(); });
+  on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
+  on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
@@ -432,7 +433,7 @@ function addItem(pid) {
     render();
 
   };
-  if (it.flyer) { if (S.flyerFor === it.product_id) return addFromPanel(); S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
+  if (it.flyer) { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
@@ -462,7 +463,7 @@ function flyerPanel(items) {
     <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
     ${slide ? `<label>Amount</label><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}">` : ''}
-    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.flyerQty}</b><button id="fPlus">+</button></div>
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span>
     <div class="fdisc">${discChips()}</div></div></section>`;
 }
 function addFromPanel() {
@@ -476,7 +477,7 @@ function addFromPanel() {
   const k = lineKey(it, it.max_cents ? c : null), ex = S.cart.find((l) => l.key === k);
   if (ex) ex.qty += S.flyerQty;
   else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit: c, qty: S.flyerQty, taxable: it.taxable, price_cents: it.max_cents ? c : null });
-  S.flyerQty = 1; S.flyerAmt = null; render(); toast('Added');
+  S.flyerQty = 1; render();
 }
 
 function discChips() {

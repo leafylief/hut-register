@@ -232,3 +232,6 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .row.tapin{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-height:52px;border-radius:10px;padding-left:8px;padding-right:8px}
 .row.tapin:active{background:var(--sea2)}.row.tapin .pl{color:var(--muted);font-weight:500}
 .row.tapin.isin{background:var(--sea2);opacity:.75}.row.tapin.isin b{text-decoration:line-through;text-decoration-color:var(--green)}
+
+.clearall{float:right;font-family:inherit;font-size:14px;font-weight:700;color:var(--bad);border:1px solid var(--bad);border-radius:999px;padding:4px 12px}
+.fhint{color:var(--muted);font-size:14px}
