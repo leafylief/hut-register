@@ -545,10 +545,11 @@ function wire() {
   on('#cash', () => needPerson(() => cashSheet()));
   on('#addDisc', () => discountSheet());
   on('#fClose', () => { S.flyerFor = null; render(); });
-  const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
+  const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
+  on('#famtCustom', () => amountSheet('Custom amount', S.flyerCustom ? S.flyerAmt : 0, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; render(); }));
   const fr = document.getElementById('famt');
-  if (fr && fr.type === 'range') fr.oninput = () => { S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
+  if (fr && fr.type === 'range') fr.oninput = () => { S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
@@ -635,7 +636,7 @@ function addItem(pid) {
     render();
 
   };
-  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
+  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
@@ -669,21 +670,22 @@ function flyerPanel(items) {
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
-      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div></div>` : ''}
+      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
+      <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" style="margin-top:12px">${S.flyerCustom ? 'Custom amount · ' + money(S.flyerAmt) + ' · change' : 'Custom amount'}</button></div>` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div>
-    <div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div></section>`;
+    ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
   if (!it) return;
   let c = it.price_cents;
   if (it.max_cents && it.max_cents > it.price_cents) {
-    c = Math.round(parseFloat(document.getElementById('famt').value) * 100);
-    if (!(c >= it.price_cents && c <= it.max_cents)) return toast(`Pick between ${money(it.price_cents)} and ${money(it.max_cents)}`, true);
+    c = S.flyerCustom ? S.flyerAmt : Math.round(parseFloat(document.getElementById('famt').value) * 100);
+    if (!S.flyerCustom && !(c >= it.price_cents && c <= it.max_cents)) return toast(`Pick between ${money(it.price_cents)} and ${money(it.max_cents)}`, true);
   }
   const k = lineKey(it, it.max_cents ? c : null), ex = S.cart.find((l) => l.key === k);
   if (ex) ex.qty += S.flyerQty;
-  else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit: c, qty: S.flyerQty, taxable: it.taxable, price_cents: it.max_cents ? c : null });
+  else S.cart.push({ key: k, product_id: it.product_id, name: it.max_cents ? `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})` : it.name.replace((it.event || '') + ' · ', ''), event: it.event, unit: c, qty: S.flyerQty, taxable: it.taxable, price_cents: it.max_cents ? c : null, custom: !!(it.max_cents && S.flyerCustom) });
   S.flyerQty = 1; render();
 }
 
@@ -857,7 +859,7 @@ function customerSheet(note, then, strict) {
 }
 
 function orderBody(method) {
-  return { method, discount_id: S.discount && S.discount.id !== 'custom' ? S.discount.id : null, custom_discount: S.discount?.id === 'custom' ? { type: S.discount.type, value: S.discount.value } : null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents })),
+  return { method, discount_id: S.discount && S.discount.id !== 'custom' ? S.discount.id : null, custom_discount: S.discount?.id === 'custom' ? { type: S.discount.type, value: S.discount.value } : null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents, custom: l.custom || undefined })),
     ...(S.customer?.id ? { customer_id: S.customer.id } : S.customer ? { customer: S.customer } : {}) };
 }
 
