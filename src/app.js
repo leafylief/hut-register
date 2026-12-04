@@ -67,7 +67,7 @@ const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['lis
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
-const CTABS = [['buy', 'Purchase classes'], ['cal', 'Calendar'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
 const classMode = () => S.mode === 'classes';
 const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
