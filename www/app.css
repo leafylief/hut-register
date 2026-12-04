@@ -358,3 +358,4 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .fpanel .cdisc.big{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cdisc .chip{word-break:normal;overflow-wrap:normal}
 .pextras{margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
 .bfnew{grid-template-columns:1fr!important;gap:8px}.bfnew input{padding:14px;font-size:16px}.bfnew .btn{padding:14px}
+.tsrow>button.key{background:transparent;border:2px solid var(--green);color:var(--ink)}.tsrow>button.key b{color:var(--green)}.tsrow>button.key.on{background:var(--sea2)}.tsrow>button.tot{border:2px solid var(--green)}
