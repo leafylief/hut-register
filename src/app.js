@@ -390,7 +390,7 @@ const VIEWS = {
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    return `<div class="page money">
+    return `<div class="page money">${ticketTotals()}
       <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -448,6 +448,24 @@ const VIEWS = {
 };
 
 const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
+// Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
+function ticketTotals() {
+  const g = S.guests || [], b = S.bookings || [];
+  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: 0, in: !!x.checked_in_at })),
+    ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0, in: !!x.checked_in_at }))];
+  const sum = (f) => rows.filter(f).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
+  const all = sum(() => true), online = sum((r) => payLabel(r.via) === 'Online'), person = sum((r) => payLabel(r.via) !== 'Online');
+  const by = {}; rows.filter((r) => payLabel(r.via) !== 'Online').forEach((r) => { const k = payLabel(r.via); by[k] = by[k] || { n: 0, c: 0 }; by[k].n += r.qty; by[k].c += r.cents; });
+  const list = g.filter((x) => x.grp !== 'tickets'), guests = list.reduce((n, x) => n + 1 + (x.plus || 0), 0);
+  const inn = g.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0) + b.filter((x) => x.checked_in_at).length;
+  const cash = by.Cash || { n: 0, c: 0 };
+  const v = (o) => `${o.n}${o.c ? ` · ${money(o.c)}` : ''}`;
+  const line = (l, val, cls = '') => `<div class="mline${cls}"><span>${l}</span><span>${val}</span></div>`;
+  return `<div class="card tsales"><div class="hrow"><h2>Ticket sales</h2></div>
+    <div class="tsbig"><div><b>${all.n}</b>tickets</div><div><b>${all.c ? money(all.c) : '—'}</b>ticket money</div><div><b>${guests}</b>guests</div><div><b>${all.n + guests}</b>total expected</div><div><b>${inn}</b>in the door</div></div>
+    <div class="tscols"><div>${line('Online', v(online))}${line('In person', v(person))}${Object.entries(by).map(([k, o]) => line('&nbsp;&nbsp;' + k, v(o), ' sub')).join('')}</div>
+    <div>${line('Cash tickets', v(cash))}${line('Cash share of tickets', all.n ? Math.round((cash.n / all.n) * 100) + '%' : '—')}${line('Guest list', guests)}${line('Tickets plus guests', all.n + guests)}</div></div></div>`;
+}
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
@@ -1110,7 +1128,7 @@ async function loadTab() {
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
-    if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); }
+    if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
       if (!S.info) { S.info = await api('info'); render(); }
