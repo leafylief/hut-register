@@ -665,7 +665,7 @@ function ticketStage(items) {
   // Every upcoming show down the left to tap between; Past shows under them. The picked show's sale sits beside.
   const pastEv = (S.catalog?.events || []).find((e) => e.id === S.eventId && e.past);
   const cur = pastEv ? null : selTicket(items);
-  const left = `<div class="grid narrow">${items.filter((it) => !cur || it.product_id !== cur.product_id).map(tile).join('')}${S.catalog?.past?.length ? `<button id="pastBtn2" class="btn o pastbtn2${pastEv ? ' on' : ''}">${pastEv ? esc(pastEv.title) : 'Past shows'}</button>` : ''}</div>`;
+  const left = `<div class="grid narrow">${items.filter((it) => !cur || it.product_id !== cur.product_id).map(tile).join('')}${S.catalog?.past?.length ? `<button id="pastBtn2" class="btn o pastbtn2${pastEv ? ' on' : ''}${items.filter((it) => !cur || it.product_id !== cur.product_id).length === 1 ? ' tilesize' : ''}">${pastEv ? esc(pastEv.title) : 'Past shows'}</button>` : ''}</div>`;
   if (pastEv) return `<div class="stage">${left}<section class="fpanel noflyer">${pastEv.flyer ? `<img class="pastfly" src="${esc(pastEv.flyer)}" alt="">` : ''}<h2>Ticket sales for ${esc(pastEv.title)} is over</h2><p class="fwhen">${esc(when(pastEv.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>${ticketTotals()}</section></div>`;
   return `<div class="stage">${left}${flyerPanel(items)}</div>`;
 }
