@@ -204,6 +204,7 @@ const VIEWS = {
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
+        <div class="cdisc">${discChips()}</div>
         <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
       </aside></div>
@@ -468,7 +469,6 @@ function flyerPanel(items) {
     <img class="bigflyer" src="${esc(it.flyer)}" alt="">
     <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)} plus GRT</p>
-    <div class="fdisc under">${discChips()}</div>
     ${slide ? `<label>Amount</label><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}">` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div></section>`;
 }

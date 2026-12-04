@@ -258,3 +258,5 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cart .tot{padding:12px 16px}.cart .tot div{padding:4px 0}.cart .lines .line{padding-top:12px;padding-bottom:12px}.cart .pay{margin-top:5px}
 
 .fpanel .fdisc.under{flex:none;margin:6px 0 4px}.fpanel .fdisc.under .chip{padding:14px 18px;font-size:16px}
+
+.cart .cdisc{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}.cart .cdisc .chip{padding:12px 14px;font-size:15px}
