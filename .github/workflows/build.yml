@@ -2,6 +2,8 @@
 # Android Studio is needed. Every push to main builds both and puts them on the
 # "latest" release page:
 #   Requiem.apk       tap it on any Android phone or tablet to install
+#   The version comes from the VERSION file (bump it with each fix). Each build also gets
+#   copies named with the version, e.g. Requiem 1.1.ipa, and the app shows it in Settings.
 #   Requiem.ipa       unsigned; install on an iPad or iPhone with SideStore (signs it
 #                     with a free Apple ID)
 name: Build Hut Register
@@ -38,7 +40,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon -PappVersion="$(cat ../VERSION)" -PappBuild=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk ../Requiem.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -60,7 +62,8 @@ jobs:
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$(cat VERSION)" CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tail -40
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -qr Requiem.ipa Payload
@@ -74,20 +77,30 @@ jobs:
     if: always() && (needs.android.result == 'success' || needs.ios.result == 'success')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: VERSION
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Name the files with the version
+        run: |
+          V=$(cat VERSION)
+          echo "V=$V" >> $GITHUB_ENV
+          [ -f out/android/Requiem.apk ] && cp out/android/Requiem.apk "out/android/Requiem $V.apk"
+          [ -f out/ios/Requiem.ipa ] && cp out/ios/Requiem.ipa "out/ios/Requiem $V.ipa"
+          true
       - name: Publish to the latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Requiem (latest build)
+          name: Requiem ${{ env.V }} (latest build)
           body: |
-            Build ${{ github.run_number }} from ${{ github.sha }}.
+            Version ${{ env.V }}, build ${{ github.run_number }}, from ${{ github.sha }}.
             Android: download Requiem.apk on the tablet and tap it.
             iPad/iPhone: open Requiem.ipa in SideStore.
           prerelease: false
           make_latest: true
           files: |
-            out/android/Requiem.apk
-            out/ios/Requiem.ipa
+            out/android/Requiem*.apk
+            out/ios/Requiem*.ipa
