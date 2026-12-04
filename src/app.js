@@ -414,10 +414,10 @@ const VIEWS = {
     return `<div class="page money">
       <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
-        ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Withdrawn', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
+        ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
-        <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Withdraw</button><button class="btn main" data-dk="count">Count drawer</button></div>
-        ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Withdrawn', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
+        <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
+        ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
       <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(p.role || '')}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
@@ -772,7 +772,7 @@ function amountSheet(title, cents, save, extra = '') {
   });
 }
 function drawerSheet(kind) {
-  const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', out: 'Withdraw cash from the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
+  const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', out: 'Take cash out of the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
   amountSheet(t, kind === 'start' ? S.money?.drawer.start : 0, async (c, v) => {
     S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName() }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
