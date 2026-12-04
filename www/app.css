@@ -237,3 +237,5 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .fhint{color:var(--muted);font-size:14px}
 
 .clearall.wide{float:none;display:block;width:100%;margin:6px 0;padding:10px;border-radius:12px;font-size:15px}.clearall.wide:disabled{opacity:.35}
+
+.btn.redclear{color:var(--bad)!important;border-color:var(--bad)!important}
