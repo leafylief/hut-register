@@ -336,7 +336,7 @@ const VIEWS = {
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
       ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
-      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}${S.catalog?.past?.length ? '<button id="pastBtn" class="btn o pastbtn2">Past shows</button>' : ''}</div>${flyerPanel(items)}</div>`
+      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.filter((i) => i.product_id !== selTicket(items)?.product_id).map(tile).join('')}${S.catalog?.past?.length ? '<button id="pastBtn" class="btn o pastbtn2">Past shows</button>' : ''}</div>${flyerPanel(items)}</div>`
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
@@ -344,8 +344,8 @@ const VIEWS = {
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         ${S.cat === 'tickets' && S.tab === 'sell' ? '' : saleExtras()}
-        <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div>${tipNow() ? `<div><span>Card tip</span><span>${money(tipNow())}</span></div>` : ''}<div class="big"><span>Total</span><span>${money(t.total + tipNow())}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total + tipNow())}</button></div>
+        <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -577,7 +577,7 @@ function wire() {
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
-  on('#charge', () => needPerson(() => charge(tipNow())));
+  on('#charge', () => needPerson(() => tipSheet((tip) => charge(tip))));
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   on('[data-tipp]', (b) => { S.tipPct = +b.dataset.tipp; S.tipC = 0; render(); });
   on('#tipCustom', () => amountSheet('Custom tip', S.tipC || 0, async (c) => { S.tipC = c; S.tipPct = 0; render(); }));
@@ -652,6 +652,8 @@ function addItem(pid) {
 
 // Tickets for a show open the show's flyer in a panel beside the tiles (no popup), big,
 // so staff and the person at the door can see exactly what they're buying.
+// The picked show: its flyer moves into the panel, and the other flyers stay on the left to swap in.
+function selTicket(items) { return items.find((i) => i.product_id === S.flyerFor && i.occurrence_id === S.eventId) || items.find((i) => i.occurrence_id === S.eventId) || items.find((i) => i.product_id === S.flyerFor) || items[0]; }
 function flyerPanel(items) {
   // The poster always fills the space beside the ticket tiles: the tapped show, else tonight's.
   const shown = items;
@@ -660,7 +662,7 @@ function flyerPanel(items) {
   S.flyerFor = it.product_id;
   const slide = it.max_cents && it.max_cents > it.price_cents;
   return `<section class="fpanel">
-    <h2>${esc(it.event || it.name)}</h2>
+    ${it.flyer ? `<img class="bigflyer swapin" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
@@ -877,8 +879,7 @@ function cashSheet() {
 
 // Discounts and the card tip. On Tickets they sit under the show, in the open space; elsewhere in the sale.
 function saleExtras(big) {
-  return `<div class="cdisc${big ? ' big' : ''}">${discChips()}</div>
-        <div class="ctip${big ? ' big' : ''}"><span class="ctl">Card tip</span>${[['None', 0], ['15%', 15], ['20%', 20], ['25%', 25]].map(([l, p]) => `<button class="tipc${(S.tipPct ?? 0) === p && !S.tipC ? ' on' : ''}" data-tipp="${p}">${l}</button>`).join('')}<button class="tipc${S.tipC ? ' on' : ''}" id="tipCustom">${S.tipC ? money(S.tipC) : 'Custom'}</button></div>`;
+  return `<div class="cdisc${big ? ' big' : ''}">${discChips()}</div>`;
 }
 // The tip picked in the sale: a percent of the total, or a custom amount. Card only.
 function tipNow() { if (!S.cart.length) return 0; if (S.tipC) return S.tipC; return Math.round(cartTotals().total * (S.tipPct || 0) / 100); }

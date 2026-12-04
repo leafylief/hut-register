@@ -344,3 +344,16 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .ctip.big{padding:14px 0 0}.ctip.big .ctl{width:100%;font-size:15px;color:var(--ink);margin-bottom:4px}.ctip.big .tipc{padding:14px 6px;font-size:16px}
 .tsrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:6px}.tsrow>div{background:var(--sea2);border-radius:12px;padding:12px 8px;text-align:center;font-size:12px;color:var(--muted)}.tsrow b{display:block;font-size:26px;color:var(--ink)}.tsrow small{display:block;font-size:13px;color:var(--green);font-weight:700;margin-top:2px}.tsrow .tot{background:var(--green);color:#06102a}.tsrow .tot b{color:#06102a}@media (max-width:760px){.tsrow{grid-template-columns:repeat(3,1fr)}}
 .tsrow>button{background:var(--sea2);border-radius:14px;padding:14px 8px;text-align:center;font-size:13px;color:var(--muted);border:2px solid transparent}.tsrow>button.on{border-color:var(--green)}.tsrow>button.tot.on{border-color:#fff}.tsdetail{margin-top:12px;columns:2;column-gap:28px}.tsn{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:14px}.tsn span:last-child{color:var(--muted)}@media (max-width:760px){.tsdetail{columns:1}}
+.fpanel .bigflyer.swapin{height:auto;max-height:62vh;width:auto;max-width:min(46vw,420px);animation:swapin .28s ease-out}
+@keyframes swapin{from{opacity:0;transform:translateX(-40px) scale(.92)}to{opacity:1;transform:none}}
+@media (min-width:761px){.fpanel{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);overflow-x:hidden}
+.fpanel>.bigflyer,.fpanel .bigflyer.swapin{width:100%;max-width:100%;height:auto;max-height:64vh;object-fit:contain;object-position:top left}}
+.fpanel .cdisc.big{grid-template-columns:repeat(2,minmax(0,1fr))}.fpanel .slidebox{max-width:100%}
+.page.money>.tsales{padding:22px 24px;margin-top:6px}.tsales h2{margin-bottom:14px}.tsrow{gap:14px;margin-top:10px}.tsrow>button{padding:22px 10px;border-radius:16px}.tsrow b{font-size:30px;margin-bottom:4px}.tsdetail{margin-top:18px}
+/* Discount buttons: clean tiles, name on top, amount under it, everything inside the box. */
+.cdisc .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;padding:12px 8px;min-height:62px;text-align:center;line-height:1.15;overflow:hidden;white-space:normal;word-break:break-word}
+.cdisc .chip i{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}.cdisc .chip.on i{color:inherit}
+.cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px}.cdisc.big .chip{font-size:15px;font-weight:700}
+.cart .cdisc .chip{text-align:center}
+.fpanel .cdisc.big{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cdisc .chip{word-break:normal;overflow-wrap:normal}
+.pextras{margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
