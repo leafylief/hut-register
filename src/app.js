@@ -51,6 +51,7 @@ async function api(path, body, method) {
 const I = {
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   cin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  drinks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10l-1.5 18h-7z"/><path d="M7.5 9h9"/></svg>',
   buy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12"/></svg>',
   sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M15 4v2M15 9v2M15 14v2" stroke-dasharray="0"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="5" r="2.2"/><path d="M7.5 7.2v7M7.5 14.2l-3 5.3M7.5 14.2l3 5.3M3.5 10l4-1.2 4 1.2"/><circle cx="16.5" cy="5" r="2.2"/><path d="M16.5 7.2v7M16.5 14.2l-3 5.3M16.5 14.2l3 5.3M12.5 10l4-1.2 4 1.2"/></svg>',
@@ -62,14 +63,15 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['scan', 'QR scan'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
-const EXTRA = [['waiver', 'Waiver'], ['scan', 'QR scanner']];
+const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
-const CTABS = [['cal', 'Calendar'], ['buy', 'Purchase classes'], ['cin', 'Check in'], ['waiver', 'Waiver'], ['gear', 'Settings']];
-const classMode = () => catOff('tickets') && !catOff('classes');
+const CTABS = [['cal', 'Calendar'], ['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+// The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
+const classMode = () => S.mode === 'classes';
 const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
-const catOff = (k) => (S.offCats || []).includes(k === 'checkin' ? 'classes' : k);
+const catOff = (k) => (classMode() ? k === 'tickets' : k === 'classes' || k === 'checkin');
 const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
@@ -78,6 +80,7 @@ function render() {
   if (!S.token) return renderLogin();
   if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
   if (S.tab === 'buy') S.cat = 'classes';
+  if (S.tab === 'drinks') S.cat = 'drinks';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   const readerPill = S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   $app.innerHTML = `
@@ -330,13 +333,14 @@ function color(s) { const c = ['#1f5f4f', '#8f5371', '#2d6f8f', '#7a5a2f', '#4a5
 
 const VIEWS = {
   buy() { return VIEWS.sell(); },
+  drinks() { return VIEWS.sell(); },
   cin() { return `<div class="reg">${checkinStage()}</div>`; },
   cal() { return calView(); },
   sell() {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+      ${S.tab === 'buy' || S.tab === 'drinks' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
       ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? ticketStage(items)
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
@@ -462,7 +466,7 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
-      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['tickets', 'Show tickets'], ['classes', 'Show classes']].map(([k, l]) => `<button class="chip ${(S.offCats || []).includes(k) ? '' : 'on'}" data-ocat="${k}">${(S.offCats || []).includes(k) ? '' : '✓ '}${l}</button>`).join('')}${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
+      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
@@ -516,7 +520,7 @@ function wire() {
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
-  on('[data-ocat]', (b) => { const k = b.dataset.ocat, x = new Set(S.offCats || []); x.has(k) ? x.delete(k) : x.add(k); S.offCats = [...x]; saveP('offCats', JSON.stringify(S.offCats)); if (catOff(S.cat)) S.cat = CATS.find(([c]) => !catOff(c))[0]; render(); });
+  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = tabsNow()[0][0]; render(); loadTab(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
   on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
   on('#pingNow', () => checkNet());
@@ -1269,7 +1273,9 @@ async function boot() {
   S.flyerBy = (await loadP('flyerBy')) || '';
   S.theme = (await loadP('theme2')) || 'blue'; applyTheme();
   S.extraTabs = JSON.parse((await loadP('extraTabs')) || '[]');
-  S.offCats = JSON.parse((await loadP('offCats')) || '[]'); if (catOff(S.cat)) S.cat = 'drinks';
+  S.offCats = JSON.parse((await loadP('offCats')) || '[]');
+  S.mode = (await loadP('mode')) || (S.offCats.includes('tickets') && !S.offCats.includes('classes') ? 'classes' : 'shows');
+  if (catOff(S.cat)) S.cat = classMode() ? 'classes' : 'tickets';
   if (!tabOn(S.tab)) S.tab = 'sell';
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
   if (!S.token && !NATIVE && location.origin === S.server) {
