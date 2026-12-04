@@ -267,3 +267,9 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .fpanel .bigflyer{flex:none;height:min(48vh,520px)}
 
 .prow{display:flex;flex-wrap:wrap;gap:8px}
+
+.glrow{display:flex;gap:6px;align-items:stretch;padding:4px 0}.glrow .gname{flex:1;min-width:0;text-align:left;color:var(--ink);border-radius:10px;padding:8px}
+.glrow .gname.isin{background:var(--sea2);opacity:.75}.glrow .gname.isin b{text-decoration:line-through;text-decoration-color:var(--green)}
+.plusbtn{flex:none;width:52px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
+.plusbtn.isin{background:var(--green);border-color:var(--green);color:#06102a}
+.glcols .row.glrow{flex-wrap:nowrap}

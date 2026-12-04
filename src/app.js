@@ -250,10 +250,11 @@ const VIEWS = {
       ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty }))];
     const list = S.guests.filter((g) => g.grp !== 'tickets');
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
-    const inn = S.guests.filter((g) => g.checked_in_at).reduce((n, g) => n + 1 + g.plus_in, 0) + S.bookings.filter((b) => b.checked_in_at).length;
+    const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
     const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
-    const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).map((x) => guestRow(x)).join('');
+    const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
+    const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
     const shows = (S.catalog?.events || []).filter((e) => e.kind !== 'class' || e.id === S.eventId);
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
@@ -321,7 +322,7 @@ const VIEWS = {
     return `<div class="page vibe"><h2>Dance floor etiquette</h2>
       <p class="lead">to achieve immaculate vibes at this event, we ask everyone to contribute to our dance floor etiquette</p>
       ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}
-      ${S.info?.house?.length ? `<h3 style="margin-top:22px">House rules</h3><ul class="etq house">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`;
+      ${S.info?.house?.length ? `<ul class="etq house" style="margin-top:22px">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`;
   },
 
   waiver() {
@@ -366,10 +367,12 @@ function paidRow(p) {
   return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? '' : `data-bin="${p.id}"`}><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
 // Tap a name to check them in (with their plus ones). Tap again to undo.
+// Tap the name to check them in. Each plus one has its own button next to the name.
 function guestRow(g, tag = '') {
   const sub = `${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' || g.added_by === 'test' ? '' : esc(g.added_by || '')}`;
-  return `<button class="row tapin${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}${g.plus ? ` <span class="pl">+${g.plus}</span>` : ''}</b>
-    ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div>${g.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
+  const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${i < (g.plus_in || 0) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
+  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}</b>
+    ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
 // ---------- wiring ----------
@@ -406,7 +409,7 @@ function wire() {
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
-  on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme', S.theme); applyTheme(); render(); });
+  on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
@@ -438,9 +441,11 @@ function wire() {
   on('[data-gin]', async (b) => {
     const g = S.guests.find((x) => x.id === b.dataset.gin);
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    try { await api('door/guestin', { guest_id: g.id, plus_in: g.plus }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
+    try { await api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
   });
   on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); toast('Checked in'); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-gplus]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
+    try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-gundo]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gundo); try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   // check in
   on('#scanBtn', () => scanQR());
@@ -898,7 +903,7 @@ async function boot() {
   S.token = (await loadP('token')) || null;
   S.eventId = (await loadP('event')) || null;
   S.flyerBy = (await loadP('flyerBy')) || '';
-  S.theme = (await loadP('theme')) || 'dark'; applyTheme();
+  S.theme = (await loadP('theme2')) || 'blue'; applyTheme();
   S.extraTabs = JSON.parse((await loadP('extraTabs')) || '[]');
   if (!tabOn(S.tab)) S.tab = 'sell';
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
