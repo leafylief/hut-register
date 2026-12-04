@@ -235,3 +235,5 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 
 .clearall{float:right;font-family:inherit;font-size:14px;font-weight:700;color:var(--bad);border:1px solid var(--bad);border-radius:999px;padding:4px 12px}
 .fhint{color:var(--muted);font-size:14px}
+
+.clearall.wide{float:none;display:block;width:100%;margin:6px 0;padding:10px;border-radius:12px;font-size:15px}.clearall.wide:disabled{opacity:.35}
