@@ -259,7 +259,7 @@ function classGroups(list) {
   return [...m.values()];
 }
 // Classes: one flyer per class (all its days together). Options: 1 class, then 5, 10 or 20 pack.
-// 1 class means pick a date, or buy one token to use later.
+// 1 class means pick a date.
 function classStage(items) {
   const byTitle = new Map();
   for (const it of items.filter((i) => i.class_key)) {
@@ -284,7 +284,7 @@ function classStage(items) {
     return `<button class="optchip${opt === k ? ' on' : ''}" data-copt="${esc(k)}"><b>${l}</b><small>${sub}${n ? ` · ${n} in sale` : ''}</small></button>`; }).join('');
   const dates = cur.dates.map((d) => { const n = inSale(d.product_id);
     return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
-  const oneBody = `<p class="fwhen">Pick a date, or sell one token to use later</p><div class="dates" style="margin:6px 0 12px">${dates}${one ? `<button class="datechip tokenchip${inSale(one.product_id) ? ' on' : ''}" data-cpack="${one.product_id}"><b>Token</b><small>${money(one.price_cents)}${inSale(one.product_id) ? ' · ' + inSale(one.product_id) + ' in sale' : ''}</small></button>` : ''}</div>`;
+  const oneBody = `<p class="fwhen">Pick a date</p><div class="dates" style="margin:6px 0 12px">${dates}</div>`;
   const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
   S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
