@@ -265,3 +265,5 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .tokenchip{border-style:dashed}
 
 .fpanel .bigflyer{flex:none;height:min(48vh,520px)}
+
+.prow{display:flex;flex-wrap:wrap;gap:8px}
