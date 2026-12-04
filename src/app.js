@@ -62,8 +62,9 @@ const I = {
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['scan', 'QR scan'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver'], ['scan', 'QR scanner']];
+const catOff = (k) => (S.offCats || []).includes(k === 'checkin' ? 'classes' : k);
 const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
-const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['snacks', 'Snacks'], ['merch', 'Merch']];
+const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
 function render() {
@@ -179,7 +180,8 @@ function cartTotals() {
 const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.value)} off`);
 function itemsFor(cat) {
   const items = (S.catalog?.items || []).filter((i) => i.category === cat);
-  if (cat === 'tickets' && S.eventId) return items.sort((a, b) => (b.occurrence_id === S.eventId) - (a.occurrence_id === S.eventId));
+  // Tickets stay in date order; picking one never moves it.
+  if (cat === 'tickets') return items.sort((a, b) => String(a.starts_at || '').localeCompare(String(b.starts_at || '')));
   return items;
 }
 function tile(it) {
@@ -250,8 +252,8 @@ const VIEWS = {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      <div class="cats">${CATS.filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>
-      ${S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
+      <div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>
+      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
@@ -374,6 +376,7 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
+      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['tickets', 'Tickets'], ['classes', 'Classes and check in']].map(([k, l]) => `<button class="chip ${(S.offCats || []).includes(k) ? '' : 'on'}" data-ocat="${k}">${l} ${(S.offCats || []).includes(k) ? 'off' : 'on'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Extra tabs</div><div style="display:flex;gap:8px;flex-wrap:wrap">${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${l} ${(S.extraTabs || []).includes(k) ? 'on' : 'off'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
@@ -407,6 +410,7 @@ function wire() {
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
+  on('[data-ocat]', (b) => { const k = b.dataset.ocat, x = new Set(S.offCats || []); x.has(k) ? x.delete(k) : x.add(k); S.offCats = [...x]; saveP('offCats', JSON.stringify(S.offCats)); if (catOff(S.cat)) S.cat = CATS.find(([c]) => !catOff(c))[0]; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
   on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
   on('#pingNow', () => checkNet());
@@ -417,7 +421,12 @@ function wire() {
   on('#stripToggle', () => { S.stripOpen = !S.stripOpen; render(); });
   on('[data-pickev]', (b) => pickEvent(b.dataset.pickev));
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
-  on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); });
+  on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
+  on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; render(); ciLoad(); });
+  on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
+  on('[data-cib]', async (b) => { if (b.classList.contains('isin')) return; b.classList.add('isin'); try { await api('door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
+  on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
+  const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => addItem(b.dataset.add));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
@@ -794,6 +803,58 @@ function drinkRows(items) {
   const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
   return `<div class="grid drows">${rows.filter((r) => r.length).map((r) => `<div class="drow">${r.map(tile).join('')}</div>`).join('')}</div>`;
 }
+// Check in page: classes and dates across the top, the booked list on the left, walk ins on the right.
+function ciGroups() {
+  const m = new Map();
+  for (const it of (S.catalog?.items || []).filter((i) => i.class_key && i.occurrence_id)) {
+    const t = it.class_name.split(' · ')[0];
+    if (!m.has(t)) m.set(t, { title: t, photo: it.photo || it.image, dates: [] });
+    m.get(t).dates.push(it);
+  }
+  const gs = [...m.values()]; gs.forEach((g) => g.dates.sort((a, b) => a.starts_at.localeCompare(b.starts_at))); return gs;
+}
+function ciCur() {
+  S.ci = S.ci || { q: '' };
+  const gs = ciGroups(), g = gs.find((x) => x.title === S.ci.cls) || gs[0];
+  if (g && !S.ci.occ) { const soon = Date.now() - 3 * 3600e3; S.ci.occ = (g.dates.find((d) => Date.parse(d.starts_at) >= soon) || g.dates[g.dates.length - 1]).occurrence_id; }
+  return { gs, g };
+}
+async function ciLoad() {
+  const { g } = ciCur(); if (!g || !S.ci.occ) return;
+  const occ = S.ci.occ;
+  try { const j = await api('door/guests', { occurrence_id: occ }); if (S.ci.occ === occ) { S.ci.bookings = j.bookings || []; S.ci.loaded = occ; if (S.cat === 'checkin') render(); } } catch (e) { toast(e.message, true); }
+}
+async function ciSearch() {
+  const box = document.getElementById('cires'); if (!box) return;
+  const q = (S.ci.q || '').trim();
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  const j = await api('door/search', { q }).catch(() => ({ results: [] }));
+  const booked = new Set((S.ci.bookings || []).map((b) => (b.name || '').toLowerCase()));
+  box.innerHTML = j.results.map((c) => `<div class="cirow"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div>
+    ${booked.has((c.name || '').toLowerCase()) ? '<span class="citok">booked</span>' : c.balance > 0 ? `<button class="btn main" data-ciuse="${c.id}">Use token <small>${c.balance} left</small></button>` : `<button class="btn o" data-cisell="${c.id}">Sell drop in</button>`}</div>`).join('') || '<p style="color:var(--muted)">No one found. Add them as new.</p>';
+  box.querySelectorAll('[data-ciuse]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    const r = await api('door/checkin', { customer_id: b.dataset.ciuse, occurrence_id: S.ci.occ, idem: 'ci_' + b.dataset.ciuse + '_' + S.ci.occ }).catch((e) => ({ error: e.message }));
+    if (r.error) { b.disabled = false; return toast(r.error, true); }
+    toast(`${r.customer?.name || 'Checked in'} · ${r.balance ?? 0} tokens left`); S.ci.q = ''; ciLoad();
+  });
+  box.querySelectorAll('[data-cisell]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.cisell); addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); });
+}
+function checkinStage() {
+  const { gs, g } = ciCur();
+  if (!g) return '<div class="grid"><div class="empty">No classes coming up.</div></div>';
+  const d = g.dates.find((x) => x.occurrence_id === S.ci.occ) || g.dates[0];
+  const bk = S.ci.loaded === S.ci.occ ? S.ci.bookings || [] : null, here = bk ? bk.filter((b) => b.checked_in_at).length : 0;
+  return `<div class="cipage">
+    ${gs.length > 1 ? `<div class="dates">${gs.map((x) => `<button class="optchip${x.title === g.title ? ' on' : ''}" data-cig="${esc(x.title)}"><b>${esc(x.title)}</b></button>`).join('')}</div>` : ''}
+    <div class="cihead">${g.photo ? `<img src="${esc(g.photo)}" alt="">` : ''}<div><h2>${esc(g.title)}</h2><div class="dates cidates">${g.dates.slice(0, 8).map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('')}</div></div>
+      <div class="cistats"><div><b>${bk ? bk.length : '…'}</b>booked</div><div><b>${bk ? here : '…'}</b>here</div><div><b>${bk ? bk.length - here : '…'}</b>to come</div></div></div>
+    <div class="cicols"><div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the right.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div>
+    <div class="card"><div class="hrow"><h3>Walk in</h3><button class="btn o" id="ciNew" style="margin-left:auto">New person</button></div>
+      <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
+      <div id="cires"></div></div></div></div>`;
+}
 // Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
 function classCheckin(occId) {
   const g = S.curClass; if (!g) return;
@@ -995,6 +1056,7 @@ async function boot() {
   S.flyerBy = (await loadP('flyerBy')) || '';
   S.theme = (await loadP('theme2')) || 'blue'; applyTheme();
   S.extraTabs = JSON.parse((await loadP('extraTabs')) || '[]');
+  S.offCats = JSON.parse((await loadP('offCats')) || '[]'); if (catOff(S.cat)) S.cat = 'drinks';
   if (!tabOn(S.tab)) S.tab = 'sell';
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
   if (!S.token && !NATIVE && location.origin === S.server) {
