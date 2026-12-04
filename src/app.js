@@ -113,14 +113,16 @@ function renderLogin() {
 // ---------- crew roles ----------
 // The usual jobs on a show night. Roles added with Edit roles show up too.
 const ROLES = ['Producer', 'Door', 'Security', 'Promotion'];
+// Base roles plus any role someone added from the Line up tab.
+const allRoles = () => [...ROLES, ...Object.keys(S.info?.role_people || {}).filter((r) => !ROLES.some((x) => x.toLowerCase() === r.toLowerCase()))];
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
 function peopleFor(role) { const r = String(role || ''); if (/^dj/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
 function crewRoles(sh) {
   const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
   have.splice(0, have.length, ...have.filter((h) => !/^djs?$/i.test(h.role)));
-  const extra = ROLES.filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
-  return [...have, ...extra].sort((a, b) => { const ia = ROLES.indexOf(a.role), ib = ROLES.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+  const extra = allRoles().filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
+  return [...have, ...extra].sort((a, b) => { const R = allRoles(), ia = R.indexOf(a.role), ib = R.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
 }
 function staffOpts(cur, blank, role) {
   const names = [...peopleFor(role)];
@@ -128,6 +130,21 @@ function staffOpts(cur, blank, role) {
   return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Someone else</option>';
 }
 // Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
+// Add role: pick a role (or name a new one), then pick the staff for it.
+function addRoleSheet() {
+  sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+    <label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px">
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Next</button></div>`, (v, close) => {
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelectorAll('[data-nr]').forEach((b) => b.onclick = () => { close(); assignCrew(b.dataset.nr); });
+    v.querySelector('[data-ok]').onclick = async () => {
+      const r = v.querySelector('#nrN').value.trim(); if (!r) return toast('Pick a role or type a new one', true);
+      const name = r[0].toUpperCase() + r.slice(1);
+      try { S.info = await api('roles', { role: name }); render(); } catch (e) { return toast(e.message, true); }
+      close(); assignCrew(allRoles().find((x) => x.toLowerCase() === name.toLowerCase()) || name);
+    };
+  });
+}
 function assignCrew(pre) {
   let role = pre || ROLES[0]; const picked = new Set();
   sheet(`<h2>Assign</h2><label>Role</label><div class="prow" id="arR"></div><label>Who</label><div class="prow" id="arN"></div>
@@ -135,7 +152,7 @@ function assignCrew(pre) {
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
     const draw = () => {
       const cur = crewRoles(S.show).find((r) => r.role === role)?.people || [];
-      v.querySelector('#arR').innerHTML = ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-ar="${esc(r)}">${esc(r)}</button>`).join('');
+      v.querySelector('#arR').innerHTML = allRoles().map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-ar="${esc(r)}">${esc(r)}</button>`).join('');
       const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
       v.querySelector('#arN').innerHTML = names.map((n) => `<button class="chip big${picked.has(n) || cur.includes(n) ? ' on' : ''}${cur.includes(n) ? ' had' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('');
       v.querySelectorAll('[data-ar]').forEach((b) => b.onclick = () => { role = b.dataset.ar; picked.clear(); draw(); });
@@ -316,7 +333,7 @@ const VIEWS = {
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
       ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}${S.cat === 'tickets' && S.catalog?.past?.length ? '<button id="pastBtn" class="pastbtn">Past shows</button>' : ''}</div>`}
-      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.some((i) => i.flyer) ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
+      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.map(tile).join('')}</div>${flyerPanel(items)}</div>`
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
@@ -370,7 +387,7 @@ const VIEWS = {
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span class="djs">${String(s.dj || '').split(/\s+b2b\s+|\s*&\s*|\s*,\s*/i).filter(Boolean).map((n) => `<span class="dj1">${esc(n)}</span>`).join('')}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
-        <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Assign</button>
+        <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
@@ -390,14 +407,15 @@ const VIEWS = {
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    return `<div class="page money">${ticketTotals()}
-      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
+    return `<div class="page money">
+      <div class="mleft"><div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
+      ${ticketTotals()}</div>
       <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(p.role || '')}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
@@ -522,6 +540,7 @@ function wire() {
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
+  on('[data-famt]', (b) => { S.flyerAmt = +b.dataset.famt; render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
@@ -529,7 +548,7 @@ function wire() {
   on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Staff', 'One person per line: name | phone', (S.info?.staff || []).map((p) => [p.name, p.phone].join(' | ')).join('\n'), 'Mitch | 505 555 0101', async (t) => { S.info = await api('staff', { staff: t }); render(); }, true));
-  on('#assignBtn', () => assignCrew());
+  on('#assignBtn', () => addRoleSheet());
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
   wireBookFor();
   on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
@@ -604,7 +623,7 @@ function addItem(pid) {
     render();
 
   };
-  if (it.flyer) { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
+  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
@@ -624,16 +643,16 @@ function addItem(pid) {
 // so staff and the person at the door can see exactly what they're buying.
 function flyerPanel(items) {
   // The poster always fills the space beside the ticket tiles: the tapped show, else tonight's.
-  const shown = items.filter((i) => i.flyer);
+  const shown = items;
   const it = shown.find((i) => i.product_id === S.flyerFor && i.occurrence_id === S.eventId) || shown.find((i) => i.occurrence_id === S.eventId) || shown.find((i) => i.product_id === S.flyerFor) || shown[0];
   if (!it) return '';
   S.flyerFor = it.product_id;
   const slide = it.max_cents && it.max_cents > it.price_cents;
   return `<section class="fpanel">
-    <img class="bigflyer" src="${esc(it.flyer)}" alt="">
+    ${it.flyer ? `<img class="bigflyer" src="${esc(it.flyer)}" alt="">` : ''}
     <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
-    ${slide ? `<label>Amount</label><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}">` : ''}
+    ${slide ? `<label>Amount</label><div class="frow"><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}" style="max-width:140px">${[it.price_cents, Math.round((it.price_cents + it.max_cents) / 200) * 100, it.max_cents].map((c) => `<button class="optchip${(S.flyerAmt ?? it.price_cents) === c ? ' on' : ''}" data-famt="${c}"><b>${money(c)}</b></button>`).join('')}</div>` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div></section>`;
 }
 function addFromPanel() {
@@ -873,12 +892,15 @@ async function charge() {
 
 function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.stripOpen = false; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
-  const evs = S.catalog?.events || [], shows = evs.filter((e) => !e.class_key), classes = classGroups(evs.filter((e) => e.class_key).map((e) => ({ ...e, image: e.flyer })));
+  const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = classGroups(evs.filter((e) => e.class_key).map((e) => ({ ...e, image: e.flyer })));
+  const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
   sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>
     ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
-      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div></div>`).join('')}` : ''}`, (v, close) => {
+      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}`, (v, close) => {
+    const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
     v.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pk); });
+    v.querySelectorAll('[data-pkpast]').forEach((b) => b.onclick = () => { const d = v.querySelector(`[data-pkpd="${b.dataset.pkpast}"]`); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
     v.querySelectorAll('[data-pkc]').forEach((b) => b.onclick = () => { const d = v.querySelector(`[data-pkd="${b.dataset.pkc}"]`); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
   });
 }
@@ -993,6 +1015,14 @@ function classCheckin(occId) {
         q.value = ''; v.querySelector('#cires').innerHTML = ''; roster();
       });
     }, 250); };
+  });
+}
+// Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
+function pastShowPicker() {
+  const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pp="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
+  sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
+    v.querySelectorAll('[data-pp]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pp); });
+    v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
 }
 function pastPicker() {
@@ -1114,8 +1144,10 @@ async function connectReader(simulated) {
 // ---------- loading ----------
 async function loadCatalog() {
   S.catalog = await api('catalog');
+  // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
+  S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
   if (!S.eventId || !S.catalog.events.some((e) => e.id === S.eventId)) {
-    const evs = S.catalog.events, soon = evs.find((e) => e.kind === 'event') || evs[0];
+    const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
     S.eventId = soon?.id || null;
   }
   render();
