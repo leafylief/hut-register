@@ -273,3 +273,5 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .plusbtn{flex:none;width:52px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
 .plusbtn.isin{background:var(--green);border-color:var(--green);color:#06102a}
 .glcols .row.glrow{flex-wrap:nowrap}
+
+.setbtn{width:100%;text-align:left;color:var(--ink);display:flex;align-items:center}.setbtn .ed{margin-left:auto;color:var(--muted);font-size:13px}

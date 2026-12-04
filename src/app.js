@@ -102,12 +102,13 @@ function renderLogin() {
 
 // ---------- crew roles ----------
 // The usual jobs on a show night. Roles added with Edit roles show up too.
-const ROLES = ['DJs', 'Door', 'Security', 'Promotion'];
+const ROLES = ['Door', 'Security', 'Promotion'];
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
 function peopleFor(role) { const r = String(role || ''); if (/^dj/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
 function crewRoles(sh) {
   const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
+  have.splice(0, have.length, ...have.filter((h) => !/^djs?$/i.test(h.role)));
   const extra = ROLES.filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
   return [...have, ...extra].sort((a, b) => { const ia = ROLES.indexOf(a.role), ib = ROLES.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
 }
@@ -134,6 +135,24 @@ function assignSheet(i) {
   });
 }
 
+async function saveLineup(list) {
+  const text = list.map((r) => [r.stage || 'Main', r.time_label || '', r.dj].join(' | ')).join('\n');
+  S.show = await api('show/' + S.eventId, { lineup: text || ' ' }); S.money = null; render();
+}
+function setSheet(i) {
+  const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Main', time_label: '', dj: '' } : list[i];
+  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
+  sheet(`<h2>${i == null ? 'Add a DJ' : 'Edit DJ'}</h2><label>DJ</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><input id="ss" value="${esc(cur.stage)}" style="${inp}"><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
+    <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-rm]')?.addEventListener('click', async () => { list.splice(i, 1); close(); await saveLineup(list); });
+    v.querySelector('[data-ok]').onclick = async () => {
+      const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage: v.querySelector('#ss').value.trim() || 'Main', time_label: v.querySelector('#st').value.trim().replace(/[|,]/g, ' ') };
+      if (!r.dj) return toast('Add a name', true);
+      if (i == null) list.push(r); else list[i] = r; close(); try { await saveLineup(list); } catch (e) { toast(e.message, true); }
+    };
+  });
+}
 function nameSheet(role, done, cancel) {
   sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px" autocomplete="off">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
@@ -280,7 +299,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Lineup</h2><button class="btn o sm" id="editLineup">Edit lineup</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.filter((s) => s.stage === st).map((s) => `<div class="set"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span></div>`).join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No lineup for this night yet.</div>'}</div></div>
+    return `<div class="showcols"><button class="showflyer" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}<span>Tap to choose a show</span></button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${[...r.people, ''].map((n, j) => `<select class="rsel" data-ri="${i}" data-pj="${j}">${staffOpts(n, j === r.people.length, r.role)}</select>`).join('')}</span></div>`).join('')}</div>
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
@@ -410,6 +429,8 @@ function wire() {
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
+  on('[data-set]', (b) => setSheet(+b.dataset.set));
+  on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Edit staff', 'One person per line: name | phone | role', (S.info?.staff || []).map((p) => [p.name, p.phone, p.role].filter((x, i) => x || i < 2).join(' | ')).join('\n'), 'Mitch | 505 555 0101 | Door', async (t) => { S.info = await api('staff', { staff: t }); render(); }));
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
