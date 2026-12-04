@@ -423,7 +423,7 @@ const VIEWS = {
         ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(p.role || '')}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
           ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : `<button class="toggle" data-ppay="${p.id}" ${p.amount_cents ? '' : 'disabled'}>Pay</button>`}</div>`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
-        ${m.suggest.map((x, i) => /^(dj|door)/i.test(x.role) ? `<div class="row pay"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
+        ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
         <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div>`;
   },
 
@@ -574,7 +574,7 @@ function wire() {
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
   on('[data-ppay]', (b) => paySheet(S.money.payouts.find((p) => p.id === b.dataset.ppay)));
   on('[data-punpay]', async (b) => { S.money = await api('payout/' + b.dataset.punpay, { paid: false }); render(); });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(x.role === 'DJ' ? 'DJs' : x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
   on('[data-psug]', async (b) => { const x = S.money.suggest[+b.dataset.psug]; try { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role }); render(); } catch (e) { toast(e.message, true); } });
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
