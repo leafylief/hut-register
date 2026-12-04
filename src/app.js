@@ -171,18 +171,39 @@ function classGroups(list) {
   for (const g of m.values()) { g.dates.sort((a, b) => a.starts_at.localeCompare(b.starts_at)); g.image = g.image || g.dates.find((d) => d.image)?.image; }
   return [...m.values()];
 }
+// Classes: one flyer per class (all its days together). Options: 1 class, then 5, 10 or 20 pack.
+// 1 class means pick a date, or buy one token to use later.
 function classStage(items) {
-  const groups = classGroups(items), other = items.filter((i) => !i.class_key);
-  const evKey = (S.catalog?.events || []).find((e) => e.id === S.eventId)?.class_key;
-  const cur = groups.find((g) => g.key === S.classFor) || groups.find((g) => g.key === evKey) || groups[0];
-  const tiles = groups.map((g) => `<button class="tile${cur && cur.key === g.key ? ' sel' : ''}" data-class="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy">` : ''}
-    <span class="shade"><div class="nm">${esc(g.name.split(' · ')[0])}</div><div class="pr">${esc(g.name.split(' · ')[1] || '')}</div></span></button>`).join('') + other.map(tile).join('');
-  if (!cur) return `<div class="grid">${tiles || '<div class="empty">No classes coming up.</div>'}</div>`;
-  const dates = cur.dates.map((d) => { const n = S.cart.filter((l) => l.product_id === d.product_id).reduce((a, l) => a + l.qty, 0);
+  const byTitle = new Map();
+  for (const it of items.filter((i) => i.class_key)) {
+    const t = it.class_name.split(' · ')[0];
+    if (!byTitle.has(t)) byTitle.set(t, { title: t, image: it.image, dates: [] });
+    byTitle.get(t).dates.push(it);
+  }
+  const groups = [...byTitle.values()]; groups.forEach((g) => g.dates.sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
+  const packs = items.filter((i) => i.kind === 'pack' && i.token_qty).sort((a, b) => a.token_qty - b.token_qty);
+  const evTitle = (S.catalog?.events || []).find((e) => e.id === S.eventId)?.class_name?.split(' · ')[0];
+  const cur = groups.find((g) => g.title === S.classFor) || groups.find((g) => g.title === evTitle) || groups[0];
+  // Buttons use the teacher's photo (the class's drop in item), never the flyer.
+  groups.forEach((g) => { g.photo = g.dates.find((d) => d.photo)?.photo || g.image; });
+  const tiles = groups.map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.photo ? `<img src="${esc(g.photo)}" alt="" loading="lazy">` : ''}
+    <span class="shade"><div class="nm">${esc(g.title)}</div></span></button>`).join('');
+  if (!cur) return `<div class="grid">${packs.map(tile).join('') || '<div class="empty">No classes coming up.</div>'}</div>`;
+  const inSale = (pid) => S.cart.filter((l) => l.product_id === pid).reduce((a, l) => a + l.qty, 0);
+  const one = packs.find((p) => p.token_qty === 1), drop = cur.dates.find((d) => d.price_cents) || cur.dates[0];
+  const opt = S.classOpt || 'one';
+  const opts = [['one', '1 class', drop ? money(drop.price_cents || one?.price_cents || 0) : ''], ...packs.filter((p) => p.token_qty > 1).map((p) => [p.product_id, `${p.token_qty} pack`, `${money(p.price_cents)} · ${short(Math.round(p.price_cents / p.token_qty))} each`])];
+  const optRow = opts.map(([k, l, sub]) => { const n = k === 'one' ? 0 : inSale(k);
+    return `<button class="optchip${opt === k ? ' on' : ''}" data-copt="${esc(k)}"><b>${l}</b><small>${sub}${n ? ` · ${n} in sale` : ''}</small></button>`; }).join('');
+  const dates = cur.dates.map((d) => { const n = inSale(d.product_id);
     return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
+  const oneBody = `<p class="fwhen">Pick a date, or sell one token to use later</p><div class="dates" style="margin:6px 0 12px">${dates}${one ? `<button class="datechip tokenchip${inSale(one.product_id) ? ' on' : ''}" data-cpack="${one.product_id}"><b>Token for later</b><small>${money(one.price_cents)}${inSale(one.product_id) ? ' · ' + inSale(one.product_id) + ' in sale' : ''}</small></button>` : ''}</div>`;
+  const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
+  // Same layout as tickets: flyer on top, then the name, then the choices.
   return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
-    <h2 style="margin-top:0">${esc(cur.name)}</h2><p class="fwhen">Tap a date to add a drop in</p>
-    <div class="dates" style="margin:6px 0 12px">${dates}</div>${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}</section></div>`;
+    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<h2>${esc(cur.title)}</h2>
+    <div class="dates" style="margin:4px 0 6px">${optRow}</div>
+    ${opt === 'one' ? oneBody : packBody}</section></div>`;
 }
 function addClassDate(pid) {
   const it = S.catalog.items.find((i) => i.product_id === pid); if (!it) return;
@@ -349,7 +370,9 @@ function wire() {
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
   on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
   on('#pingNow', () => checkNet());
-  on('[data-class]', (b) => { S.classFor = b.dataset.class; const d = classGroups(itemsFor('classes')).find((g) => g.key === b.dataset.class)?.dates.find((x) => new Date(x.starts_at) > Date.now() - 3 * 3600e3); if (d && d.occurrence_id !== S.eventId) return pickEvent(d.occurrence_id); render(); });
+  on('[data-class]', (b) => { S.classFor = b.dataset.class; S.classOpt = 'one'; render(); });
+  on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
+  on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
   on('#stripToggle', () => { S.stripOpen = !S.stripOpen; render(); });
   on('[data-pickev]', (b) => pickEvent(b.dataset.pickev));
