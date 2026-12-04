@@ -273,7 +273,7 @@ function classStage(items) {
   const cur = groups.find((g) => g.title === S.classFor) || groups.find((g) => g.title === evTitle) || groups[0];
   // Buttons use the teacher's photo (the class's drop in item), never the flyer.
   groups.forEach((g) => { g.photo = g.dates.find((d) => d.photo)?.photo || g.image; });
-  const tiles = groups.filter((g) => !cur || g.title !== cur.title).map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.photo ? `<img src="${esc(g.photo)}" alt="" loading="lazy">` : ''}
+  const tiles = groups.map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.image || g.photo ? `<img src="${esc(g.image || g.photo)}" alt="" loading="lazy">` : ''}
     <span class="shade"><div class="nm">${esc(g.title)}</div></span></button>`).join('');
   if (!cur) return `<div class="grid">${packs.map(tile).join('') || '<div class="empty">No classes coming up.</div>'}</div>`;
   const inSale = (pid) => S.cart.filter((l) => l.product_id === pid).reduce((a, l) => a + l.qty, 0);
@@ -290,7 +290,7 @@ function classStage(items) {
   // Same layout as tickets: flyer on top, then the name, then the choices.
   // The picked class shows in the panel; only the other classes stay on the left to swap in.
   return `<div class="stage">${tiles ? `<div class="grid narrow">${tiles}</div>` : ''}<section class="fpanel">
-    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2></div>
+    ${cur.photo || cur.image ? `<img class="bigflyer" src="${esc(cur.photo || cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2></div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}
     ${bookFor()}</section></div>`;
