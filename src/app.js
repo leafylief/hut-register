@@ -665,7 +665,7 @@ function ticketStage(items) {
   // Every upcoming show down the left to tap between; Past shows under them. The picked show's sale sits beside.
   const pastEv = (S.catalog?.events || []).find((e) => e.id === S.eventId && e.past);
   const cur = pastEv ? null : selTicket(items);
-  const left = `<div class="grid narrow">${items.map((it) => tile(it).replace('class="tile', `class="tile${cur && it.product_id === cur.product_id ? ' sel' : ''}`)).join('')}${S.catalog?.past?.length ? `<button id="pastBtn2" class="btn o pastbtn2${pastEv ? ' on' : ''}">${pastEv ? esc(pastEv.title) : 'Past shows'}</button>` : ''}</div>`;
+  const left = `<div class="grid narrow">${items.filter((it) => !cur || it.product_id !== cur.product_id).map(tile).join('')}${S.catalog?.past?.length ? `<button id="pastBtn2" class="btn o pastbtn2${pastEv ? ' on' : ''}">${pastEv ? esc(pastEv.title) : 'Past shows'}</button>` : ''}</div>`;
   if (pastEv) return `<div class="stage">${left}<section class="fpanel noflyer">${pastEv.flyer ? `<img class="pastfly" src="${esc(pastEv.flyer)}" alt="">` : ''}<h2>Ticket sales for ${esc(pastEv.title)} is over</h2><p class="fwhen">${esc(when(pastEv.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>${ticketTotals()}</section></div>`;
   return `<div class="stage">${left}${flyerPanel(items)}</div>`;
 }
@@ -680,8 +680,8 @@ function flyerPanel(items) {
   // Only slide the flyer in when the show changes, not on every tap of + or −.
   setTimeout(() => { S.lastFly = it.product_id; }, 0);
   const slide = it.max_cents && it.max_cents > it.price_cents;
-  return `<section class="fpanel noflyer">
-    <h2>${esc(it.event || it.name)}</h2>
+  return `<section class="fpanel">
+    ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
