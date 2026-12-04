@@ -10,7 +10,8 @@ import { StripeTerminal, TerminalConnectTypes, TerminalEventsEnum } from '@capac
 import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning';
 
 const NATIVE = Capacitor.isNativePlatform();
-const DEFAULT_SERVER = 'https://hut-test.lief-darling.workers.dev';
+// In a browser the register talks to the site it was opened from; the installed app starts on the test site.
+const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : 'https://hut-test.lief-darling.workers.dev';
 const $app = document.getElementById('app');
 
 // ---------- state ----------
@@ -1129,7 +1130,7 @@ async function payScreen() {
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
   const live = NATIVE ? !!S.reader : simOk;
-  let tip = 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false;
+  let tip = 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1152,6 +1153,7 @@ async function payScreen() {
         <div class="cstatus" id="st">${esc(status)}</div>
         ${tip ? '<button class="clink" data-ctip>Change tip</button>' : `<div class="cgen"><h2>Feeling generous?</h2><button class="btn o" data-ctip>Add a tip</button></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
+        ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         <button class="csmall" data-ck>Type card</button>`;
     el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button></div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
@@ -1165,6 +1167,7 @@ async function payScreen() {
     el.querySelector('[data-topen]')?.addEventListener('click', () => { tipsOpen = true; draw(); });
     el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
+    el.querySelector('#retryCard')?.addEventListener('click', async () => { await cancelOrder(); begin(); });
   };
   const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
   const finish = async () => {
@@ -1185,7 +1188,7 @@ async function payScreen() {
   }
   async function begin() {
     if (!live) { const t = tip || 0; await close(); return keyedCharge(t); }
-    status = 'Getting the reader ready…'; canTap = false; draw();
+    status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
     try {
       order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
       if (gone) return cancelOrder();
@@ -1195,7 +1198,7 @@ async function payScreen() {
       st('Processing…');
       await StripeTerminal.confirmPaymentIntent();
       await finish();
-    } catch (e) { if (!gone) st(e.message || 'The payment did not go through'); }
+    } catch (e) { if (!gone) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
   }
   draw(); document.body.appendChild(el);
   if (tip === 0) begin();
