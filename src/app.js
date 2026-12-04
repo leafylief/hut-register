@@ -823,7 +823,7 @@ async function checkNet() {
   const t = performance.now();
   try {
     if (!navigator.onLine) throw new Error('offline');
-    const r = await fetch(S.server + '/register/index.html?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    const r = await fetch(S.server + '/requiem/manifest.webmanifest?ping=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
     const c = navigator.connection;
     S.net = { ok: r.ok, ms: Math.round(performance.now() - t), type: c?.type === 'wifi' ? 'wifi' : c?.type === 'cellular' ? 'cellular' : '' };
   } catch { S.net = { ok: false }; }
