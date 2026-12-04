@@ -120,7 +120,7 @@ const ROLES = ['Producer', 'Door', 'Security', 'Promotion'];
 const allRoles = () => [...ROLES, ...Object.keys(S.info?.role_people || {}).filter((r) => !ROLES.some((x) => x.toLowerCase() === r.toLowerCase()))];
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
-function peopleFor(role) { const r = String(role || ''); if (/^dj/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
+function peopleFor(role) { const r = String(role || ''); if (/^(dj|artist)/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
 function crewRoles(sh) {
   const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
   have.splice(0, have.length, ...have.filter((h) => !/^djs?$/i.test(h.role)));
@@ -198,7 +198,7 @@ function setSheet(i) {
   const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Inside', time_label: '', dj: '' } : list[i];
   let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
-  sheet(`<h2>${i == null ? 'Add a DJ' : 'Edit DJ'}</h2><label>DJ</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
+  sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
     drawSt();
@@ -348,9 +348,9 @@ const VIEWS = {
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
-        ${(S.cat === 'tickets' && S.tab === 'sell') || ['classes', 'checkin'].includes(S.cat) || S.tab === 'buy' ? '' : saleExtras()}
+        
         <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -393,7 +393,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>DJs</h2><button class="btn o sm" id="addSet">+ Add DJ</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}${sh.lineup.some((o, j) => j !== i && o.stage === s.stage && o.time_label && o.time_label === s.time_label) ? ' <small class="b2b">b2b</small>' : ''}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No DJs for this night yet. They fill in from the flyer.</div>'}</div></div>
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2><button class="btn o sm" id="addSet">+ Add artist</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
 </div>
@@ -425,10 +425,10 @@ const VIEWS = {
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
       <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
-        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(p.role || '')}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
           ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : `<button class="toggle" data-ppay="${p.id}" ${p.amount_cents ? '' : 'disabled'}>Pay</button>`}</div>`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
-        ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
+        ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
         <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div></div>`;
   },
 
@@ -561,7 +561,7 @@ function wire() {
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
-  on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | DJ', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
+  on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | artist', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Staff', 'One person per line: name | phone', (S.info?.staff || []).map((p) => [p.name, p.phone].join(' | ')).join('\n'), 'Mitch | 505 555 0101', async (t) => { S.info = await api('staff', { staff: t }); render(); }, true));
   on('#assignBtn', () => addRoleSheet());
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
@@ -580,7 +580,7 @@ function wire() {
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
   on('[data-ppay]', (b) => paySheet(S.money.payouts.find((p) => p.id === b.dataset.ppay)));
   on('[data-punpay]', async (b) => { S.money = await api('payout/' + b.dataset.punpay, { paid: false }); render(); });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(x.role === 'DJ' ? 'DJs' : x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
   on('[data-psug]', async (b) => { const x = S.money.suggest[+b.dataset.psug]; try { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role }); render(); } catch (e) { toast(e.message, true); } });
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
@@ -683,11 +683,11 @@ function flyerPanel(items) {
   return `<section class="fpanel">
     ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
       <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" style="margin-top:12px">${S.flyerCustom ? 'Custom amount · ' + money(S.flyerAmt) + ' · change' : 'Custom amount'}</button></div>` : ''}
-    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div>
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }
 function addFromPanel() {
@@ -809,11 +809,13 @@ function paySheet(p) {
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
 // everyone else from the staff list. Anyone else can be typed in.
-const PAY_ROLES = ['DJs', 'Producer', 'Door', 'Security', 'Promotion'];
+// DJs are called artists everywhere in the app.
+const roleName = (r) => (/^dj$/i.test(r) ? 'Artist' : /^djs$/i.test(r) ? 'Artists' : r);
+const PAY_ROLES = ['Artists', 'Producer', 'Door', 'Security', 'Promotion'];
 async function personPaySheet(preRole) {
   if (!S.show || S.show.occ !== S.eventId) { try { S.show = { ...(await api('show/' + S.eventId)), occ: S.eventId }; } catch {} }
   if (!S.info) { try { S.info = await api('info'); } catch {} }
-  let role = preRole || 'DJs', name = '';
+  let role = preRole || 'Artists', name = '';
   const namesFor = (r) => peopleFor(r);
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
   sheet(`<h2>Pay in cash</h2><label>Role</label><div class="prow" id="rRow"></div>
@@ -824,7 +826,7 @@ async function personPaySheet(preRole) {
     const draw = () => {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
-      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('') || `<span style="color:var(--muted)">${role === 'DJs' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
+      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
       v.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { role = b.dataset.r; name = ''; draw(); });
       v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { name = b.dataset.n; v.querySelector('#pn').value = ''; draw(); });
     };
@@ -837,7 +839,7 @@ async function personPaySheet(preRole) {
       // Payout means it was handed over in cash, so it's marked paid right away (a b2b becomes one paid row per DJ).
       try {
         const names = who.split(/\s+b2b\s+/i).map((x) => x.trim().toLowerCase());
-        S.money = await api('payout/' + S.eventId, { name: who, role: role === 'DJs' ? 'DJ' : role, amount_cents: a ? dollars(a) : 0 });
+        S.money = await api('payout/' + S.eventId, { name: who, role: role === 'Artists' ? 'Artist' : role, amount_cents: a ? dollars(a) : 0 });
         for (const p of S.money.payouts.filter((p) => !p.paid_at && names.includes(p.name.toLowerCase()))) S.money = await api('payout/' + p.id, { paid: true, method: 'cash' });
         close(); render();
       } catch (e) { toast(e.message, true); }
@@ -887,15 +889,21 @@ function done(total, method, change) {
 }
 
 function cashSheet() {
-  const t = cartTotals();
-  sheet(`<h2>Cash</h2><div class="big-total">${money(t.total)}</div><label>Cash given</label><input id="given" inputmode="decimal" placeholder="${(t.total / 100).toFixed(2)}">
-    <div class="keys" style="grid-template-columns:repeat(4,1fr)">${[Math.ceil(t.total / 100) * 100, 2000, 4000, 10000].filter((c, i, a) => c >= t.total && a.indexOf(c) === i).map((c) => `<button data-q="${c}">${money(c)}</button>`).join('')}</div>
+  // Cash: no GRT, and a discounted cash total rounds down to the dollar. Quick buttons are the exact amount and common bills.
+  const t0 = cartTotals(), total = t0.off ? Math.floor(t0.sub / 100) * 100 : t0.sub;
+  const bills = [total, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000, Math.ceil(total / 2000) * 2000, 5000, 10000].filter((c, i, a) => c >= total && a.indexOf(c) === i).slice(0, 4);
+  sheet(`<h2>Cash</h2><div class="big-total">${money(total)}</div>
+    <div class="billgrid">${bills.map((c, i) => `<button data-q="${c}">${i === 0 ? 'Exact' : money(c)}</button>`).join('')}</div>
+    <label>Cash given</label><input id="given" inputmode="decimal" placeholder="${(total / 100).toFixed(2)}">
+    <div class="change" id="chg">Change: $0.00</div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Done</button></div>`, (v, close) => {
-    v.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => (v.querySelector('#given').value = (b.dataset.q / 100).toFixed(2)));
+    const g = v.querySelector('#given'), chg = () => { const n = g.value ? Math.round(parseFloat(g.value) * 100) : total; v.querySelector('#chg').textContent = n >= total ? `Change: ${money(n - total)}` : `Short ${money(total - n)}`; };
+    v.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { g.value = (b.dataset.q / 100).toFixed(2); v.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b)); chg(); });
+    g.oninput = chg;
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = async (e) => {
-      const given = v.querySelector('#given').value ? Math.round(parseFloat(v.querySelector('#given').value) * 100) : t.total;
-      if (given < t.total) return toast('That is less than the total', true);
+      const given = g.value ? Math.round(parseFloat(g.value) * 100) : total;
+      if (given < total) return toast('That is less than the total', true);
       e.target.disabled = true;
       try { const j = await api('order', orderBody('cash')); close(); done(j.total_cents, 'cash', given - j.total_cents); }
       catch (err) { e.target.disabled = false; toast(err.message, true); }
@@ -911,14 +919,25 @@ function saleExtras(big) {
 function tipNow() { if (!S.cart.length) return 0; if (S.tipC) return S.tipC; return Math.round(cartTotals().total * (S.tipPct || 0) / 100); }
 // Tip before the card: no tip, 15, 20 or 25 percent, or a custom amount. Tips sit on top of the total.
 function tipSheet(then) {
-  const total = cartTotals().total; let tip = 0;
-  sheet(`<h2>Add a tip?</h2><div class="big-total" id="tTot">${money(total)}</div>
-    <div class="tipgrid">${[['No tip', 0], ['15%', 15], ['20%', 20], ['25%', 25]].map(([l, p]) => `<button class="tipb${p === 0 ? ' on' : ''}" data-tp="${p}"><b>${l}</b>${p ? `<small>${money(Math.round(total * p / 100))}</small>` : '<small>&nbsp;</small>'}</button>`).join('')}</div>
-    <label>Custom tip</label><input id="tC" inputmode="decimal" placeholder="0.00" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px">
+  // Tip by percent (10, 15, 20, 25) or by dollars ($1, $2, $5, $10), or a custom amount. Tips sit on top of the total.
+  const total = cartTotals().total; let tip = 0, mode = 'pct';
+  sheet(`<h2>Add a tip?</h2><div class="tipsum"><div class="big-total" id="tTot">${money(total)}</div><div class="tipline" id="tLine">${money(total)} before tip</div></div>
+    <div class="tipmode"><button data-tm="pct" class="on">Percent</button><button data-tm="usd">Dollars</button></div>
+    <div class="tipgrid" id="tGrid"></div>
+    <div class="tiprow"><button class="tipb wide" data-tnone><b>No tip</b></button><input id="tC" inputmode="decimal" placeholder="Custom $"></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok id="tGo">Charge ${money(total)}</button></div>`, (v, close) => {
-    const upd = () => { v.querySelector('#tTot').textContent = money(total + tip) + (tip ? ` (tip ${money(tip)})` : ''); v.querySelector('#tGo').textContent = 'Charge ' + money(total + tip); };
-    v.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => { v.querySelectorAll('[data-tp]').forEach((x) => x.classList.remove('on')); b.classList.add('on'); v.querySelector('#tC').value = ''; tip = Math.round(total * +b.dataset.tp / 100); upd(); });
-    v.querySelector('#tC').oninput = (e) => { v.querySelectorAll('[data-tp]').forEach((x) => x.classList.remove('on')); tip = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)); upd(); };
+    const upd = () => { v.querySelector('#tTot').textContent = money(total + tip); v.querySelector('#tLine').textContent = tip ? `${money(total)} + ${money(tip)} tip` : `${money(total)} before tip`; v.querySelector('#tGo').textContent = 'Charge ' + money(total + tip); };
+    const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(total * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
+    const draw = () => {
+      v.querySelector('#tGrid').innerHTML = opts().map(([l, c]) => `<button class="tipb${tip === c && tip ? ' on' : ''}" data-tc="${c}"><b>${l}</b><small>${mode === 'pct' ? money(c) : '&nbsp;'}</small></button>`).join('');
+      v.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tip = +b.dataset.tc; v.querySelector('#tC').value = ''; draw(); upd(); });
+      v.querySelectorAll('[data-tm]').forEach((b) => b.classList.toggle('on', b.dataset.tm === mode));
+      v.querySelector('[data-tnone]').classList.toggle('on', !tip);
+    };
+    v.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
+    v.querySelector('[data-tnone]').onclick = () => { tip = 0; v.querySelector('#tC').value = ''; draw(); upd(); };
+    v.querySelector('#tC').oninput = (e) => { tip = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)); draw(); upd(); };
+    draw();
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = () => { close(); then(tip); };
   });

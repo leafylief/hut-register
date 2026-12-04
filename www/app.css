@@ -367,3 +367,9 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .pastfly{width:160px;border-radius:12px;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--green)}
 .pastbtn2.tilesize{grid-column:auto;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:16px}
 .grid.narrow.tcol{width:clamp(140px,16vw,200px);grid-template-columns:1fr}.tcol .pastbtn2{padding:10px 8px;font-size:14px;border-radius:12px;width:100%}
+.tipsum{text-align:center;margin:6px 0 4px}.tipsum .big-total{font-size:44px;line-height:1.1;margin:0}.tipline{color:var(--muted);font-size:15px;margin-top:4px}.tipgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.tipb b{font-size:18px}
+.billgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.billgrid button{padding:14px 4px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:17px}.billgrid button.on{border-color:var(--green);color:var(--green)}
+.change{font-size:20px;font-weight:700;color:var(--green);margin-top:10px;text-align:center}
+.tipmode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px}.tipmode button{padding:10px;border-radius:9px;font-weight:700;color:var(--muted)}.tipmode button.on{background:var(--sea2);color:var(--ink)}
+.tiprow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tiprow input{padding:12px;border:1px solid var(--line);border-radius:14px;font-size:17px;background:var(--panel);color:var(--ink)}.tipb.wide{flex-direction:row;justify-content:center}
+.slidebox{width:100%;max-width:520px;box-sizing:border-box;padding-right:4px}.slider{width:100%;box-sizing:border-box;margin:0}.fpanel>.frow{margin:6px 0 14px}
