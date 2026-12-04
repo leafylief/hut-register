@@ -61,12 +61,13 @@ const I = {
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 12h10"/></svg>',
   show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   flyer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
+  sales: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',
   money: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>',
   vibe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>',
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['sales', 'Sales'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
@@ -420,22 +421,23 @@ const VIEWS = {
         <button class="toggle ${s.large ? 'on' : ''}" data-fly="${s.id}" data-k="large">Large</button><button class="toggle ${s.small ? 'on' : ''}" data-fly="${s.id}" data-k="small">Small</button></div>`).join('')}</div>`).join('')}</div>`;
   },
 
+  sales() {
+    const rows = S.sales || [];
+    const total = rows.filter((r) => r.status !== 'refunded').reduce((n, r) => n + r.total_cents, 0);
+    return `<div class="page sales"><div class="hrow"><h2>Sales</h2><span class="sub">${rows.length ? `${rows.length} tonight · ${money(total)}` : ''}</span></div>
+      ${S.sales == null ? '<p class="sub">Loading…</p>' : rows.length ? `<div class="card">${rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${PAY[r.method] || 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+        ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('')}</div>` : '<p class="sub">No sales yet tonight.</p>'}
+      <p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`;
+  },
+
   money() {
     const m = S.money;
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    if (S.refundView) {
-      const rows = S.sales || [];
-      return `<div class="showcols"><div class="page money refunds">
-        <div class="card"><div class="hrow"><h2>Refunds</h2><button class="btn o sm" id="refBack">Back to cash</button></div>
-        <p class="sub">Tonight's sales. A card sale goes back to the card. A cash sale comes out of the drawer.</p>
-        ${S.sales == null ? '<p class="sub">Loading…</p>' : rows.length ? rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${PAY[r.method] || 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
-          ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Admin page</span>' : S.refundAsk === r.order_id ? `<button class="btn bad sm" data-refgo="${r.order_id}">Refund ${money(r.total_cents)}</button><button class="btn o sm" data-refno>Keep</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('') : '<p class="sub">No sales yet tonight.</p>'}</div></div></div>`;
-    }
     return `<div class="showcols"><div class="page money">
-      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span><button class="btn o sm" id="refOpen">Refunds</button></div>
+      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
@@ -624,8 +626,6 @@ function wire() {
   on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   const loadSales = async () => { try { S.sales = (await api('sales')).sales; } catch (e) { S.sales = []; toast(e.message, true); } render(); };
-  on('#refOpen', () => { S.refundView = true; S.refundAsk = null; S.sales = null; render(); loadSales(); });
-  on('#refBack', async () => { S.refundView = false; render(); if (S.eventId) { S.money = await api('money/' + S.eventId); render(); } });
   on('[data-refask]', (b) => { S.refundAsk = b.dataset.refask; render(); });
   on('[data-refno]', () => { S.refundAsk = null; render(); });
   on('[data-refgo]', async (b) => {
@@ -1562,6 +1562,7 @@ async function loadTab() {
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
+    if (S.tab === 'sales') { S.refundAsk = null; try { S.sales = (await api('sales')).sales; } catch (e) { S.sales = []; toast(e.message, true); } render(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {

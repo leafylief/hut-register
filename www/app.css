@@ -574,3 +574,4 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
   .lineup3 .stafflist{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
 }
 @media (orientation:portrait) and (min-width:700px){.reg>.cart .pay .btn{white-space:nowrap}}
+.page.sales{max-width:900px;margin:0 auto;width:100%}.page.sales .refrow{gap:10px;align-items:center}.page.sales .refrow.gone .n{opacity:.5}.page.sales .refrow .btn.sm{flex:none}.page.sales .refq{font-weight:600;white-space:nowrap}
