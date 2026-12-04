@@ -67,7 +67,7 @@ const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['lis
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
-const CTABS = [['cal', 'Calendar'], ['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const CTABS = [['buy', 'Purchase classes'], ['cal', 'Calendar'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
 const classMode = () => S.mode === 'classes';
 const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
@@ -517,10 +517,11 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn', () => pastPicker());
+  on('#pastBtn2', () => pastShowPicker());
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
-  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = tabsNow()[0][0]; render(); loadTab(); });
+  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
   on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
   on('#pingNow', () => checkNet());
@@ -661,12 +662,12 @@ function addItem(pid) {
 // so staff and the person at the door can see exactly what they're buying.
 // Tickets look like the Line up: the night's flyer on the left (tap it to pick another night), the sale beside it.
 function ticketStage(items) {
+  // Every upcoming show down the left to tap between; Past shows under them. The picked show's sale sits beside.
   const pastEv = (S.catalog?.events || []).find((e) => e.id === S.eventId && e.past);
-  // A past night: show its flyer and its numbers, but no selling.
-  if (pastEv) return `<div class="stage tstage"><div class="tleft"><button class="showflyer small" id="evPick2">${pastEv.flyer ? `<img src="${esc(pastEv.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button></div>
-    <section class="fpanel noflyer"><h2>Ticket sales for ${esc(pastEv.title)} is over</h2><p class="fwhen">${esc(when(pastEv.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>${ticketTotals()}</section></div>`;
-  const it = selTicket(items);
-  return `<div class="stage tstage"><div class="tleft"><button class="showflyer small" id="evPick2">${it?.flyer ? `<img src="${esc(it.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button></div>${flyerPanel(items)}</div>`;
+  const cur = pastEv ? null : selTicket(items);
+  const left = `<div class="grid narrow">${items.map((it) => tile(it).replace('class="tile', `class="tile${cur && it.product_id === cur.product_id ? ' sel' : ''}`)).join('')}${S.catalog?.past?.length ? `<button id="pastBtn2" class="btn o pastbtn2${pastEv ? ' on' : ''}">${pastEv ? esc(pastEv.title) : 'Past shows'}</button>` : ''}</div>`;
+  if (pastEv) return `<div class="stage">${left}<section class="fpanel noflyer">${pastEv.flyer ? `<img class="pastfly" src="${esc(pastEv.flyer)}" alt="">` : ''}<h2>Ticket sales for ${esc(pastEv.title)} is over</h2><p class="fwhen">${esc(when(pastEv.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>${ticketTotals()}</section></div>`;
+  return `<div class="stage">${left}${flyerPanel(items)}</div>`;
 }
 // The picked show: its flyer moves into the panel, and the other flyers stay on the left to swap in.
 function selTicket(items) { return items.find((i) => i.product_id === S.flyerFor && i.occurrence_id === S.eventId) || items.find((i) => i.occurrence_id === S.eventId) || items.find((i) => i.product_id === S.flyerFor) || items[0]; }

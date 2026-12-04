@@ -364,3 +364,4 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .row.pay.paid{background:var(--sea2);border-radius:12px;padding-left:8px;padding-right:8px}.row.pay.paid b{text-decoration:none}
 .tstage .tleft{flex:none;display:flex;flex-direction:column;gap:12px;padding:4px 0 12px 16px}.tstage .tleft .pastbtn2{width:100%}
 .tstage .tleft{width:clamp(150px,18vw,240px)}.tstage .tleft .showflyer{flex:none;width:100%;margin-top:4px;position:static}.showflyer img{background:transparent}
+.pastfly{width:160px;border-radius:12px;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--green)}
