@@ -71,7 +71,7 @@ const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['sales', 'Sales'], ['show
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
-const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['sales', 'Sales'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
 const classMode = () => S.mode === 'classes';
 const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
@@ -642,7 +642,7 @@ function wire() {
   on('[data-pp]', (b) => tog('p:' + b.dataset.pp));
   on('[data-pv]', (b) => { const x = S.money.suggest[+b.dataset.pv]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); tog('v:' + b.dataset.pv); });
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
-  on('[data-psq]', async (b) => { S.money = await api('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }); render(); });
+  on('[data-psq]', async (b) => { try { S.money = await api('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }); render(); } catch (e) { toast(e.message, true); } });
   on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); document.querySelector('.paydrawer .pdacts')?.classList.toggle('sq', S.payHow === 'square'); const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
   document.querySelector('.pother')?.addEventListener('input', (e) => { const t = e.target.value.trim(); e.target.classList.toggle('on', !!t); document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', !t && x.dataset.phow === 'cash')); S.payHow = t || 'cash'; document.querySelector('.paydrawer .pdacts')?.classList.remove('sq'); });
   on('[data-pgo]', async (b) => {
@@ -709,7 +709,7 @@ function wire() {
   on('#findReader', () => connectReader(false));
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
-  on('#refresh', async () => { await loadCatalog(); toast('Items refreshed'); });
+  on('#refresh', async () => { try { await loadCatalog(); toast('Items refreshed'); } catch (e) { toast(e.message, true); } });
   on('#signout', async () => { S.token = null; await saveP('token', ''); render(); });
   on('#server', () => serverSheet());
 }
@@ -1088,12 +1088,16 @@ async function keyedCharge(tip = 0) {
     const card = stripeJs.elements().create('card', { disableLink: true, style: { base: { fontSize: '18px', iconColor: '#93a1c2', color: dark ? '#e8eefc' : '#1d2b26', '::placeholder': { color: '#93a1c2' }, ':-webkit-autofill': { color: dark ? '#e8eefc' : '#1d2b26' } }, invalid: { color: '#ff8a8a', iconColor: '#ff8a8a' } } });
     card.mount(v.querySelector('#cardEl'));
     st('Card number, expiry, CVC and ZIP');
-    const go = v.querySelector('[data-ok]'); go.disabled = false;
+    // Charge stays off until Stripe says the card number, expiry, CVC and ZIP are all filled in.
+    const go = v.querySelector('[data-ok]'); go.disabled = true;
+    card.on('change', (e) => { go.disabled = !e.complete; if (e.error) st(e.error.message); else st(e.complete ? 'Ready to charge' : 'Card number, expiry, CVC and ZIP'); });
     const pay = async (pm) => {
       go.disabled = true; st('Processing…');
       const r = await stripeJs.confirmCardPayment(order.client_secret, { payment_method: pm });
       if (r.error) { go.disabled = false; return st(r.error.message); }
-      for (let i = 0; i < 6; i++) { try { await api('complete', { order_id: order.order_id }); break; } catch (e) { if (e.status !== 409) throw e; await new Promise((ok) => setTimeout(ok, 800)); } }
+      let ok = false;
+      for (let i = 0; i < 8 && !ok; i++) { try { await api('complete', { order_id: order.order_id }); ok = true; } catch (e) { if (e.status !== 409) throw e; await new Promise((w) => setTimeout(w, 800)); } }
+      if (!ok) { go.disabled = false; return st('The card went through but the sale did not save yet. Do not charge again; check the Sales tab.'); }
       v.remove(); done(order.total_cents, 'card');
     };
     go.onclick = () => { const nm = v.querySelector('#cardName')?.value.trim(); pay({ card, ...(nm ? { billing_details: { name: nm } } : {}) }); };
@@ -1597,6 +1601,9 @@ async function checkNet() {
   if (S.tab === 'gear') render();
 }
 window.addEventListener('online', checkNet); window.addEventListener('offline', checkNet);
+
+// Anything that fails without its own message still tells the person at the register.
+window.addEventListener('unhandledrejection', (e) => { const m = e.reason?.message || String(e.reason || ''); if (m && !/abort/i.test(m)) toast(m, true); });
 
 async function boot() {
   S.server = (await loadP('server')) || DEFAULT_SERVER;
