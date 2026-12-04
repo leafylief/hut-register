@@ -657,6 +657,10 @@ function addItem(pid) {
 // so staff and the person at the door can see exactly what they're buying.
 // Tickets look like the Line up: the night's flyer on the left (tap it to pick another night), the sale beside it.
 function ticketStage(items) {
+  const pastEv = (S.catalog?.events || []).find((e) => e.id === S.eventId && e.past);
+  // A past night: show its flyer and its numbers, but no selling.
+  if (pastEv) return `<div class="stage tstage"><div class="tleft"><button class="showflyer small" id="evPick2">${pastEv.flyer ? `<img src="${esc(pastEv.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button></div>
+    <section class="fpanel noflyer"><h2>Ticket sales for ${esc(pastEv.title)} is over</h2><p class="fwhen">${esc(when(pastEv.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>${ticketTotals()}</section></div>`;
   const it = selTicket(items);
   return `<div class="stage tstage"><div class="tleft"><button class="showflyer small" id="evPick2">${it?.flyer ? `<img src="${esc(it.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button></div>${flyerPanel(items)}</div>`;
 }
@@ -1222,6 +1226,7 @@ async function loadGuests() { if (!S.eventId) return; const j = await api('door/
 async function loadTab() {
   try {
     if (S.tab === 'list') await loadGuests();
+    if (S.tab === 'sell' && (S.catalog?.events || []).some((e) => e.id === S.eventId && e.past)) { await loadGuests(); render(); }
     if (S.tab === 'cin') ciLoad();
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
