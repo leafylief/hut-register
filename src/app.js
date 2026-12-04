@@ -312,7 +312,7 @@ const VIEWS = {
       <div class="card"><div class="grp">Card reader</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button><button class="btn o" id="simReader">Use a test reader</button>${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
-      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
+      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
       <div class="card"><div class="grp">System</div><p style="word-break:break-all">${esc(S.server)}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id="server">Change</button><button class="btn o" id="refresh">Refresh items</button><button class="btn bad" id="signout">Sign out</button></div></div></div>`;
@@ -813,8 +813,10 @@ async function loadTab() {
 }
 
 function applyTheme() {
-  document.documentElement.classList.toggle('dark', S.theme === 'dark');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.theme === 'dark' ? '#0e1412' : '#18231F');
+  // Blue is the dark theme with navy colors laid over it.
+  document.documentElement.classList.toggle('dark', S.theme === 'dark' || S.theme === 'blue');
+  document.documentElement.classList.toggle('blue', S.theme === 'blue');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.theme === 'blue' ? '#0a1124' : S.theme === 'dark' ? '#0e1412' : '#18231F');
 }
 
 async function checkNet() {

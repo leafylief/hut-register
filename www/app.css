@@ -239,3 +239,11 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .clearall.wide{float:none;display:block;width:100%;margin:6px 0;padding:10px;border-radius:12px;font-size:15px}.clearall.wide:disabled{opacity:.35}
 
 .btn.redclear{color:var(--bad)!important;border-color:var(--bad)!important}
+
+/* Dark blue theme */
+html.blue{--panel:#111a33;--ink:#e6ecfb;--green:#6fa8ff;--dark:#070d1d;--sea:#2c4d8f;--sea2:#16223f;--line:#24315a;--muted:#8d9cc4;--ok:#6fd3ff;--bad:#ff7a9a;--plum:#c9a2ff}
+html.blue body{background:#0a1124}
+html.blue h1,html.blue h2,html.blue h3{color:#a9c8ff}
+html.blue .top{background:#070d1d}
+html.blue .cats button.on,html.blue .chip.on,html.blue .btn.main,html.blue .toggle.on{color:#06102a}
+html.blue input,html.blue textarea,html.blue select{background:#0c1530}
