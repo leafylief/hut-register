@@ -273,7 +273,7 @@ function classStage(items) {
   const cur = groups.find((g) => g.title === S.classFor) || groups.find((g) => g.title === evTitle) || groups[0];
   // Buttons use the teacher's photo (the class's drop in item), never the flyer.
   groups.forEach((g) => { g.photo = g.dates.find((d) => d.photo)?.photo || g.image; });
-  const tiles = groups.map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.photo ? `<img src="${esc(g.photo)}" alt="" loading="lazy">` : ''}
+  const tiles = groups.filter((g) => !cur || g.title !== cur.title).map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.photo ? `<img src="${esc(g.photo)}" alt="" loading="lazy">` : ''}
     <span class="shade"><div class="nm">${esc(g.title)}</div></span></button>`).join('');
   if (!cur) return `<div class="grid">${packs.map(tile).join('') || '<div class="empty">No classes coming up.</div>'}</div>`;
   const inSale = (pid) => S.cart.filter((l) => l.product_id === pid).reduce((a, l) => a + l.qty, 0);
@@ -288,8 +288,9 @@ function classStage(items) {
   const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
   S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
-  return `<div class="stage"><div class="grid narrow">${tiles}</div><section class="fpanel">
-    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2>${classMode() ? '' : '<button class="btn o" id="classIn" style="margin-left:auto">Check in</button>'}</div>
+  // The picked class shows in the panel; only the other classes stay on the left to swap in.
+  return `<div class="stage">${tiles ? `<div class="grid narrow">${tiles}</div>` : ''}<section class="fpanel">
+    ${cur.image ? `<img class="bigflyer" src="${esc(cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2></div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}
     ${bookFor()}</section></div>`;
@@ -343,7 +344,7 @@ const VIEWS = {
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
-        ${S.cat === 'tickets' && S.tab === 'sell' ? '' : saleExtras()}
+        ${(S.cat === 'tickets' && S.tab === 'sell') || ['classes', 'checkin'].includes(S.cat) || S.tab === 'buy' ? '' : saleExtras()}
         <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
       </aside></div>
