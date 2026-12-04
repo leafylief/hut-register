@@ -337,7 +337,7 @@ const VIEWS = {
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
       ${S.tab === 'buy' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
-      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? `<div class="stage"><div class="grid narrow">${items.filter((i) => i.product_id !== selTicket(items)?.product_id).map(tile).join('')}${S.catalog?.past?.length ? '<button id="pastBtn" class="btn o pastbtn2">Past shows</button>' : ''}</div>${flyerPanel(items)}</div>`
+      ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? ticketStage(items)
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
@@ -411,7 +411,8 @@ const VIEWS = {
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    return `<div class="page money">
+    const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page money">
       <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -424,7 +425,7 @@ const VIEWS = {
           <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
           ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : `<button class="toggle" data-ppay="${p.id}" ${p.amount_cents ? '' : 'disabled'}>Pay</button>`}</div>`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
         ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
-        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div>`;
+        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div></div>`;
   },
 
   vibe() {
@@ -654,6 +655,11 @@ function addItem(pid) {
 
 // Tickets for a show open the show's flyer in a panel beside the tiles (no popup), big,
 // so staff and the person at the door can see exactly what they're buying.
+// Tickets look like the Line up: the night's flyer on the left (tap it to pick another night), the sale beside it.
+function ticketStage(items) {
+  const it = selTicket(items);
+  return `<div class="stage tstage"><div class="tleft"><button class="showflyer small" id="evPick2">${it?.flyer ? `<img src="${esc(it.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button></div>${flyerPanel(items)}</div>`;
+}
 // The picked show: its flyer moves into the panel, and the other flyers stay on the left to swap in.
 function selTicket(items) { return items.find((i) => i.product_id === S.flyerFor && i.occurrence_id === S.eventId) || items.find((i) => i.occurrence_id === S.eventId) || items.find((i) => i.product_id === S.flyerFor) || items[0]; }
 function flyerPanel(items) {
@@ -665,8 +671,8 @@ function flyerPanel(items) {
   // Only slide the flyer in when the show changes, not on every tap of + or −.
   setTimeout(() => { S.lastFly = it.product_id; }, 0);
   const slide = it.max_cents && it.max_cents > it.price_cents;
-  return `<section class="fpanel">
-    ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
+  return `<section class="fpanel noflyer">
+    <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
@@ -951,12 +957,12 @@ async function charge(tip = 0) {
 
 function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.stripOpen = false; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
-  const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = classGroups(evs.filter((e) => e.class_key).map((e) => ({ ...e, image: e.flyer })));
+  const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = S.tab === 'money' ? [] : classGroups(evs.filter((e) => e.class_key).map((e) => ({ ...e, image: e.flyer })));
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>
+  sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
     ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
-      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}`, (v, close) => {
+      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
     const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
     v.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pk); });
     v.querySelectorAll('[data-pkpast]').forEach((b) => b.onclick = () => { const d = v.querySelector(`[data-pkpd="${b.dataset.pkpast}"]`); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
