@@ -19,7 +19,7 @@ const S = {
   cart: [], customer: null, reader: null, readerBusy: false, guests: [], guestQ: '', show: null, spots: [], flyerBy: '',
   cartOpen: false, theme: 'dark', discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null, money: null,
 };
-const money = (c) => '$' + (c / 100).toFixed(2);
+const money = (c) => (c < 0 ? '−$' : '$') + (Math.abs(c) / 100).toFixed(2);
 const short = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = (iso, o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }) => (iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', ...o }).format(new Date(iso)) : '');
@@ -54,7 +54,8 @@ const I = {
   drinks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10l-1.5 18h-7z"/><path d="M7.5 9h9"/></svg>',
   buy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12"/></svg>',
   sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M15 4v2M15 9v2M15 14v2" stroke-dasharray="0"/></svg>',
-  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="5" r="2.2"/><path d="M7.5 7.2v7M7.5 14.2l-3 5.3M7.5 14.2l3 5.3M3.5 10l4-1.2 4 1.2"/><circle cx="16.5" cy="5" r="2.2"/><path d="M16.5 7.2v7M16.5 14.2l-3 5.3M16.5 14.2l3 5.3M12.5 10l4-1.2 4 1.2"/></svg>',
+  // Three stick figures dancing: two with an arm up, the middle one with both arms up.
+  list: '<svg viewBox="0 0 25 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.0" cy="3.6" r="1.5"/><path d="M7.0 5.4 7.0 11.4 M7.0 7.2 4.2 6.2 3.2 3.4 M7.0 7.4 9.8 9 11.4 7 M7.0 11.4 5.0 15.6 5.6 20.4 M7.0 11.4 9.2 15.4 10.4 20"/><circle cx="17.4" cy="3.4" r="1.5"/><path d="M17.4 5.2 17.4 11.4 M17.4 7 14.4 5.4 14.0 2.2 M17.4 7.2 19.8 9.6 21.6 11 M17.4 11.4 16.8 16 17.2 20.6 M17.4 11.4 20.8 14.2 23.6 15.4"/></svg>',
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 12h10"/></svg>',
   show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   flyer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
@@ -76,13 +77,17 @@ const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includ
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
+let simOk;
+// Each device gets its own practice reader, so two people testing at once don't share one.
+const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('simdev', d); } return d; } catch { return 'web'; } })();
 function render() {
   if (!S.token) return renderLogin();
   if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
   if (S.tab === 'buy') S.cat = 'classes';
   if (S.tab === 'drinks') S.cat = 'drinks';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
-  const readerPill = S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
+  if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; if (simOk) render(); }).catch(() => { simOk = false; }); }
+  const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-192.png" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
@@ -135,11 +140,12 @@ function staffOpts(cur, blank, role) {
 // Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
 // Add role: pick a role (or name a new one), then pick the staff for it.
 function addRoleSheet() {
-  sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
-    <label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Next</button></div>`, (v, close) => {
+  sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}<button class="chip big" id="nrNew">+ New role</button></div>
+    <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px"></div>
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok style="display:none">Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelectorAll('[data-nr]').forEach((b) => b.onclick = () => { close(); assignCrew(b.dataset.nr); });
+    v.querySelector('#nrNew').onclick = () => { v.querySelector('#nrBox').style.display = ''; v.querySelector('#nrNew').classList.add('on'); v.querySelector('[data-ok]').style.display = ''; v.querySelector('#nrN').focus(); };
     v.querySelector('[data-ok]').onclick = async () => {
       const r = v.querySelector('#nrN').value.trim(); if (!r) return toast('Pick a role or type a new one', true);
       const name = r[0].toUpperCase() + r.slice(1);
@@ -370,8 +376,9 @@ const VIEWS = {
     const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
       : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
-    return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search names" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
-      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button></div>
+    return `<div class="showcols"><button class="showflyer small" id="evPick2">${curE?.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
+      ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}
+      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
@@ -396,6 +403,7 @@ const VIEWS = {
     return `<div class="showcols"><button class="showflyer small" id="evPick2">${ce?.flyer ? `<img src="${esc(ce.flyer)}" alt="">` : '<div class="noimg">No flyer</div>'}</button><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2><button class="btn o sm" id="addSet">+ Add artist</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
+        
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
@@ -424,26 +432,26 @@ const VIEWS = {
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
-        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
-          <button class="amt" data-pamt="${p.id}">${p.amount_cents ? money(p.amount_cents) : 'Set amount'}</button>
-          ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : `<button class="toggle" data-ppay="${p.id}" ${p.amount_cents ? '' : 'disabled'}>Pay</button>`}</div>`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
-        ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="amt" data-vamt="${i}">Set amount</button><button class="toggle" disabled>Pay</button></div>` : '').join('')}
+      <div class="card payouts"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
+        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · to pay in Square Bill Pay' : ''}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+          ${p.amount_cents ? `<span class="pamt">${money(p.amount_cents)}</span>` : ''}
+          ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">In Square</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer(p.amount_cents) : ''}`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
+        ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="toggle paybtn${S.payOpen === 'v:' + i ? ' open' : ''}" data-pv="${i}">Pay</button></div>${S.payOpen === 'v:' + i ? payDrawer(0) : ''}` : '').join('')}
         <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div></div>`;
   },
 
   vibe() {
     const list = S.info?.etiquette;
     return `<div class="page vibe vibe2"><div><h2>Dance floor etiquette</h2>
-      <p class="lead">to achieve immaculate vibes at this event, we ask everyone to contribute to our dance floor etiquette</p>
-      ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}</div>
-      ${S.info?.house?.length ? `<div><h2>Communicate to the guests</h2><ul class="etq house">${S.info.house.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}</div>`;
+      ${list ? `<ul class="etq">${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">Loading…</p>'}${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>
+    </div>`;
   },
 
   waiver() {
     const w = S.info?.waiver;
     if (!w) return `<div class="page"><h2>Waiver</h2><p style="color:var(--muted)">Loading…</p></div>`;
     return `<div class="page waiver"><h2>Waiver</h2>
+      ${S.info?.etiquette?.length ? `<div class="card wetq"><h3>Dance floor etiquette</h3><ul class="etq">${S.info.etiquette.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
       <div class="card wtext">${esc(w).replace(/\n/g, '<br>')}</div>
       <div class="card"><label>Full name</label><input id="wn" autocomplete="off">
         <div style="display:flex;gap:8px"><div style="flex:1"><label>Phone</label><input id="wp" inputmode="tel" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
@@ -473,7 +481,7 @@ const VIEWS = {
   },
 };
 
-const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
+const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
 function ticketTotals() {
   // One row of big buttons: ticket sales, cash, online, door sales, guests who came in, total dancers. Tap one for the names.
@@ -493,7 +501,7 @@ function ticketTotals() {
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
   return `<div class="card tsales"><div class="hrow"><h2>Ticket sales</h2></div>
-    <div class="tsrow">${box('cash', 'cash', sum('cash'))}${box('online', 'online sales', sum('online'))}${box('door', 'door sales', sum('door'))}${box('all', 'ticket sales', all).replace('<button class="', '<button class="key ')}${box('guests', 'guests', { n: guests, c: 0 }).replace('<button class="', '<button class="key ')}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total dancers<small>&nbsp;</small></button></div>
+    <div class="tsrow">${box('cash', 'cash', sum('cash'))}${box('online', 'online sales', sum('online'))}${box('door', 'door sales', sum('door'))}${box('all', 'ticket sales', all).replace('<button class="', '<button class="key ')}${box('guests', 'guests', { n: guests, c: 0 }).replace('<button class="', '<button class="key ')}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total ${/ecstatic/i.test((S.catalog?.events || []).find((e) => e.id === S.eventId)?.title || '') ? 'dancers' : 'ravers'}<small>&nbsp;</small></button></div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
@@ -505,15 +513,28 @@ function paidRow(p) {
 // Tap a name to check them in (with their plus ones). Tap again to undo.
 // Tap the name to check them in. Each plus one has its own button next to the name.
 function guestRow(g, tag = '') {
-  const sub = `${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' || g.added_by === 'test' ? '' : esc(g.added_by || '')}`;
+  const sub = `${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' || g.added_by === 'test' || (tag && String(g.added_by || '').toLowerCase() === payLabel(g.via || g.paid_via).toLowerCase()) ? '' : esc(g.added_by || '')}`;
+  // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
   const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${i < (g.plus_in || 0) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
   return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
 // ---------- wiring ----------
+function wireCart() {
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
+  on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
+  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
+  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
+  on('#openCart', () => { S.cartOpen = true; render(); });
+  on('#closeCart', () => { S.cartOpen = false; render(); });
+  on('#clearWho', () => { S.customer = null; render(); });
+  on('#cash', () => needPerson(() => cashSheet()));
+  on('#charge', () => needPerson(startCharge));
+}
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
+  wireCart();
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn', () => pastPicker());
@@ -540,22 +561,26 @@ function wire() {
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => addItem(b.dataset.add));
-  on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
-  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
   on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
-  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
-  on('#openCart', () => { S.cartOpen = true; render(); });
-  on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
-  on('#clearWho', () => { S.customer = null; render(); });
-  on('#cash', () => needPerson(() => cashSheet()));
   on('#addDisc', () => discountSheet());
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
-  on('#famtCustom', () => amountSheet('Custom amount', S.flyerCustom ? S.flyerAmt : 0, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; render(); }));
+  on('#famtCustom', () => amountSheet('Custom amount', S.flyerCustom ? S.flyerAmt : 0, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
-  if (fr && fr.type === 'range') fr.oninput = () => { S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
+  if (fr && fr.type === 'range') {
+    // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
+    // so the slider keeps moving under the finger.
+    fr.oninput = () => {
+      S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt);
+      if (repriceSliding(S.flyerFor, S.flyerAmt)) {
+        const tmp = document.createElement('div'); tmp.innerHTML = VIEWS.sell();
+        const n = tmp.querySelector('aside.cart'), o = document.querySelector('aside.cart');
+        if (n && o) { o.innerHTML = n.innerHTML; wireCart(); }
+      }
+    };
+  }
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
@@ -564,6 +589,18 @@ function wire() {
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | artist', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#editStaff', () => textSheet('Staff', 'One person per line: name | phone', (S.info?.staff || []).map((p) => [p.name, p.phone].join(' | ')).join('\n'), 'Mitch | 505 555 0101', async (t) => { S.info = await api('staff', { staff: t }); render(); }, true));
   on('#assignBtn', () => addRoleSheet());
+  on('[data-vlink]', async (b) => {
+    // A link to text to a volunteer (flyer, show info, flyering checklist) or a producer (that plus editing the show and the flyer).
+    let j; try { j = await api('vlink', { occurrence_id: S.eventId, role: b.dataset.vlink }); } catch (e) { return toast(e.message, true); }
+    const prod = b.dataset.vlink === 'producer';
+    sheet(`<h2>${prod ? 'Producer link' : 'Volunteer link'}</h2><p style="color:var(--muted);margin:0 0 10px">${prod ? 'They can see everything volunteers see, and change the show details, artists and flyer.' : 'They get the flyer to download, the show info and the flyering checklist. What they tick shows up here right away.'}</p>
+      <input id="vlU" readonly value="${esc(j.url)}" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px">
+      <div class="acts"><button class="btn o" data-x>Close</button><button class="btn o" id="vlCopy">Copy</button>${navigator.share ? '<button class="btn main" id="vlShare">Share</button>' : ''}</div>`, (v, close) => {
+      v.querySelector('[data-x]').onclick = close;
+      v.querySelector('#vlCopy').onclick = async () => { try { await navigator.clipboard.writeText(j.url); toast('Copied'); } catch { v.querySelector('#vlU').select(); } };
+      const sh = v.querySelector('#vlShare'); if (sh) sh.onclick = () => navigator.share({ url: j.url }).catch(() => {});
+    });
+  });
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
   wireBookFor();
   on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
@@ -578,6 +615,28 @@ function wire() {
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
+  // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
+  // or Save amount (owed, pay later). No pop up.
+  const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; render(); setTimeout(() => document.querySelector('.paydrawer .pdamt input')?.focus(), 50); };
+  on('[data-pp]', (b) => tog('p:' + b.dataset.pp));
+  on('[data-pv]', (b) => { const x = S.money.suggest[+b.dataset.pv]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); tog('v:' + b.dataset.pv); });
+  // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
+  on('[data-psq]', async (b) => { S.money = await api('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }); render(); });
+  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); document.querySelector('.paydrawer .pdacts')?.classList.toggle('sq', S.payHow === 'square'); const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
+  document.querySelector('.pother')?.addEventListener('input', (e) => { const t = e.target.value.trim(); e.target.classList.toggle('on', !!t); document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', !t && x.dataset.phow === 'cash')); S.payHow = t || 'cash'; document.querySelector('.paydrawer .pdacts')?.classList.remove('sq'); });
+  on('[data-pgo]', async (b) => {
+    const c = Math.round(parseFloat(document.querySelector('.paydrawer .pdamt input').value || '0') * 100);
+    if (!(c > 0)) return toast('Type the amount', true);
+    const paid = b.dataset.pgo === 'pay', [kind, key] = S.payOpen.split(':');
+    try {
+      let pid = key;
+      if (kind === 'v') { const x = S.money.suggest[+key]; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); pid = (S.money.payouts.find((p) => p.name === x.name && !p.paid_at) || {}).id; }
+      else S.money = await api('payout/' + pid, { amount_cents: c });
+      // Square can't be paid at the door: Set amount puts it on the list to pay in Square Bill Pay.
+      if ((paid || S.payHow === 'square') && pid) S.money = await api('payout/' + pid, { paid: true, method: S.payHow || 'cash', by: myName() });
+      S.payOpen = null; render();
+    } catch (e) { toast(e.message, true); }
+  });
   on('[data-ppay]', (b) => paySheet(S.money.payouts.find((p) => p.id === b.dataset.ppay)));
   on('[data-punpay]', async (b) => { S.money = await api('payout/' + b.dataset.punpay, { paid: false }); render(); });
   on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, 0, async (c) => { if (!c) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }); });
@@ -585,13 +644,19 @@ function wire() {
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
-  on('#charge', () => needPerson(() => tipSheet((tip) => charge(tip))));
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   on('[data-tipp]', (b) => { S.tipPct = +b.dataset.tipp; S.tipC = 0; render(); });
   on('#tipCustom', () => amountSheet('Custom tip', S.tipC || 0, async (c) => { S.tipC = c; S.tipPct = 0; render(); }));
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
+  // Quick add: type a name in the search box, tap Add (or +1, +2, +3 for plus ones). Goes on Guests.
+  on('[data-qa]', async (b) => {
+    const name = S.guestQ.trim(); if (!name || !S.eventId) return;
+    try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
+    catch (e) { toast(e.message, true); }
+  });
+  on('#staffLinks', () => staffLinksSheet());
   on('[data-glv]', (b) => { S.glView = b.dataset.glv; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   on('#salesBtn2', () => { S.showSales = false; render(); });
@@ -606,6 +671,8 @@ function wire() {
   on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-bout]', async (b) => { try { await api('door/checkout', { booking_id: b.dataset.bout }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-gplus]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
+    try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-gplusn]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplusn); if (!g) return; const n = ((g.plus_in || 0) + 1) % (g.plus + 1);
     try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-gundo]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gundo); try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   // check in
@@ -689,6 +756,16 @@ function flyerPanel(items) {
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
       <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" style="margin-top:12px">${S.flyerCustom ? 'Custom amount · ' + money(S.flyerAmt) + ' · change' : 'Custom amount'}</button></div>` : ''}
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
+}
+// Sliding scale: moving the price changes the tickets for that show already in the sale (all at the new price).
+function repriceSliding(pid, c) {
+  const it = S.catalog?.items.find((i) => i.product_id === pid);
+  const lines = S.cart.filter((l) => l.product_id === pid && l.price_cents != null);
+  if (!it || !c || !lines.length) return false;
+  const qty = lines.reduce((a, l) => a + l.qty, 0), first = lines[0];
+  S.cart = S.cart.filter((l) => !lines.includes(l));
+  S.cart.push({ ...first, key: lineKey(it, c), name: `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})`, unit: c, price_cents: c, qty });
+  return true;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
@@ -795,8 +872,14 @@ function drawerSheet(kind) {
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px">' : '');
 }
+function payDrawer(amt) {
+  const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
+  return `<div class="paydrawer"><div class="pdamt"><span>$</span><input inputmode="decimal" placeholder="0.00" value="${amt ? (amt / 100).toFixed(2) : ''}"></div>
+    <div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
+    <div class="pdacts${how === 'square' ? ' sq' : ''}"><button class="btn o sm" data-pgo="save">Set amount</button><button class="btn main sm" data-pgo="pay">Payout</button></div></div>`;
+}
 function paySheet(p) {
-  const methods = S.money?.methods || ['cash', 'venmo', 'zelle', 'check', 'other'];
+  const methods = S.money?.methods || ['cash', 'square', 'other'];
   sheet(`<h2>Pay ${esc(p.name)}</h2><p style="font-size:30px;font-weight:700;margin:4px 0 10px">${money(p.amount_cents)}</p>
     <div class="methods">${methods.map((m, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>
     <p style="color:var(--muted);font-size:13px">Cash comes out of the drawer total.</p>
@@ -822,7 +905,7 @@ async function personPaySheet(preRole) {
     <label>Who</label><div class="prow" id="nRow"></div>
     <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
     <label>Amount</label><input id="pa" inputmode="decimal" placeholder="0.00" style="${inp}">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Payout</button></div>`, (v, close) => {
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn o" data-sa>Set amount</button><button class="btn main" data-ok>Payout</button></div>`, (v, close) => {
     const draw = () => {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
@@ -833,6 +916,14 @@ async function personPaySheet(preRole) {
     draw();
     v.querySelector('#pn').oninput = () => { if (v.querySelector('#pn').value) { name = ''; v.querySelectorAll('#nRow .chip.on').forEach((b) => b.classList.remove('on')); } };
     v.querySelector('[data-x]').onclick = close;
+    // Set amount: adds them to the payout list as owed, to pay later.
+    v.querySelector('[data-sa]').onclick = async () => {
+      const who = v.querySelector('#pn').value.trim() || name, a = v.querySelector('#pa').value.trim();
+      if (!who) return toast('Pick or type a name', true);
+      if (!a) return toast('Type the amount', true);
+      try { S.money = await api('payout/' + S.eventId, { name: who, role: role === 'Artists' ? 'Artist' : role, amount_cents: dollars(a) }); close(); render(); }
+      catch (e) { toast(e.message, true); }
+    };
     v.querySelector('[data-ok]').onclick = async () => {
       const who = v.querySelector('#pn').value.trim() || name, a = v.querySelector('#pa').value.trim();
       if (!who) return toast('Pick or type a name', true);
@@ -882,30 +973,28 @@ function orderBody(method) {
 
 function done(total, method, change) {
   S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render();
-  sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">${method === 'cash' ? 'Cash sale done' : 'Approved'}</h2><div class="big-total">${money(total)}</div>
-    ${change ? `<p style="text-align:center;font-size:20px">Change due: <b>${money(change)}</b></p>` : ''}<div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
+  if (method === 'cash') sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Cash sale done</h2><div class="big-total">${money(total)}</div>
+    <div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
+  else {
+    // Card approved: full screen, still facing the customer.
+    const el = document.createElement('div'); el.className = 'custscreen welcome';
+    el.innerHTML = `<div class="cbody"><div class="ok-mark">✓</div><h2>Welcome to Requiem</h2><button class="btn main" data-x>Have fun 💃</button></div>`;
+    el.querySelector('[data-x]').onclick = () => el.remove();
+    document.body.appendChild(el);
+  }
   NATIVE && Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
   loadCatalog();
 }
 
 function cashSheet() {
-  // Cash: no GRT, and a discounted cash total rounds down to the dollar. Quick buttons are the exact amount and common bills.
+  // Cash: no GRT, and a discounted cash total rounds down to the dollar. Just the total; staff make change.
   const t0 = cartTotals(), total = t0.off ? Math.floor(t0.sub / 100) * 100 : t0.sub;
-  const bills = [total, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000, Math.ceil(total / 2000) * 2000, 5000, 10000].filter((c, i, a) => c >= total && a.indexOf(c) === i).slice(0, 4);
   sheet(`<h2>Cash</h2><div class="big-total">${money(total)}</div>
-    <div class="billgrid">${bills.map((c, i) => `<button data-q="${c}">${i === 0 ? 'Exact' : money(c)}</button>`).join('')}</div>
-    <label>Cash given</label><input id="given" inputmode="decimal" placeholder="${(total / 100).toFixed(2)}">
-    <div class="change" id="chg">Change: $0.00</div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Done</button></div>`, (v, close) => {
-    const g = v.querySelector('#given'), chg = () => { const n = g.value ? Math.round(parseFloat(g.value) * 100) : total; v.querySelector('#chg').textContent = n >= total ? `Change: ${money(n - total)}` : `Short ${money(total - n)}`; };
-    v.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { g.value = (b.dataset.q / 100).toFixed(2); v.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b)); chg(); });
-    g.oninput = chg;
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Paid</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = async (e) => {
-      const given = g.value ? Math.round(parseFloat(g.value) * 100) : total;
-      if (given < total) return toast('That is less than the total', true);
       e.target.disabled = true;
-      try { const j = await api('order', orderBody('cash')); close(); done(j.total_cents, 'cash', given - j.total_cents); }
+      try { const j = await api('order', orderBody('cash')); close(); done(j.total_cents, 'cash'); }
       catch (err) { e.target.disabled = false; toast(err.message, true); }
     };
   });
@@ -919,28 +1008,28 @@ function saleExtras(big) {
 function tipNow() { if (!S.cart.length) return 0; if (S.tipC) return S.tipC; return Math.round(cartTotals().total * (S.tipPct || 0) / 100); }
 // Tip before the card: no tip, 15, 20 or 25 percent, or a custom amount. Tips sit on top of the total.
 function tipSheet(then) {
-  // Tip by percent (10, 15, 20, 25) or by dollars ($1, $2, $5, $10), or a custom amount. Tips sit on top of the total.
-  const total = cartTotals().total; let tip = 0, mode = 'pct';
-  sheet(`<h2>Add a tip?</h2><div class="tipsum"><div class="big-total" id="tTot">${money(total)}</div><div class="tipline" id="tLine">${money(total)} before tip</div></div>
-    <div class="tipmode"><button data-tm="pct" class="on">Percent</button><button data-tm="usd">Dollars</button></div>
-    <div class="tipgrid" id="tGrid"></div>
-    <div class="tiprow"><button class="tipb wide" data-tnone><b>No tip</b></button><input id="tC" inputmode="decimal" placeholder="Custom $"></div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok id="tGo">Charge ${money(total)}</button></div>`, (v, close) => {
-    const upd = () => { v.querySelector('#tTot').textContent = money(total + tip); v.querySelector('#tLine').textContent = tip ? `${money(total)} + ${money(tip)} tip` : `${money(total)} before tip`; v.querySelector('#tGo').textContent = 'Charge ' + money(total + tip); };
-    const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(total * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
-    const draw = () => {
-      v.querySelector('#tGrid').innerHTML = opts().map(([l, c]) => `<button class="tipb${tip === c && tip ? ' on' : ''}" data-tc="${c}"><b>${l}</b><small>${mode === 'pct' ? money(c) : '&nbsp;'}</small></button>`).join('');
-      v.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tip = +b.dataset.tc; v.querySelector('#tC').value = ''; draw(); upd(); });
-      v.querySelectorAll('[data-tm]').forEach((b) => b.classList.toggle('on', b.dataset.tm === mode));
-      v.querySelector('[data-tnone]').classList.toggle('on', !tip);
-    };
-    v.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
-    v.querySelector('[data-tnone]').onclick = () => { tip = 0; v.querySelector('#tC').value = ''; draw(); upd(); };
-    v.querySelector('#tC').oninput = (e) => { tip = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)); draw(); upd(); };
-    draw();
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = () => { close(); then(tip); };
-  });
+  // Customer facing, like any POS: staff hits Charge and hands the iPad over. The customer taps a tip
+  // (or No tip) and it goes straight to the card. Staff controls stay small in the corners.
+  const total = cartTotals().total, t = cartTotals(); let mode = 'pct', keyed = false, customOn = false;
+  const el = document.createElement('div'); el.className = 'custscreen';
+  const pay = (tip) => { el.remove(); keyed ? keyedCharge(tip) : then(tip); };
+  const go = pay;
+  const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(total * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
+  const draw = () => {
+    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${NATIVE && S.reader ? `<button data-ck class="${keyed ? 'on' : ''}">Type card</button>` : ''}</div>
+      <div class="cbody"><p class="csub">${t.count} item${t.count === 1 ? '' : 's'}</p><div class="ctotal">${money(total)}</div><h2>Add a tip?</h2>
+        <div class="tipmode cmode"><button data-tm="pct" class="${mode === 'pct' ? 'on' : ''}">Percent</button><button data-tm="usd" class="${mode === 'usd' ? 'on' : ''}">Dollars</button></div>
+        <div class="ctips">${opts().map(([l, c]) => `<button data-tc="${c}"><b>${l}</b>${mode === 'pct' ? `<small>${money(c)}</small>` : ''}</button>`).join('')}</div>
+        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Continue</button></div>`
+          : `<div class="cbottom"><button data-ccustom>Custom tip</button><button data-tc="0">No tip</button></div>`}</div>`;
+    el.querySelector('[data-cx]').onclick = () => el.remove();
+    el.querySelector('[data-ck]')?.addEventListener('click', () => { keyed = !keyed; draw(); });
+    el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
+    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); go(+b.dataset.tc); });
+    el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
+    el.querySelector('[data-cgo]')?.addEventListener('click', () => go(Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100))));
+  };
+  draw(); document.body.appendChild(el);
 }
 // On the web there's no reader, so this shows what the card screen looks like without charging anything.
 function chargePreview(tip) {
@@ -955,17 +1044,179 @@ function chargePreview(tip) {
 function approvedPreview(total) {
   sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Approved</h2><div class="big-total">${money(total)}</div><p class="sub" style="text-align:center">Preview. The sale stays in the cart.</p><div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
 }
+// Typed card entry for when there's no reader (or it's down). Stripe's own card box takes the number,
+// so the number never touches the register or the server.
+let stripeJs;
+async function keyedCharge(tip = 0) {
+  const total = cartTotals().total + tip;
+  let order;
+  const v = sheet(`<h2>Type card</h2><div class="big-total">${money(total)}</div>${tip ? `<p class="sub" style="text-align:center;color:var(--muted)">includes ${money(tip)} tip</p>` : ''}
+    <input id="cardName" class="cardname" placeholder="Name on card" autocomplete="off"><div id="cardEl" class="cardel"></div><div class="status" id="st">Getting ready…</div>
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn o" data-back>Back</button><button class="btn main" data-ok disabled>Charge ${money(total)}</button></div>`, (vv) => {
+    vv.querySelector('[data-x]').onclick = async () => { if (order) await api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); };
+    // Back to the tip screen.
+    vv.querySelector('[data-back]').onclick = async () => { vv.remove(); if (order) api('cancel', { order_id: order.order_id }).catch(() => {}); startCharge(); };
+  });
+  const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
+  try {
+    order = await api('order', { ...orderBody('keyed'), tip_cents: tip });
+    if (!order.publishable_key) throw new Error('Typed cards need the Stripe publishable key in Admin settings.');
+    if (!window.Stripe) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://js.stripe.com/v3/'; sc.onload = ok; sc.onerror = () => no(new Error('Could not load Stripe. Check the internet.')); document.head.appendChild(sc); });
+    stripeJs = stripeJs || window.Stripe(order.publishable_key);
+    const dark = document.documentElement.classList.contains('dark');
+    const card = stripeJs.elements().create('card', { disableLink: true, style: { base: { fontSize: '18px', iconColor: '#93a1c2', color: dark ? '#e8eefc' : '#1d2b26', '::placeholder': { color: '#93a1c2' }, ':-webkit-autofill': { color: dark ? '#e8eefc' : '#1d2b26' } }, invalid: { color: '#ff8a8a', iconColor: '#ff8a8a' } } });
+    card.mount(v.querySelector('#cardEl'));
+    st('Card number, expiry, CVC and ZIP');
+    const go = v.querySelector('[data-ok]'); go.disabled = false;
+    const pay = async (pm) => {
+      go.disabled = true; st('Processing…');
+      const r = await stripeJs.confirmCardPayment(order.client_secret, { payment_method: pm });
+      if (r.error) { go.disabled = false; return st(r.error.message); }
+      for (let i = 0; i < 6; i++) { try { await api('complete', { order_id: order.order_id }); break; } catch (e) { if (e.status !== 409) throw e; await new Promise((ok) => setTimeout(ok, 800)); } }
+      v.remove(); done(order.total_cents, 'card');
+    };
+    go.onclick = () => { const nm = v.querySelector('#cardName')?.value.trim(); pay({ card, ...(nm ? { billing_details: { name: nm } } : {}) }); };
+    // Test mode only: one tap pays with Stripe's test Visa, so the whole flow can be tried without a real card.
+    if (order.publishable_key.startsWith('pk_test_')) {
+      const tb = document.createElement('button'); tb.className = 'btn o testcard'; tb.textContent = 'Use test card (test mode)';
+      tb.onclick = () => pay('pm_card_visa'); v.querySelector('#st').after(tb);
+    }
+  } catch (e) { st(e.message || 'Could not start the card'); }
+}
+// Practice reader (web version on Stripe test mode): works like the real reader. The payment goes to a
+// test reader at Stripe, and "Tap card" stands in for the customer's card. It's a real test charge.
+async function simCharge(tip = 0) {
+  const total = cartTotals().total + tip; let order, done_ = false;
+  const v = sheet(`<div class="cardscreen"><div class="readerpulse"><div></div></div><div class="big-total">${money(total)}</div>${tip ? `<p class="sub">includes ${money(tip)} tip</p>` : ''}
+    <div class="status" id="st">Getting the reader ready…</div>
+    <button class="btn main simtap" id="simTap" disabled>Tap card</button><p class="sub simnote">Practice reader · Stripe test mode</p></div>
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn o" data-back>Back</button><button class="btn o" data-key>Type card</button></div>`, (vv) => {
+    const stop = async () => { done_ = true; if (order) await api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); };
+    vv.querySelector('[data-x]').onclick = stop;
+    vv.querySelector('[data-back]').onclick = async () => { await stop(); startCharge(); };
+    vv.querySelector('[data-key]').onclick = async () => { await stop(); keyedCharge(tip); };
+  });
+  const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
+  try {
+    order = await api('order', { ...orderBody('card'), tip_cents: tip });
+    await api('sim/start', { order_id: order.order_id, device: simDev });
+    if (done_) return;
+    st('Tap, insert or swipe on the reader');
+    const tb = v.querySelector('#simTap'); tb.disabled = false;
+    tb.onclick = async () => {
+      tb.disabled = true; st('Processing…');
+      try {
+        await api('sim/tap', { device: simDev });
+        for (let i = 0; i < 15; i++) {
+          try { await api('complete', { order_id: order.order_id }); v.remove(); return done(order.total_cents, 'card'); }
+          catch (e) { if (e.status !== 409) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
+        }
+        throw new Error('The card did not go through. Try again.');
+      } catch (e) { st(e.message); tb.disabled = false; }
+    };
+  } catch (e) { st(e.message || 'Could not reach the reader'); }
+}
+// Tips are only for drinks: a sale with no drinks goes straight to the card.
+const hasDrinks = () => S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
+const hasTicketsInSale = () => !classMode() && S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'tickets');
+const startCharge = () => payScreen();
+
+// The customer facing pay screen. Staff hit Charge and turn the iPad to the customer. Ticket sales keep the
+// dance floor etiquette up the whole time. Drinks add the tip choices on the same screen; picking one starts
+// the card. With no drinks the card starts right away. Staff controls stay small in the top corners.
+async function payScreen() {
+  const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
+  if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
+  if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
+  const live = NATIVE ? !!S.reader : simOk;
+  let tip = 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false;
+  const el = document.createElement('div'); el.className = 'custscreen paysc';
+  const cancelOrder = async () => {
+    if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
+    if (order) { const o = order; order = null; await api('cancel', { order_id: o.order_id }).catch(() => {}); }
+  };
+  const close = async () => { gone = true; await cancelOrder(); el.remove(); };
+  const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(base * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
+  const list = etq ? S.info?.etiquette || [] : [];
+  const draw = () => {
+    const total = base + (tip || 0);
+    const right = tip === null
+      ? !tipsOpen ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
+        <div class="cbottom"><button data-topen class="cgo">Add a tip</button><button data-tc="0">No tip</button></div>`
+      : `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
+        <div class="tipmode cmode"><button data-tm="pct" class="${mode === 'pct' ? 'on' : ''}">Percent</button><button data-tm="usd" class="${mode === 'usd' ? 'on' : ''}">Dollars</button></div>
+        <div class="ctips">${opts().map(([l, c]) => `<button data-tc="${c}"><b>${l}</b>${mode === 'pct' ? `<small>${money(c)}</small>` : ''}</button>`).join('')}</div>
+        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Continue</button></div>`
+          : `<div class="cbottom"><button data-ccustom>Custom tip</button><button data-tc="0">No tip</button></div>`}`
+      : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
+        <div class="cstatus" id="st">${esc(status)}</div>
+        ${tip ? '<button class="clink" data-ctip>Change tip</button>' : `<div class="cgen"><h2>Feeling generous?</h2><button class="btn o" data-ctip>Add a tip</button></div>`}
+        ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
+        <button class="csmall" data-ck>Type card</button>`;
+    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button></div>
+      <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
+        <div class="cright">${right}</div></div>`;
+    el.querySelector('[data-cx]').onclick = close;
+    el.querySelector('[data-ck]')?.addEventListener('click', async () => { const t = tip || 0; await close(); keyedCharge(t); });
+    el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
+    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); tip = +b.dataset.tc; begin(); });
+    el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
+    el.querySelector('[data-cgo]')?.addEventListener('click', () => { tip = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); begin(); });
+    el.querySelector('[data-topen]')?.addEventListener('click', () => { tipsOpen = true; draw(); });
+    el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
+    el.querySelector('#simTap')?.addEventListener('click', simTapNow);
+  };
+  const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
+  const finish = async () => {
+    for (let i = 0; i < 15; i++) {
+      try { await api('complete', { order_id: order.order_id }); const t = order.total_cents; order = null; el.remove(); return done(t, 'card'); }
+      catch (e) {
+        if (e.status !== 409) throw e;
+        // The card was read but turned down: say so right away instead of waiting.
+        if (i >= 2 && e.data?.status === 'requires_payment_method') throw new Error('Card declined. Try again or use another card.');
+        await new Promise((ok) => setTimeout(ok, 700));
+      }
+    }
+    throw new Error('The card did not go through. Try again.');
+  };
+  async function simTapNow() {
+    canTap = false; draw(); st('Processing…');
+    try { await api('sim/tap', { device: simDev }); await finish(); } catch (e) { canTap = true; draw(); st(e.message); }
+  }
+  async function begin() {
+    if (!live) { const t = tip || 0; await close(); return keyedCharge(t); }
+    status = 'Getting the reader ready…'; canTap = false; draw();
+    try {
+      order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
+      if (gone) return cancelOrder();
+      if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap, insert or swipe on the reader'); }
+      st('Tap, insert or swipe on the reader');
+      await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
+      st('Processing…');
+      await StripeTerminal.confirmPaymentIntent();
+      await finish();
+    } catch (e) { if (!gone) st(e.message || 'The payment did not go through'); }
+  }
+  draw(); document.body.appendChild(el);
+  if (tip === 0) begin();
+}
 async function charge(tip = 0) {
-  if (!NATIVE) return chargePreview(tip);
-  if (!S.reader) { toast('Connect a card reader first', true); S.tab = 'gear'; render(); loadTab(); return; }
+  if (!NATIVE) {
+    if (simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
+    return simOk ? simCharge(tip) : keyedCharge(tip);
+  }
+  // No reader connected on the iPad (or it's down): type the card in instead.
+  if (!S.reader) return keyedCharge(tip);
   let order;
   const v = sheet(`<h2>Card</h2><div class="big-total">${money(cartTotals().total + tip)}</div>${tip ? `<p class="sub" style="text-align:center">includes ${money(tip)} tip</p>` : ''}<div class="status" id="st">Getting ready…</div>
-    <div class="acts"><button class="btn bad" data-x>Cancel</button></div>`, (vv) => {
-    vv.querySelector('[data-x]').onclick = async () => {
+    <div class="acts"><button class="btn bad" data-x>Cancel</button><button class="btn o" data-back>Back</button></div>`, (vv) => {
+    const stop = async () => {
       await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
       if (order) await api('cancel', { order_id: order.order_id }).catch(() => {});
       vv.remove();
     };
+    vv.querySelector('[data-x]').onclick = stop;
+    vv.querySelector('[data-back]').onclick = async () => { await stop(); startCharge(); };
   });
   const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
   try {
@@ -1022,7 +1273,7 @@ function calView() {
     const cells = [...Array(lead).fill(''), ...Array.from({ length: days }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)];
     return `<div class="card calm"><h3>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3><div class="calg">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<div class="calw">${w}</div>`).join('')}
       ${cells.map((k) => !k ? '<div></div>' : `<div class="cald${k === today ? ' today' : ''}${k < today ? ' past' : ''}"><span class="dn">${+k.slice(8)}</span>${(byDay[k] || []).map((d) => { const c = S.calN?.[d.occurrence_id];
-        return `<button class="calc" data-calgo="${d.occurrence_id}" data-calcls="${esc(d.cls)}"><b>${esc(when(d.starts_at, { hour: 'numeric', minute: '2-digit' }))}</b><span>${esc(d.cls)}</span>${c ? `<small>${c.n} booked${c.here ? ' · ' + c.here + ' here' : ''}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div></div>`;
+        return `<button class="calc" data-calgo="${d.occurrence_id}" data-calcls="${esc(d.cls)}"><b>${esc(when(d.starts_at, { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s?([AP])M/, (_, x) => x.toLowerCase()))}</b><span>${esc(String(d.cls).replace(/^Warehouse\s+/i, ''))}</span>${c ? `<small>${c.n} booked${c.here ? ' · ' + c.here + ' here' : ''}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div></div>`;
   };
   return `<div class="page"><div class="calwrap">${months.map(month).join('')}</div></div>`;
 }
@@ -1042,10 +1293,12 @@ function ciCur() {
   if (g && !S.ci.occ) { const soon = Date.now() - 3 * 3600e3; S.ci.occ = (g.dates.find((d) => Date.parse(d.starts_at) >= soon) || g.dates[g.dates.length - 1]).occurrence_id; }
   return { gs, g };
 }
+// Phone numbers shown the same way everywhere: 505.555.1234
+const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}` : (p || ''); };
 async function ciLoad() {
   const { g } = ciCur(); if (!g || !S.ci.occ) return;
   const occ = S.ci.occ;
-  try { const j = await api('door/guests', { occurrence_id: occ }); if (S.ci.occ === occ) { S.ci.bookings = j.bookings || []; S.ci.loaded = occ; if (S.cat === 'checkin') render(); } } catch (e) { toast(e.message, true); }
+  try { const j = await api('door/guests', { occurrence_id: occ }); if (S.ci.occ === occ) { S.ci.bookings = j.bookings || []; S.ci.loaded = occ; if (S.cat === 'checkin' || S.tab === 'cin') render(); } } catch (e) { toast(e.message, true); }
 }
 async function ciSearch() {
   const box = document.getElementById('cires'); if (!box) return;
@@ -1053,7 +1306,7 @@ async function ciSearch() {
   if (q.length < 2) { box.innerHTML = ''; return; }
   const j = await api('door/search', { q }).catch(() => ({ results: [] }));
   const booked = new Set((S.ci.bookings || []).map((b) => (b.name || '').toLowerCase()));
-  box.innerHTML = j.results.map((c) => `<div class="cirow"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div>
+  box.innerHTML = j.results.map((c) => `<div class="cirow"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(fmtPhone(c.phone) || c.email || '')}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div>
     ${booked.has((c.name || '').toLowerCase()) ? '<span class="citok">booked</span>' : c.balance > 0 ? `<button class="btn main" data-ciuse="${c.id}">Use token <small>${c.balance} left</small></button>` : `<button class="btn o" data-cisell="${c.id}">Sell drop in</button>`}</div>`).join('') || '<p style="color:var(--muted)">No one found. Add them as new.</p>';
   box.querySelectorAll('[data-ciuse]').forEach((b) => b.onclick = async () => {
     b.disabled = true;
@@ -1077,7 +1330,7 @@ function checkinStage() {
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
       <div id="cires"></div></div>
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the left.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
 // Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
 function classCheckin(occId) {
@@ -1139,6 +1392,26 @@ async function pastNumbers(e) {
     ${row('Tickets sold', sold)}${gross ? row('Ticket money', money(gross)) : ''}${Object.entries(by).map(([k, v]) => row('&nbsp;&nbsp;' + k, v.n + (v.c ? ' · ' + money(v.c) : ''))).join('')}
     ${row('On the guest list', heads)}${row('In the door', inn)}</div></div>
     <div class="acts"><button class="btn o" data-x>Close</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
+}
+// Staff links: one link per person for tonight. They open it on their phone and type in their names.
+async function staffLinksSheet() {
+  if (!S.eventId) return toast('Pick an event at the top first', true);
+  if (!S.info?.staff) { try { S.info = await api('info'); } catch {} }
+  const people = [...new Set([...(S.info?.staff || []).map((x) => x.name), ...peopleFor('Door')].filter(Boolean))];
+  const v = sheet(`<h2>Staff links</h2><p class="sub" style="margin:0 0 10px;color:var(--muted)">Tap a name to make their link for tonight, then copy or text it. Each link holds 5 names.</p>
+    <div class="prow" id="slP">${people.map((n) => `<button class="chip big" data-sl="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <input id="slN" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
+    <div id="slL" style="margin-top:12px"></div>
+    <div class="acts"><button class="btn o" data-x>Done</button><button class="btn main" id="slGo">Make link</button></div>`, (vv, close) => { vv.querySelector('[data-x]').onclick = close; });
+  const draw = (links) => {
+    v.querySelector('#slL').innerHTML = links.map((l) => `<div class="row sllink"><div class="n"><b>${esc(l.owner)}</b><small>${l.used} of ${l.spots} used</small></div><button class="btn o sm" data-slc="${esc(l.url)}">Copy</button><button class="btn o sm" data-sls="${esc(l.url)}" data-slo="${esc(l.owner)}">Text</button></div>`).join('');
+    v.querySelectorAll('[data-slc]').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.slc); toast('Link copied'); } catch { const i = document.createElement('input'); i.value = b.dataset.slc; i.style.cssText = 'width:100%;margin-top:6px;padding:8px;border-radius:8px'; b.closest('.row').after(i); i.select(); } });
+    v.querySelectorAll('[data-sls]').forEach((b) => b.onclick = () => { const body = encodeURIComponent(`Put your people on tonight's list: ${b.dataset.sls}`); location.href = `sms:&body=${body}`; });
+  };
+  const make = async (owner) => { try { const j = await api('door/links', { occurrence_id: S.eventId, owner }); draw(j.links); } catch (e) { toast(e.message, true); } };
+  v.querySelectorAll('[data-sl]').forEach((b) => b.onclick = () => make(b.dataset.sl));
+  v.querySelector('#slGo').onclick = () => { const n = v.querySelector('#slN').value.trim(); if (!n) return toast('Type a name', true); v.querySelector('#slN').value = ''; make(n); };
+  make('');
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
@@ -1261,7 +1534,9 @@ async function loadTab() {
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
       const j = await api('summary'); const el = document.getElementById('summary');
-      S.summary = j.by_method.length ? j.by_method.map((m) => `<div class="set"><span class="t">${m.method === 'cash' ? 'Cash' : 'Card'}</span><span>${m.n} sales · ${money(m.total)} (GRT ${money(m.tax)})</span></div>`).join('') : 'No sales yet today.';
+      // Reader and typed card sales are both card: one line each for Card and Cash.
+      const by = {}; j.by_method.forEach((m) => { const k = m.method === 'cash' ? 'Cash' : 'Card'; by[k] = by[k] || { n: 0, total: 0, tax: 0 }; by[k].n += m.n; by[k].total += m.total; by[k].tax += m.tax; });
+      S.summary = Object.keys(by).length ? Object.entries(by).map(([k, m]) => `<div class="set"><span class="t">${k}</span><span>${m.n} sale${m.n === 1 ? '' : 's'} · ${money(m.total)}${k === 'Card' ? ` (GRT ${money(m.tax)})` : ''}</span></div>`).join('') : 'No sales yet today.';
       if (el) el.innerHTML = S.summary;
     }
   } catch (e) { toast(e.message, true); }

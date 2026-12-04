@@ -373,3 +373,172 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .tipmode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px}.tipmode button{padding:10px;border-radius:9px;font-weight:700;color:var(--muted)}.tipmode button.on{background:var(--sea2);color:var(--ink)}
 .tiprow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tiprow input{padding:12px;border:1px solid var(--line);border-radius:14px;font-size:17px;background:var(--panel);color:var(--ink)}.tipb.wide{flex-direction:row;justify-content:center}
 .slidebox{width:100%;max-width:520px;box-sizing:border-box;padding-right:4px}.slider{width:100%;box-sizing:border-box;margin:0}.fpanel>.frow{margin:6px 0 14px}
+
+.vlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+
+.cardel{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:12px 0 6px}
+
+.row.pay .pamt{font-weight:700;font-size:17px;margin-right:12px}
+.row.pay .paybtn{min-width:92px;padding:10px 18px}
+
+.row.pay .paybtn{min-width:0;padding:6px 14px;font-size:14px}
+.row.pay .paybtn.open{background:var(--green);color:#06120d;border-color:var(--green)}
+.paydrawer{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center;padding:12px 14px;margin:2px 0 10px;border-radius:14px;background:color-mix(in srgb,var(--green) 8%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
+.paydrawer .pdamt{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel)}
+.paydrawer .pdamt span{color:var(--muted);font-weight:700}
+.paydrawer .pdamt input{border:0;background:transparent;color:inherit;font-size:18px;font-weight:700;width:100%;padding:9px 0;outline:none}
+.paydrawer .pdhow{display:flex;gap:6px;flex-wrap:wrap}
+.paydrawer .pdacts{display:flex;gap:8px;white-space:nowrap}
+
+.paydrawer .pchip{border:1px solid transparent;cursor:pointer;margin:0}.paydrawer .pchip.on{background:var(--green);color:#06120d}
+.paydrawer .btn.sm{flex:none;font-size:15px;padding:10px 16px}
+.paydrawer{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;overflow:hidden}
+.paydrawer .pdamt{width:100%;box-sizing:border-box}
+.paydrawer .pdhow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.paydrawer .pdhow .pchip{justify-content:center;padding:8px 4px;font-size:13px}
+.paydrawer .pdacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paydrawer .pdacts .btn{width:100%}
+.showcols,.showcols .page{overflow-x:hidden}
+.paydrawer .pother{border:1px solid var(--line);background:transparent;color:inherit;text-align:center;font:inherit;font-size:13px;font-weight:600;min-width:0;width:100%;box-sizing:border-box;outline:none}.paydrawer .pother.on{background:var(--green);color:#06120d;border-color:var(--green)}.paydrawer .pother::placeholder{color:var(--ink);opacity:.8}
+/* Cash tab fits one iPad screen: drawer and ticket sales on the left, payouts on the right. */
+.page.money{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:stretch}
+.page.money>.drawer{grid-column:1;grid-row:1}
+.page.money>.tsales{grid-column:1;grid-row:2;margin:0;padding:16px 18px}
+.page.money>.payouts{grid-column:2;grid-row:1/3;overflow-y:auto;max-height:100%}
+.page.money>.tsales .tsrow{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.page.money>.tsales .tsrow b{font-size:26px}
+.showcols>.page.money{padding-bottom:16px;box-sizing:border-box}
+.showcols>.page.money{padding-bottom:0;padding-top:10px}
+/* Purchase classes fits one iPad screen */
+.fpanel.noflyer>.dates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.fpanel.noflyer>.dates:nth-child(4){grid-template-columns:repeat(5,minmax(0,1fr))}
+.fpanel.noflyer>.dates>*{margin:0;min-width:0;padding:8px 10px}
+.fpanel.noflyer .bookfor{padding:12px 14px;margin-top:4px}
+.fpanel.noflyer .bookfor input{padding:9px 12px;margin:0 0 7px}
+.fpanel.noflyer .bookfor h3,.fpanel.noflyer .bookfor h2{margin:0 0 8px}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 25%,transparent) transparent}
+.paydrawer .pdhow{grid-template-columns:repeat(3,1fr)}
+.fpanel.noflyer .bfnew{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.fpanel.noflyer .bfnew input{margin:0}
+.fpanel.noflyer .bfnew>:first-child,.fpanel.noflyer .bfnew>button{grid-column:1/-1}
+.fpanel.noflyer>.dates>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 7px}
+.fpanel.noflyer>.dates>* b{font-size:14px}
+.fpanel.noflyer>.dates>* small,.fpanel.noflyer>.dates>* span{font-size:11px}
+
+/* Customer facing tip screen */
+.custscreen{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,var(--sea2),var(--pink));display:flex;flex-direction:column;animation:fadein .15s}
+.custscreen .cstaff{display:flex;justify-content:space-between;padding:16px 20px}
+.custscreen .cstaff button{font-size:14px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:10px;border:1px solid var(--line)}
+.custscreen .cstaff button.on{background:var(--green);color:#06120d;border-color:var(--green)}
+.custscreen .cbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 60px 60px;max-width:860px;margin:0 auto;width:100%;box-sizing:border-box}
+.custscreen .csub{margin:0;color:var(--muted);font-size:16px}
+.custscreen .ctotal{font-size:64px;font-weight:800;line-height:1;color:var(--ink)}
+.custscreen h2{margin:6px 0 0;font-size:30px}
+.custscreen .cmode{width:320px;margin:4px 0}
+.custscreen .ctips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:100%}
+.custscreen .ctips button{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.custscreen .ctips button:active,.custscreen .cbottom button:active{background:var(--green);color:#06120d}
+.custscreen .ctips b{font-size:32px;color:var(--ink)}
+.custscreen .ctips small{font-size:16px;color:var(--muted)}
+.custscreen .cbottom{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%}
+.custscreen .cbottom button{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;font-size:20px;font-weight:700;color:var(--ink)}
+.custscreen .ccustom{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 20px}
+.custscreen .ccustom span{font-size:26px;font-weight:700;color:var(--muted)}
+.custscreen .ccustom input{border:0;background:transparent;color:var(--ink);font-size:26px;font-weight:700;outline:none;min-width:0}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+html.dark .custscreen{background:#0e1412}
+html.blue .custscreen{background:#0a1124}
+.testcard{width:100%;margin:4px 0 10px;border-style:dashed}
+.simtap{width:100%;max-width:340px;margin:16px auto 4px;display:block;padding:18px;font-size:20px}.simnote{opacity:.7;font-size:13px}
+.custscreen .cetq{justify-content:flex-start;padding-top:10px;max-width:760px;overflow-y:auto}
+.custscreen .cetq .lead{text-align:center;color:var(--muted);margin:0 0 4px}
+.custscreen .cetq .etq{width:100%;margin:6px 0 0;padding-left:22px;font-size:18px;line-height:1.45}
+.custscreen .cetq .etq li{margin:6px 0}
+.custscreen .cpay{width:100%;max-width:420px;padding:20px;font-size:22px;margin:14px auto 0;flex:none}
+.custscreen .cetq{justify-content:center;padding-bottom:70px}
+.custscreen .cetq h2{font-size:38px}
+.custscreen .cetq .lead{font-size:17px;max-width:560px}
+.custscreen .cetq .etq{width:auto;font-size:22px;line-height:1.5}
+.custscreen .cetq .cpay{margin-top:26px}
+/* Stars, not dots */
+.etq{list-style:none;padding-left:0}
+.etq li{position:relative;padding-left:1.5em}
+.etq li::before{content:'★';position:absolute;left:0;color:var(--green)}
+.wetq h3{margin:0 0 6px}.wetq .etq{margin:0}.wetq .etq li{margin:3px 0}
+
+/* Customer pay screen: etiquette on the left, tip and card on the right */
+.paysc .cpaywrap{flex:1;display:flex;align-items:center;justify-content:center;gap:56px;padding:0 48px 50px;box-sizing:border-box;min-height:0}
+.paysc .cpaywrap.two>.cetq2{flex:1;max-width:470px}
+.paysc .cright{flex:1;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.paysc .cetq2 h2{font-size:34px;margin:0 0 10px}
+.paysc .cetq2 .etq{font-size:21px;line-height:1.5;margin:0}
+.paysc .cetq2 .etq li{margin:7px 0}
+.paysc .cpaywrap.two .ctips{grid-template-columns:repeat(2,minmax(0,1fr))}
+.paysc .cstatus{font-size:20px;color:var(--ink);text-align:center}
+.paysc .clink{color:var(--muted);font-size:15px;text-decoration:underline;margin-top:6px}
+.paysc .readerpulse{margin-bottom:4px}
+.etqfoot{text-align:center;font-size:1.2em;font-weight:700;color:var(--green);margin:16px 0 0}
+.paysc .cetq2 .etqfoot{font-size:24px}
+.custscreen .cbottom .cgo{background:var(--green);color:#06120d;border-color:var(--green)}
+.paysc .cgen{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px}.paysc .cgen h2{font-size:24px;margin:0}.paysc .cgen .btn{padding:12px 26px;font-size:17px}
+.custscreen.welcome .cbody{padding-bottom:40px}.custscreen.welcome h2{font-size:44px;margin:4px 0}.custscreen.welcome .ok-mark{transform:scale(1.4);margin-bottom:12px}.custscreen.welcome .btn{width:100%;max-width:420px;padding:20px;font-size:22px;margin-top:22px;flex:none}
+.custscreen .csmall{font-size:14px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:10px;border:1px solid var(--line);margin-top:6px}
+.custscreen .btn.main{order:0}
+.sheet .acts .btn{white-space:nowrap}
+/* audit: sale buttons never push past the edge; discounts fit without scrolling */
+.cart .pay>*{min-width:0}
+.cart .pay .btn{padding-left:10px;padding-right:10px}
+.pextras .cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pextras .cdisc .chip{min-height:52px;padding:9px 6px}
+.pextras{margin-top:16px}
+.cardname{width:100%;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-size:18px;margin-top:12px}
+/* Etiquette tab: the list sits centered on the screen */
+.page.vibe.vibe2{display:flex!important;align-items:center;justify-content:center;grid-template-columns:none}
+.page.vibe2>div{width:auto;max-width:720px}
+.page.vibe2 h2{text-align:center;font-size:40px;margin-bottom:14px}
+.page.vibe2 .etq{font-size:24px}
+.page.vibe2 .etq li{margin:12px 0}
+.row.pay .sqtodo{background:transparent;border:1px dashed var(--green);color:var(--green);padding:6px 12px;font-size:13px}
+.paydrawer .pdacts.sq{grid-template-columns:1fr}.paydrawer .pdacts.sq [data-pgo=pay]{display:none}
+.tabs button svg[viewBox="0 0 30 21"]{width:31px;height:22px}
+.tabs button svg[viewBox="0 0 22 21"]{width:23px;height:22px}
+.tabs button svg[viewBox="0 0 25 22"]{width:26px;height:22px}
+/* Guests with more than one plus one: their +1 buttons drop to a row under the name, so names never get cut off */
+.glcols .row.glrow.many{flex-wrap:wrap;row-gap:6px}
+.glrow.many .gname{flex:1 1 100%}
+.glrow.many .plusbtn{flex:1 1 0;height:34px}
+.plusbtn.pluscount{width:64px}
+/* Check in: the class column hugs its tile, and the date row wraps instead of pushing the page sideways */
+.stage>.grid.narrow:not(.tcol){width:clamp(150px,15vw,190px);grid-template-columns:1fr}
+.cipage{min-width:0}
+.cihead{flex-wrap:wrap}
+.cihead>div:first-child{flex:1 1 420px;min-width:0}
+.cipage .cidates{flex-wrap:wrap;overflow:visible}
+.calc b{white-space:nowrap}.calc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+/* Waiver fits one screen: the form on the left, etiquette and the waiver text (scrolling inside) on the right */
+.page.waiver{grid-template-rows:auto auto minmax(0,1fr);overflow:hidden;height:100%;box-sizing:border-box}
+.page.waiver>h2{grid-column:1/-1}
+.page.waiver>.wetq{grid-column:2;grid-row:2;margin:0}
+.page.waiver>.wtext{grid-column:2;grid-row:3;min-height:0;overflow-y:auto;margin:0}
+.page.waiver>.card:not(.wetq):not(.wtext){grid-column:1;grid-row:2/4;align-self:start;margin:0}
+.page.waiver .wetq .etq{font-size:14px}.page.waiver .wetq .etqfoot{font-size:15px;margin-top:8px}
+.page.waiver>.wtext{max-height:340px}
+.glcols .glrow .plusbtn{width:44px}
+/* Flyer fonts (Dance With Me): Anton for the condensed caps headers, Jost for names, Space Mono for the typewriter flyers */
+@font-face{font-family:Anton;src:url(fonts/anton-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Jost;font-weight:300;src:url(fonts/jost-latin-300-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Jost;font-weight:400;src:url(fonts/jost-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Jost;font-weight:500;src:url(fonts/jost-latin-500-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Jost;font-weight:600;src:url(fonts/jost-latin-600-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Space Mono';font-weight:400;src:url(fonts/space-mono-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Space Mono';font-weight:700;src:url(fonts/space-mono-latin-700-normal.woff2) format('woff2');font-display:swap}
+.quickadd{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--green);border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.quickadd span{flex:1;font-size:16px}.quickadd .btn{flex:none;padding:10px 16px;min-width:64px}
+.gltop{display:flex;gap:8px}.gltop .search{flex:1}.gltop .btn{flex:none}
+.sllink{gap:8px}.sllink .n{flex:1}
+.quickadd .btn.main{order:-1}
+/* Headers: Lexend thin, lowercase, the same everywhere (the tab bar and the waiver text keep their own fonts) */
+@font-face{font-family:Lexend;font-weight:200;src:url(fonts/lexend-latin-200-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Lexend;font-weight:300;src:url(fonts/lexend-latin-300-normal.woff2) format('woff2');font-display:swap}
+h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!important;text-transform:lowercase;letter-spacing:.02em}
+.etq,.etqfoot{font-family:Lexend,sans-serif}.etq{font-weight:300}.etqfoot{font-weight:400}
