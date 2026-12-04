@@ -53,7 +53,7 @@ var Jt=Object.defineProperty;var O=(e,t,a)=>()=>{if(a)throw a[0];try{return e&&(
       </div>
       <div class="card"><div class="hrow"><h2>Payouts</h2><span class="sub">${y(e.owed)} to pay \xB7 ${y(e.paid)} paid</span></div>
         ${e.payouts.map(i=>`<div class="row pay ${i.paid_at?"paid":""}"><div class="n"><b>${l(i.name)}</b><small>${l(i.role||"")}${i.paid_at?` \xB7 paid ${l(i.method)} ${l(N(i.paid_at,{hour:"numeric",minute:"2-digit"}))}`:""}</small></div>
-          <button class="amt" data-pamt="${i.id}">${i.amount_cents?y(i.amount_cents):"Set amount"}</button>
+          <button class="amt" data-pamt="${i.id}">${y(i.amount_cents||0)}</button>
           ${i.paid_at?`<button class="toggle on" data-punpay="${i.id}">Paid</button>`:`<button class="toggle" data-ppay="${i.id}" ${i.amount_cents?"":"disabled"}>Pay</button>`}</div>`).join("")||'<p style="color:var(--muted)">Nobody on the payout list yet.</p>'}
         ${e.suggest.length?`<div class="sugg"><small>From the lineup and crew:</small>${e.suggest.map((i,o)=>`<button class="chip" data-psug="${o}">+ ${l(i.name)} <i>${l(i.role)}</i></button>`).join("")}</div>`:""}
         <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div></div>`},vibe(){let e=n.info?.etiquette;return`<div class="page vibe"><h2>Dance floor etiquette</h2>
