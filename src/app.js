@@ -343,9 +343,9 @@ const VIEWS = {
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
-        <div class="cdisc">${discChips()}</div>
-        <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
+        ${S.cat === 'tickets' && S.tab === 'sell' ? '' : saleExtras()}
+        <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div>${tipNow() ? `<div><span>Card tip</span><span>${money(tipNow())}</span></div>` : ''}<div class="big"><span>Total</span><span>${money(t.total + tipNow())}</span></div></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total + tipNow())}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -490,7 +490,7 @@ const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash')
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
-  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? '' : `data-bin="${p.id}"`}><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
+  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`}><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
 // Tap a name to check them in (with their plus ones). Tap again to undo.
 // Tap the name to check them in. Each plus one has its own button next to the name.
@@ -525,14 +525,14 @@ function wire() {
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; render(); ciLoad(); });
   on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
-  on('[data-cib]', async (b) => { if (b.classList.contains('isin')) return; b.classList.add('isin'); try { await api('door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
+  on('[data-cib]', async (b) => { const out = b.classList.contains('isin'); b.classList.toggle('isin'); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => addItem(b.dataset.add));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
-  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
-  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
+  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
+  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
@@ -542,7 +542,8 @@ function wire() {
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
-  on('[data-famt]', (b) => { S.flyerAmt = +b.dataset.famt; render(); });
+  const fr = document.getElementById('famt');
+  if (fr && fr.type === 'range') fr.oninput = () => { S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
@@ -572,7 +573,9 @@ function wire() {
   on('#addPay', () => personPaySheet());
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
-  on('#charge', () => needPerson(() => charge()));
+  on('#charge', () => needPerson(() => charge(tipNow())));
+  on('[data-tipp]', (b) => { S.tipPct = +b.dataset.tipp; S.tipC = 0; render(); });
+  on('#tipCustom', () => amountSheet('Custom tip', S.tipC || 0, async (c) => { S.tipC = c; S.tipPct = 0; render(); }));
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
@@ -587,7 +590,8 @@ function wire() {
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
     try { await api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
   });
-  on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); toast('Checked in'); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-bout]', async (b) => { try { await api('door/checkout', { booking_id: b.dataset.bout }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-gplus]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
     try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
   on('[data-gundo]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gundo); try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
@@ -651,11 +655,13 @@ function flyerPanel(items) {
   S.flyerFor = it.product_id;
   const slide = it.max_cents && it.max_cents > it.price_cents;
   return `<section class="fpanel">
-    ${it.flyer ? `<img class="bigflyer" src="${esc(it.flyer)}" alt="">` : ''}
     <h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
-    ${slide ? `<label>Amount</label><div class="frow"><input id="famt" inputmode="decimal" value="${((S.flyerAmt ?? it.price_cents) / 100).toFixed(2)}" style="max-width:140px">${[it.price_cents, Math.round((it.price_cents + it.max_cents) / 200) * 100, it.max_cents].map((c) => `<button class="optchip${(S.flyerAmt ?? it.price_cents) === c ? ' on' : ''}" data-famt="${c}"><b>${money(c)}</b></button>`).join('')}</div>` : ''}
-    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div></section>`;
+    ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
+      <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
+      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div></div>` : ''}
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets in this sale</span></div>
+    <div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div></section>`;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
@@ -840,7 +846,7 @@ function orderBody(method) {
 }
 
 function done(total, method, change) {
-  S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render();
+  S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render();
   sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">${method === 'cash' ? 'Cash sale done' : 'Approved'}</h2><div class="big-total">${money(total)}</div>
     ${change ? `<p style="text-align:center;font-size:20px">Change due: <b>${money(change)}</b></p>` : ''}<div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
   NATIVE && Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {});
@@ -864,11 +870,45 @@ function cashSheet() {
   });
 }
 
-async function charge() {
-  if (!NATIVE) return toast('Card payments run in the installed app with a reader. Use Cash here, or the admin.', true);
+// Discounts and the card tip. On Tickets they sit under the show, in the open space; elsewhere in the sale.
+function saleExtras(big) {
+  return `<div class="cdisc${big ? ' big' : ''}">${discChips()}</div>
+        <div class="ctip${big ? ' big' : ''}"><span class="ctl">Card tip</span>${[['None', 0], ['15%', 15], ['20%', 20], ['25%', 25]].map(([l, p]) => `<button class="tipc${(S.tipPct ?? 0) === p && !S.tipC ? ' on' : ''}" data-tipp="${p}">${l}</button>`).join('')}<button class="tipc${S.tipC ? ' on' : ''}" id="tipCustom">${S.tipC ? money(S.tipC) : 'Custom'}</button></div>`;
+}
+// The tip picked in the sale: a percent of the total, or a custom amount. Card only.
+function tipNow() { if (!S.cart.length) return 0; if (S.tipC) return S.tipC; return Math.round(cartTotals().total * (S.tipPct || 0) / 100); }
+// Tip before the card: no tip, 15, 20 or 25 percent, or a custom amount. Tips sit on top of the total.
+function tipSheet(then) {
+  const total = cartTotals().total; let tip = 0;
+  sheet(`<h2>Add a tip?</h2><div class="big-total" id="tTot">${money(total)}</div>
+    <div class="tipgrid">${[['No tip', 0], ['15%', 15], ['20%', 20], ['25%', 25]].map(([l, p]) => `<button class="tipb${p === 0 ? ' on' : ''}" data-tp="${p}"><b>${l}</b>${p ? `<small>${money(Math.round(total * p / 100))}</small>` : '<small>&nbsp;</small>'}</button>`).join('')}</div>
+    <label>Custom tip</label><input id="tC" inputmode="decimal" placeholder="0.00" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:18px">
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok id="tGo">Charge ${money(total)}</button></div>`, (v, close) => {
+    const upd = () => { v.querySelector('#tTot').textContent = money(total + tip) + (tip ? ` (tip ${money(tip)})` : ''); v.querySelector('#tGo').textContent = 'Charge ' + money(total + tip); };
+    v.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => { v.querySelectorAll('[data-tp]').forEach((x) => x.classList.remove('on')); b.classList.add('on'); v.querySelector('#tC').value = ''; tip = Math.round(total * +b.dataset.tp / 100); upd(); });
+    v.querySelector('#tC').oninput = (e) => { v.querySelectorAll('[data-tp]').forEach((x) => x.classList.remove('on')); tip = Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)); upd(); };
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-ok]').onclick = () => { close(); then(tip); };
+  });
+}
+// On the web there's no reader, so this shows what the card screen looks like without charging anything.
+function chargePreview(tip) {
+  const total = cartTotals().total + tip;
+  const v = sheet(`<div class="cardscreen"><div class="readerpulse"><div></div></div><div class="big-total">${money(total)}</div>${tip ? `<p class="sub">includes ${money(tip)} tip</p>` : ''}
+    <div class="status" id="st">Tap, insert or swipe on the reader</div><p class="sub" style="margin-top:10px">Preview only. Nothing is charged on the web version.</p></div>
+    <div class="acts"><button class="btn bad" data-x>Cancel</button><button class="btn main" data-ok>Show approved</button></div>`, (vv) => {
+    vv.querySelector('[data-x]').onclick = () => vv.remove();
+    vv.querySelector('[data-ok]').onclick = () => { const s = vv.querySelector('#st'); s.textContent = 'Processing…'; setTimeout(() => { vv.remove(); approvedPreview(total); }, 900); };
+  });
+}
+function approvedPreview(total) {
+  sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Approved</h2><div class="big-total">${money(total)}</div><p class="sub" style="text-align:center">Preview. The sale stays in the cart.</p><div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
+}
+async function charge(tip = 0) {
+  if (!NATIVE) return chargePreview(tip);
   if (!S.reader) { toast('Connect a card reader first', true); S.tab = 'gear'; render(); loadTab(); return; }
   let order;
-  const v = sheet(`<h2>Card</h2><div class="big-total">${money(cartTotals().total)}</div><div class="status" id="st">Getting ready…</div>
+  const v = sheet(`<h2>Card</h2><div class="big-total">${money(cartTotals().total + tip)}</div>${tip ? `<p class="sub" style="text-align:center">includes ${money(tip)} tip</p>` : ''}<div class="status" id="st">Getting ready…</div>
     <div class="acts"><button class="btn bad" data-x>Cancel</button></div>`, (vv) => {
     vv.querySelector('[data-x]').onclick = async () => {
       await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -878,7 +918,7 @@ async function charge() {
   });
   const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
   try {
-    order = await api('order', orderBody('card'));
+    order = await api('order', { ...orderBody('card'), tip_cents: tip });
     st('Tap, insert or swipe on the reader');
     await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
     st('Processing…');
