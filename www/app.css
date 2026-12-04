@@ -142,7 +142,7 @@ h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;margin:0;color:v
 .acts4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.acts4 .btn{padding:12px 6px;font-size:14px}
 .money details{margin-top:10px}.money summary{cursor:pointer;color:var(--muted);font-size:14px}
 .row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-size:16px;background:#fff}
-.row.pay.paid{opacity:.6}.row.pay.paid b{text-decoration:line-through}
+.row.pay.paid{opacity:1}
 .sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.sugg small{width:100%;color:var(--muted)}
 .chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
 .chip.on{background:var(--green);color:#fff;border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
@@ -231,7 +231,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 
 .row.tapin{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-height:52px;border-radius:10px;padding-left:8px;padding-right:8px}
 .row.tapin:active{background:var(--sea2)}.row.tapin .pl{color:var(--muted);font-weight:500}
-.row.tapin.isin{background:var(--sea2);opacity:.75}.row.tapin.isin b{text-decoration:line-through;text-decoration-color:var(--green)}
+.row.tapin.isin{background:var(--sea2);opacity:.75}
 
 .clearall{float:right;font-family:inherit;font-size:14px;font-weight:700;color:var(--bad);border:1px solid var(--bad);border-radius:999px;padding:4px 12px}
 .fhint{color:var(--muted);font-size:14px}
@@ -269,7 +269,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .prow{display:flex;flex-wrap:wrap;gap:8px}
 
 .glrow{display:flex;gap:6px;align-items:stretch;padding:4px 0}.glrow .gname{flex:1;min-width:0;text-align:left;color:var(--ink);border-radius:10px;padding:8px}
-.glrow .gname.isin{background:var(--sea2);opacity:.75}.glrow .gname.isin b{text-decoration:line-through;text-decoration-color:var(--green)}
+.glrow .gname.isin{background:var(--sea2);opacity:.75}
 .plusbtn{flex:none;width:52px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
 .plusbtn.isin{background:var(--green);border-color:var(--green);color:#06102a}
 .glcols .row.glrow{flex-wrap:nowrap}
@@ -359,3 +359,6 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .pextras{margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
 .bfnew{grid-template-columns:1fr!important;gap:8px}.bfnew input{padding:14px;font-size:16px}.bfnew .btn{padding:14px}
 .tsrow>button.key{background:transparent;border:2px solid var(--green);color:var(--ink)}.tsrow>button.key b{color:var(--green)}.tsrow>button.key.on{background:var(--sea2)}.tsrow>button.tot{border:2px solid var(--green)}
+.fpanel.noflyer{display:block}.stage>.cipage{flex:1;min-width:0}
+.stage>.cipage .cicols{grid-template-columns:1fr}.stage>.cipage .cidates{flex-wrap:wrap;overflow:visible}.stage>.cipage .cigrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage>.cipage .cicols .card .hrow{flex-wrap:nowrap}.stage>.cipage .cicols h3{white-space:nowrap}
+.row.pay.paid{background:var(--sea2);border-radius:12px;padding-left:8px;padding-right:8px}.row.pay.paid b{text-decoration:none}

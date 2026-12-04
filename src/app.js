@@ -273,7 +273,7 @@ function classStage(items) {
   const cur = groups.find((g) => g.title === S.classFor) || groups.find((g) => g.title === evTitle) || groups[0];
   // Buttons use the teacher's photo (the class's drop in item), never the flyer.
   groups.forEach((g) => { g.photo = g.dates.find((d) => d.photo)?.photo || g.image; });
-  const tiles = groups.map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.image || g.photo ? `<img src="${esc(g.image || g.photo)}" alt="" loading="lazy">` : ''}
+  const tiles = groups.map((g) => `<button class="tile${cur && cur.title === g.title ? ' sel' : ''}" data-class="${esc(g.title)}">${g.photo || g.image ? `<img src="${esc(g.photo || g.image)}" alt="" loading="lazy">` : ''}
     <span class="shade"><div class="nm">${esc(g.title)}</div></span></button>`).join('');
   if (!cur) return `<div class="grid">${packs.map(tile).join('') || '<div class="empty">No classes coming up.</div>'}</div>`;
   const inSale = (pid) => S.cart.filter((l) => l.product_id === pid).reduce((a, l) => a + l.qty, 0);
@@ -289,8 +289,8 @@ function classStage(items) {
   S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
   // The picked class shows in the panel; only the other classes stay on the left to swap in.
-  return `<div class="stage">${tiles ? `<div class="grid narrow">${tiles}</div>` : ''}<section class="fpanel">
-    ${cur.photo || cur.image ? `<img class="bigflyer" src="${esc(cur.photo || cur.image)}" alt="">` : ''}<div class="hrow"><h2>${esc(cur.title)}</h2></div>
+  return `<div class="stage">${tiles ? `<div class="grid narrow">${tiles}</div>` : ''}<section class="fpanel noflyer">
+    <div class="hrow"><h2>${esc(cur.title)}</h2></div>
     <div class="dates" style="margin:4px 0 6px">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}
     ${bookFor()}</section></div>`;
@@ -803,7 +803,7 @@ async function personPaySheet(preRole) {
     <label>Who</label><div class="prow" id="nRow"></div>
     <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
     <label>Amount</label><input id="pa" inputmode="decimal" placeholder="0.00" style="${inp}">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Payout</button></div>`, (v, close) => {
     const draw = () => {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
@@ -817,7 +817,13 @@ async function personPaySheet(preRole) {
     v.querySelector('[data-ok]').onclick = async () => {
       const who = v.querySelector('#pn').value.trim() || name, a = v.querySelector('#pa').value.trim();
       if (!who) return toast('Pick or type a name', true);
-      try { S.money = await api('payout/' + S.eventId, { name: who, role: role === 'DJs' ? 'DJ' : role, amount_cents: a ? dollars(a) : 0 }); close(); render(); } catch (e) { toast(e.message, true); }
+      // Payout means it was handed over in cash, so it's marked paid right away (a b2b becomes one paid row per DJ).
+      try {
+        const names = who.split(/\s+b2b\s+/i).map((x) => x.trim().toLowerCase());
+        S.money = await api('payout/' + S.eventId, { name: who, role: role === 'DJs' ? 'DJ' : role, amount_cents: a ? dollars(a) : 0 });
+        for (const p of S.money.payouts.filter((p) => !p.paid_at && names.includes(p.name.toLowerCase()))) S.money = await api('payout/' + p.id, { paid: true, method: 'cash' });
+        close(); render();
+      } catch (e) { toast(e.message, true); }
     };
   });
 }
@@ -1026,15 +1032,16 @@ function checkinStage() {
   if (!g) return '<div class="grid"><div class="empty">No classes coming up.</div></div>';
   const d = g.dates.find((x) => x.occurrence_id === S.ci.occ) || g.dates[0];
   const bk = S.ci.loaded === S.ci.occ ? S.ci.bookings || [] : null, here = bk ? bk.filter((b) => b.checked_in_at).length : 0;
-  return `<div class="cipage">
-    ${gs.length > 1 ? `<div class="dates">${gs.map((x) => `<button class="optchip${x.title === g.title ? ' on' : ''}" data-cig="${esc(x.title)}"><b>${esc(x.title)}</b></button>`).join('')}</div>` : ''}
-    <div class="cihead">${g.photo ? `<img src="${esc(g.photo)}" alt="">` : ''}<div><h2>${esc(g.title)}</h2><div class="dates cidates">${g.dates.slice(0, 8).map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('')}</div></div>
+  // Same left column of classes as the Classes page; tap one to switch.
+  const tiles = gs.map((x) => `<button class="tile${x.title === g.title ? ' sel' : ''}" data-cig="${esc(x.title)}">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : ''}<span class="shade"><div class="nm">${esc(x.title)}</div></span></button>`).join('');
+  return `<div class="stage"><div class="grid narrow">${tiles}</div><div class="cipage">
+    <div class="cihead"><div><h2>${esc(g.title)}</h2><div class="dates cidates">${g.dates.slice(0, 8).map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('')}</div></div>
       <div class="cistats"><div><b>${bk ? bk.length : '…'}</b>booked</div><div><b>${bk ? here : '…'}</b>here</div><div><b>${bk ? bk.length - here : '…'}</b>to come</div></div></div>
     <div class="cicols"><div class="card"><div class="hrow"><h3>Walk in</h3><button class="btn o" id="ciNew" style="margin-left:auto">New person</button></div>
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
       <div id="cires"></div></div>
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the left.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div>`;
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Walk ins go on the left.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
 // Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
 function classCheckin(occId) {
