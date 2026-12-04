@@ -357,3 +357,4 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cart .cdisc .chip{text-align:center}
 .fpanel .cdisc.big{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cdisc .chip{word-break:normal;overflow-wrap:normal}
 .pextras{margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
+.bfnew{grid-template-columns:1fr!important;gap:8px}.bfnew input{padding:14px;font-size:16px}.bfnew .btn{padding:14px}
