@@ -249,3 +249,7 @@ html.blue .cats button.on,html.blue .chip.on,html.blue .btn.main,html.blue .togg
 html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 
 .top img.rqlogo{height:38px;width:38px;border-radius:50%;filter:none!important}
+
+/* Totals sit right under the items instead of at the bottom of the panel */
+.lines{flex:0 1 auto;max-height:55vh}
+.cart .tot{border-top:1px solid var(--line);margin-top:4px}
