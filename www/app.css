@@ -285,7 +285,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .cald{border:1px solid var(--line);display:flex;flex-direction:column}.cald.past{opacity:.45}.cald.today{border-color:var(--green)}
 .cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;border-radius:0;color:var(--ink)}.calc span{max-width:100%}.calc small{color:var(--green);font-weight:700}
 
-.pchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;margin:3px 6px 3px 0;border-radius:0;background:var(--sea2);color:var(--ink);font-weight:600;font-size:14px}.pchip span{opacity:.6}.chip.had{opacity:.55}
+.pchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;margin:3px 6px 3px 0;border-radius:0;background:var(--sea2);color:var(--ink);font-weight:600;font-size:14px}.pchip span{opacity:.6}
 
 .bookfor{margin-top:10px}.bookfor h3{margin:0}.bfwho b{display:block;font-size:18px}.bfwho small{color:var(--muted)}.bfnew{display:grid;margin-top:8px}.bfnew input{border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);min-width:0}#bfres{margin-top:4px}
 
@@ -604,3 +604,5 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 @media (max-width:900px){.page.gear{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:600px){.page.gear{grid-template-columns:1fr}}
 /* Everything in lower case, everywhere. */
 *,*::before,*::after{text-transform:lowercase!important}::placeholder{text-transform:lowercase!important}
+/* Crew: an assigned role shows just the name. Tap it to change who it is. */
+.rwho{background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer}.rwho:active{opacity:.6}

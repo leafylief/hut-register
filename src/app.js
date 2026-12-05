@@ -136,8 +136,7 @@ function crewRoles(sh) {
   const extra = allRoles().filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
   return [...have, ...extra].sort((a, b) => { const R = allRoles(), ia = R.indexOf(a.role), ib = R.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
 }
-// Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
-// Add role: pick a role (or name a new one), then pick the staff for it.
+// Add role: pick a role (or name a new one), then pick who does it.
 function addRoleSheet() {
   sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}<button class="chip big" id="nrNew">+ New role</button></div>
     <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px"></div>
@@ -153,28 +152,20 @@ function addRoleSheet() {
     };
   });
 }
-function assignCrew(pre) {
-  let role = pre || ROLES[0]; const picked = new Set();
-  sheet(`<h2>${pre ? esc(pre) : 'Assign'}</h2>${pre ? '' : '<label>Role</label>'}<div class="prow" id="arR"${pre ? ' style="display:none"' : ''}></div>${pre ? '' : '<label>Who</label>'}<div class="prow" id="arN"></div>
-    <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
-    const draw = () => {
-      const cur = crewRoles(S.show).find((r) => r.role === role)?.people || [];
-      v.querySelector('#arR').innerHTML = allRoles().map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-ar="${esc(r)}">${esc(r)}</button>`).join('');
-      const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
-      v.querySelector('#arN').innerHTML = names.map((n) => `<button class="chip big${picked.has(n) || cur.includes(n) ? ' on' : ''}${cur.includes(n) ? ' had' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('');
-      v.querySelectorAll('[data-ar]').forEach((b) => b.onclick = () => { role = b.dataset.ar; picked.clear(); draw(); });
-      v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { const n = b.dataset.an; if (cur.includes(n)) return; picked.has(n) ? picked.delete(n) : picked.add(n); draw(); });
+// Assign: tap Assign (or the name already there), then one tap on a person sets it and closes. No confirm step.
+// Opened from a name, the pick replaces that person; "no one" clears them.
+function assignCrew(role, was = '') {
+  const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
+  sheet(`<h2>${esc(role)}</h2><div class="prow">${names.map((n) => `<button class="chip big${n === was ? ' on' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('')}${was ? '<button class="chip big" data-an="">no one</button>' : ''}</div>
+    <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
+    const set = async (n) => {
+      const list = crewRoles(S.show), r = list.find((x) => x.role === role); if (!r) return close();
+      r.people = [...new Set((was ? r.people.map((x) => (x === was ? n : x)) : [...r.people, n]).filter(Boolean))];
+      close();
+      try { await saveRoles(list); } catch (e) { toast(e.message, true); }
     };
-    draw();
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = async () => {
-      const other = v.querySelector('#arO').value.trim(); if (other) other.split(/\s*,\s*/).filter(Boolean).forEach((n) => picked.add(n));
-      if (!picked.size) return close();
-      const list = crewRoles(S.show), r = list.find((x) => x.role === role);
-      r.people = [...new Set([...r.people, ...picked])];
-      try { await saveRoles(list); close(); } catch (e) { toast(e.message, true); }
-    };
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); if (b.dataset.an === was && was) return close(); set(b.dataset.an); });
+    const o = v.querySelector('#arO'); o.onkeydown = (e) => { if (e.key === 'Enter' && o.value.trim()) set(o.value.trim()); };
   });
 }
 async function saveRoles(list) {
@@ -380,7 +371,7 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2><button class="btn o sm" id="addSet">+ Add artist</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="pchip" data-unassign="${i}" data-un="${esc(n)}">${esc(n)} <span>×</span></button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(n)}</button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
         
 </div>
@@ -626,9 +617,8 @@ function wire() {
       const sh = v.querySelector('#vlShare'); if (sh) sh.onclick = () => navigator.share({ url: j.url }).catch(() => {});
     });
   });
-  on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
+  on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole, b.dataset.was || ''));
   wireBookFor();
-  on('[data-unassign]', async (b) => { const list = crewRoles(S.show), r = list[+b.dataset.unassign]; r.people = r.people.filter((n) => n !== b.dataset.un); try { await saveRoles(list); } catch (e) { toast(e.message, true); } });
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
     const list = crewRoles(S.show), r = list[+sel.dataset.ri], j = +sel.dataset.pj;
     if (sel.value === '__custom') return nameSheet(r.role, async (nm) => { r.people[j] = nm; r.people = [...new Set(r.people.filter(Boolean))]; try { await saveRoles(list); } catch (e) { toast(e.message, true); } }, () => render());
