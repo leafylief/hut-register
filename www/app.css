@@ -593,4 +593,3 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .cats button{width:68px;height:68px;border-radius:50%;padding:0;flex:none;font-size:13px}
 .pastbtn2,#pkPast,#ppBack{border-radius:50%!important}
 .cart .pay .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.cdisc .chip:not(.on){color:var(--green)}
