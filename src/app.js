@@ -90,7 +90,7 @@ function render() {
   if (S.tab === 'drinks') S.cat = 'drinks';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; if (simOk) render(); }).catch(() => { simOk = false; }); }
-  const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.reader ? `<span class="pill on"><span class="dot"></span>${esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
+  const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.readerUpdate != null ? `<span class="pill">Updating reader ${S.readerUpdate}%</span>` : S.reader ? `<span class="pill ${S.reader.reconnecting ? '' : 'on'}"><span class="dot"></span>${S.reader.reconnecting ? 'Reconnecting…' : esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-192.png" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
@@ -1178,6 +1178,7 @@ async function payScreen() {
         ${tip ? '<button class="clink" data-ctip>Change tip</button>' : `<div class="cgen"><h2>Feeling generous?</h2><button class="btn o" data-ctip>Add a tip</button></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
+        ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
         <button class="csmall" data-ck>Type card</button>`;
     el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${S.server.includes('hut-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
@@ -1192,6 +1193,7 @@ async function payScreen() {
     el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
     el.querySelector('#retryCard')?.addEventListener('click', async () => { await cancelOrder(); begin(); });
+    el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
   };
   const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
   const finish = async () => {
@@ -1211,6 +1213,7 @@ async function payScreen() {
     try { await api('sim/tap', { device: simDev }); await finish(); } catch (e) { canTap = true; draw(); st(e.message); }
   }
   async function begin() {
+    if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return; }
     if (!live) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
     try {
@@ -1523,12 +1526,42 @@ async function setupTerminal(simulated = false) {
     catch (e) { toast('Reader sign in failed: ' + e.message, true); }
   });
   await StripeTerminal.addListener(TerminalEventsEnum.UnexpectedReaderDisconnect, () => { S.reader = null; render(); toast('Card reader disconnected', true); });
+  // The reader drops now and then (sleep, distance). The library tries to get it back by itself; show that.
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectStarted, () => { if (S.reader) { S.reader.reconnecting = true; render(); } });
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectSucceeded, () => { if (S.reader) { S.reader.reconnecting = false; render(); toast('Card reader back'); } });
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectFailed, () => { S.reader = null; render(); toast('Card reader lost. Tap No reader to connect it again.', true); });
+  // A new M2 often has to install an update the first time it connects. It can take a few minutes; keep it close and on.
+  await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, () => { S.readerUpdate = 0; render(); toast('Updating the card reader. Keep it on and close by, this can take a few minutes.'); });
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => { S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100); render(); });
+  await StripeTerminal.addListener(TerminalEventsEnum.FinishInstallingUpdate, () => { S.readerUpdate = null; render(); toast('Card reader updated'); });
   await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader) { S.reader.battery = b.level; } });
   await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
   // Test mode follows the server: a test key means simulated readers are available.
   await StripeTerminal.initialize({ isTest: !!simulated });
   terminalReady = true; terminalSim = !!simulated; terminalServer = S.server;
 }
+// Reconnect the last M2 by itself: when the app opens, when it comes back to the front, and from the pay screen.
+let autoBusy = false;
+async function autoConnect(loud = false) {
+  if (!NATIVE || S.reader || autoBusy || !S.token) return;
+  const serial = await loadP('lastReader');
+  if (!serial && !loud) return;
+  autoBusy = true;
+  try {
+    await setupTerminal(false);
+    const loc = (await api('location')).location;
+    const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: 6000 });
+    const r = (readers || []).find((x) => !x.simulated && (!serial || x.serialNumber === serial)) || (loud ? (readers || []).find((x) => !x.simulated) : null);
+    if (!r) { await StripeTerminal.cancelDiscoverReaders().catch(() => {}); return; }
+    await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
+    S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: false };
+    await saveP('lastReader', r.serialNumber || '');
+    render(); toast('Reader connected');
+  } catch (e) { if (loud) toast(e.message || 'Could not connect the reader', true); }
+  finally { autoBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !S.server.includes('hut-test')) autoConnect(false); });
+
 async function connectReader(simulated) {
   try {
     if (simulated && !S.server.includes('hut-test')) return toast('The test reader only works on the test site.', true);
@@ -1623,6 +1656,6 @@ async function boot() {
   if (!S.token) { try { const j = await api('login', { pin: '' }); if (j.token) { S.token = j.token; await saveP('token', j.token); } } catch {} }
   if (!S.token) return render();
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
-  if (NATIVE && !S.server.includes('hut-test')) setupTerminal(false).catch((e) => toast('Card reader setup: ' + e.message, true));
+  if (NATIVE && !S.server.includes('hut-test')) setupTerminal(false).then(() => autoConnect(false)).catch((e) => toast('Card reader setup: ' + e.message, true));
 }
 boot();
