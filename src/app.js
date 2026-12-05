@@ -550,9 +550,8 @@ function ticketTotals() {
   if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
-  const crowd = /ecstatic/i.test((S.catalog?.events || []).find((e) => e.id === S.eventId)?.title || '') ? 'dancers' : 'ravers';
   return `<div class="card tsales"><h2>Ticket sales</h2>
-    <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('all', 'All ticket sales', all, true)}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total ' + crowd, { n: all.n + guests, c: 0 }, true)}</div>
+    <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('all', 'All ticket sales', all, true)}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total dancers', { n: all.n + guests, c: 0 }, true)}</div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
