@@ -342,10 +342,6 @@ const VIEWS = {
     const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
     const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
-    const shows = (S.catalog?.events || []).filter((e) => e.kind !== 'class' || e.id === S.eventId);
-    const curE = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    const strip = !curE || S.stripOpen ? `<div class="evstrip">${shows.map((e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pickev="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`).join('')}</div>`
-      : `<button class="evpicked" id="stripToggle">${curE.flyer ? `<img src="${esc(curE.flyer)}" alt="">` : ''}<span><b>${esc(curE.class_name || curE.title)}</b><small>${esc(when(curE.starts_at, { weekday: 'long', month: 'long', day: 'numeric' }))}</small></span><em>Change</em></button>`;
     return `<div class="showcols"><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
@@ -443,9 +439,9 @@ const VIEWS = {
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p></div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
-        <button class="btn o sm" id="pingNow">Refresh</button>
+        <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery > 0 ? ` · battery ${Math.round(Math.min(1, S.reader.battery) * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
-        <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Use a test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
+        <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card glook"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
       <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
@@ -455,16 +451,16 @@ const VIEWS = {
 
 const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
-// Find a sale: closed until it's needed, then one search bar. Nothing typed shows the last five sales.
+// Transactions: one search bar on the Cash tab. Classes show past sales with nothing typed.
 const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners', jcb: 'JCB', unionpay: 'UnionPay', eftpos_au: 'eftpos', interac: 'Interac' };
 const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
 function saleRows() {
   const rows = S.sales;
-  // Shows: nothing until something is typed. Classes: past sales are listed, since every class sale has a name on it.
-  if (!(S.saleQ || '').trim() && !classMode()) return '<p class="sub sfhint">Search to pull up a sale and refund it.</p>';
   if (rows == null) return '<p class="sub">Looking…</p>';
   if (!rows.length) return `<p class="sub">${(S.saleQ || '').trim() ? 'No sale matches that.' : 'No sales yet.'}</p>`;
-  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+  // A phone tap carries the phone's own number, not the card's, so a last four search lists the day's phone payments too.
+  const note = S.salesHint ? `<p class="sub sfhint">${S.salesHint === 'wallet' ? `No card ends in ${esc((S.saleQ || '').trim())}. ` : ''}A phone tap uses the phone's own number, so the last day's phone payments are listed${S.salesHint === 'wallet' ? '' : ' too'}.</p>` : '';
+  return note + rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
     ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // One search bar. Nothing shows until something is typed, then only the sales that match.
@@ -474,8 +470,8 @@ function salesCard() {
 let saleSeq = 0, saleTimer = null;
 async function loadSales() {
   const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
-  if (!q && !classMode()) { S.sales = null; if (box()) box().innerHTML = saleRows(); return; }
-  try { const j = await api(q ? 'sales?q=' + encodeURIComponent(q) : 'sales?all=1'); if (seq !== saleSeq) return; S.sales = j.sales; }
+  // Nothing typed: shows list the night's sales, classes list past sales (every class sale has a name on it).
+  try { const j = await api(q ? 'sales?q=' + encodeURIComponent(q) : classMode() ? 'sales?all=1' : 'sales'); if (seq !== saleSeq) return; S.sales = j.sales; S.salesHint = j.hint || ''; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
@@ -566,8 +562,6 @@ function wire() {
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
-  on('#stripToggle', () => { S.stripOpen = !S.stripOpen; render(); });
-  on('[data-pickev]', (b) => pickEvent(b.dataset.pickev));
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
@@ -1079,7 +1073,7 @@ async function payScreen() {
   const drinkLines = S.cart.filter((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
   const pctBase = drinkLines.length ? drinkLines.reduce((n, l) => n + l.unit * l.qty + (l.taxable ? Math.round((l.unit * l.qty * bp) / 1e6) : 0), 0) : base;
   let tipKey = '';
-  let tip = tipping ? null : 0, mode = 'usd', order = null, status = '', canTap = false, gone = false, failed = false;
+  let tip = tipping ? null : 0, mode = 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1098,31 +1092,40 @@ async function payScreen() {
       ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>${flip}
         <div class="ctips">${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}"><b>${a.l}</b>${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}</div>
         <div class="cbottom"><button data-tnone>No tip</button>${fill}</div>`
-      : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
-        <div class="cstatus" id="st">${esc(status)}</div>
+      : !armed
+      // Tickets only: the tip is optional, and Confirm wakes the reader once the total is settled.
+      ? `<div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="ctiphead"><span>feeling generous?</span>${flip}</div>
         <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}" class="${mode === 'pct' ? 'two' : ''}${tipKey === a.k ? ' on' : ''}">${a.l}${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}${fill}</div>
+        <button id="confirmPay">Confirm</button>
+        <button class="csmall" data-ck>Type card</button>`
+      : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
+        <div class="cstatus" id="st">${esc(status)}</div>
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
-        <button class="csmall" data-ck>Type card</button>`;
+        <div class="csmalls"><button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
     el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${S.server.includes('hut-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
     el.querySelector('[data-ck]')?.addEventListener('click', async () => { const t = tip || 0; await close(); keyedCharge(t); });
-    // One tap adds a tip (tap it again to take it off). The reader starts over with the new total.
-    el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const off = tipKey === b.dataset.tk; await cancelOrder(); tip = off ? 0 : +b.dataset.tq; tipKey = off ? '' : b.dataset.tk; begin(); });
+    // One tap adds a tip (tap it again to take it off). On a sale with drinks the first pick is the confirm.
+    const setTip = (c, k) => { const first = tip === null; tip = c; tipKey = c ? k : ''; if (first) { armed = true; begin(); } else draw(); };
+    el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = () => { tap(); setTip(tipKey === b.dataset.tk ? 0 : +b.dataset.tq, b.dataset.tk); });
+    el.querySelector('[data-tnone]')?.addEventListener('click', () => { tap(); setTip(0, ''); });
+    el.querySelector('#confirmPay')?.addEventListener('click', () => { tap(); armed = true; begin(); });
+    // Change tip: the reader stops and the tip row comes back.
+    el.querySelector('[data-retip]')?.addEventListener('click', async () => { run++; armed = false; status = ''; draw(); await cancelOrder(); });
     // The blank at the end of the row: type any amount, then Done on the keyboard (or tap away) sets it.
-    el.querySelector('[data-tnone]')?.addEventListener('click', async () => { tap(); if (tip === 0) return; await cancelOrder(); tip = 0; tipKey = ''; begin(); });
     const tf = el.querySelector('#tipFill');
     if (tf) {
       tf.onkeydown = (e) => { if (e.key === 'Enter') tf.blur(); };
-      tf.onchange = async () => { const t = Math.max(0, Math.min(100000, Math.round((parseFloat(tf.value.replace(/[^0-9.]/g, '')) || 0) * 100))); if (t === (tipKey === 'o' ? tip : 0)) return draw(); await cancelOrder(); tip = t; tipKey = t ? 'o' : ''; begin(); };
+      tf.onchange = async () => { const t = Math.max(0, Math.min(100000, Math.round((parseFloat(tf.value.replace(/[^0-9.]/g, '')) || 0) * 100))); if (tip !== null && t === (tipKey === 'o' ? tip : 0)) return draw(); setTip(t, 'o'); };
     }
     el.querySelector('[data-tmode]')?.addEventListener('click', () => { tap(); mode = mode === 'pct' ? 'usd' : 'pct'; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
-    el.querySelector('#retryCard')?.addEventListener('click', async () => { await cancelOrder(); begin(); });
+    el.querySelector('#retryCard')?.addEventListener('click', async () => { run++; await cancelOrder(); begin(); });
     el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
   };
   const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
@@ -1146,20 +1149,20 @@ async function payScreen() {
     if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return; }
     if (!(NATIVE ? !!S.reader : simOk)) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
+    const mine = ++run;
     try {
       order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
       if (gone) return cancelOrder();
-      if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap, insert or swipe on the reader'); }
-      st('Tap, insert or swipe on the reader');
+      if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap the card or phone on the reader'); }
+      st('Tap the card or phone on the reader');
       await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
       st('Processing…');
       await StripeTerminal.confirmPaymentIntent();
       // The reader approved the card. Show it now and save the sale behind it (Stripe also tells the server itself).
       const o = order; order = null; el.remove(); done(o.total_cents, 'card'); saveLater(o.order_id);
-    } catch (e) { if (!gone) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
+    } catch (e) { if (!gone && mine === run) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
   }
   draw(); document.body.appendChild(el);
-  if (tip === 0) begin();
 }
 async function saveLater(oid) {
   for (let i = 0; i < 20; i++) {
@@ -1168,7 +1171,7 @@ async function saveLater(oid) {
   }
   toast('The card was charged but the sale has not saved yet. Look it up under Find a sale in Cash before charging again.', true);
 }
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.stripOpen = false; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -1519,7 +1522,7 @@ async function loadTab() {
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
-    if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; if ((S.saleQ || '').trim() || classMode()) loadSales(); }
+    if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; loadSales(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
