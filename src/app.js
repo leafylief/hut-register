@@ -67,7 +67,7 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['sales', 'Sales'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
@@ -421,14 +421,8 @@ const VIEWS = {
         <button class="toggle ${s.large ? 'on' : ''}" data-fly="${s.id}" data-k="large">Large</button><button class="toggle ${s.small ? 'on' : ''}" data-fly="${s.id}" data-k="small">Small</button></div>`).join('')}</div>`).join('')}</div>`;
   },
 
-  sales() {
-    const rows = S.sales || [];
-    const total = rows.filter((r) => r.status !== 'refunded').reduce((n, r) => n + r.total_cents, 0);
-    return `<div class="page sales"><div class="hrow"><h2>Sales</h2><span class="sub">${rows.length ? `${rows.length} tonight · ${money(total)}` : ''}</span></div>
-      ${S.sales == null ? '<p class="sub">Loading…</p>' : rows.length ? `<div class="card">${rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${PAY[r.method] || 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
-        ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('')}</div>` : '<p class="sub">No sales yet tonight.</p>'}
-      <p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`;
-  },
+  // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
+  sales() { return `<div class="page sales">${salesCard(true)}</div>`; },
 
   money() {
     const m = S.money;
@@ -436,7 +430,7 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><div class="page money">
+    return `<div class="showcols"><div class="page money${S.salesOpen ? ' finding' : ''}">
       <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -449,7 +443,7 @@ const VIEWS = {
           ${p.amount_cents ? `<span class="pamt">${money(p.amount_cents)}</span>` : ''}
           ${p.paid_at ? `<button class="toggle on" data-punpay="${p.id}">Paid</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">In Square</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer(p.amount_cents) : ''}`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
         ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="toggle paybtn${S.payOpen === 'v:' + i ? ' open' : ''}" data-pv="${i}">Pay</button></div>${S.payOpen === 'v:' + i ? payDrawer(0) : ''}` : '').join('')}
-        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}</div></div>`;
+        <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
   vibe() {
@@ -484,7 +478,7 @@ const VIEWS = {
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <button class="btn o sm" id="pingNow">Check again</button></div>
       <div class="card"><div class="grp">Card reader</div>
-        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery != null ? ` · battery ${Math.round(S.reader.battery * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
+        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery > 0 ? ` · battery ${Math.round(Math.min(1, S.reader.battery) * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Use a test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
       <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
@@ -495,6 +489,48 @@ const VIEWS = {
 
 const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
+// Find a sale: closed until it's needed, then one search bar. Nothing typed shows the last five sales.
+const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners', jcb: 'JCB', unionpay: 'UnionPay', eftpos_au: 'eftpos', interac: 'Interac' };
+const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
+function saleRows() {
+  const rows = S.sales;
+  if (rows == null) return '<p class="sub">Looking…</p>';
+  if (!rows.length) return `<p class="sub">${S.saleQ ? 'No sale matches that.' : 'No sales yet tonight.'}</p>`;
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
+}
+function salesCard(open = S.salesOpen) {
+  return `<div class="card salesfind${open ? ' open' : ''}"><button class="sfhead" id="sfToggle"><h2>Find a sale</h2><span class="sub">to look one up or refund it</span><span class="chev">${open ? '▴' : '▾'}</span></button>
+    ${open ? `<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="saleRes">${saleRows()}</div><p class="sub sfnote">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p>` : ''}</div>`;
+}
+let saleSeq = 0, saleTimer = null;
+async function loadSales() {
+  const q = (S.saleQ || '').trim(), seq = ++saleSeq;
+  try { const j = await api('sales' + (q ? '?q=' + encodeURIComponent(q) : '')); if (seq !== saleSeq) return; S.sales = j.sales; }
+  catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
+  const box = document.getElementById('saleRes'); if (box) box.innerHTML = saleRows();
+}
+// Typing and the refund buttons only redraw the list, so the search box keeps its place.
+function wireSales() {
+  const tg = document.getElementById('sfToggle');
+  if (tg) tg.onclick = () => { if (S.tab === 'sales') return; tap(); S.salesOpen = !S.salesOpen; S.refundAsk = null; if (S.salesOpen) { S.sales = null; loadSales(); } render(); if (S.salesOpen) { document.querySelector('.page.money')?.scrollTo(0, 0); document.getElementById('saleQ')?.focus(); } };
+  const q = document.getElementById('saleQ');
+  if (q) q.oninput = () => { S.saleQ = q.value; S.refundAsk = null; clearTimeout(saleTimer); saleTimer = setTimeout(loadSales, 250); };
+  const box = document.getElementById('saleRes');
+  if (box) box.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return; tap();
+    if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); }
+    else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
+    else if (b.dataset.refgo) {
+      b.disabled = true;
+      try { const r = await api('refund', { order_id: b.dataset.refgo }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
+      catch (err) { toast(err.message, true); }
+      S.refundAsk = null; await loadSales();
+      if (S.tab === 'money' && S.eventId) { try { S.money = await api('money/' + S.eventId); render(); } catch {} }
+    }
+  };
+}
 function ticketTotals() {
   // One row of big buttons: ticket sales, cash, online, door sales, guests who came in, total dancers. Tap one for the names.
   const g = S.guests || [], b = S.bookings || [];
@@ -625,15 +661,7 @@ function wire() {
   });
   on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
-  const loadSales = async () => { try { S.sales = (await api('sales')).sales; } catch (e) { S.sales = []; toast(e.message, true); } render(); };
-  on('[data-refask]', (b) => { S.refundAsk = b.dataset.refask; render(); });
-  on('[data-refno]', () => { S.refundAsk = null; render(); });
-  on('[data-refgo]', async (b) => {
-    b.disabled = true;
-    try { const r = await api('refund', { order_id: b.dataset.refgo }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
-    catch (e) { toast(e.message, true); }
-    S.refundAsk = null; await loadSales();
-  });
+  wireSales();
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt); S.money = await api('payout/' + b.dataset.pamt, c || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }));
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
@@ -1052,19 +1080,6 @@ function tipSheet(then) {
   };
   draw(); document.body.appendChild(el);
 }
-// On the web there's no reader, so this shows what the card screen looks like without charging anything.
-function chargePreview(tip) {
-  const total = cartTotals().total + tip;
-  const v = sheet(`<div class="cardscreen"><div class="readerpulse"><div></div></div><div class="big-total">${money(total)}</div>${tip ? `<p class="sub">includes ${money(tip)} tip</p>` : ''}
-    <div class="status" id="st">Tap, insert or swipe on the reader</div><p class="sub" style="margin-top:10px">Preview only. Nothing is charged on the web version.</p></div>
-    <div class="acts"><button class="btn bad" data-x>Cancel</button><button class="btn main" data-ok>Show approved</button></div>`, (vv) => {
-    vv.querySelector('[data-x]').onclick = () => vv.remove();
-    vv.querySelector('[data-ok]').onclick = () => { const s = vv.querySelector('#st'); s.textContent = 'Processing…'; setTimeout(() => { vv.remove(); approvedPreview(total); }, 900); };
-  });
-}
-function approvedPreview(total) {
-  sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Approved</h2><div class="big-total">${money(total)}</div><p class="sub" style="text-align:center">Preview. The sale stays in the cart.</p><div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
-}
 // Typed card entry for when there's no reader (or it's down). Stripe's own card box takes the number,
 // so the number never touches the register or the server.
 let stripeJs;
@@ -1077,6 +1092,7 @@ async function keyedCharge(tip = 0) {
     vv.querySelector('[data-x]').onclick = async () => { if (order) await api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); };
     // Back to the tip screen.
     vv.querySelector('[data-back]').onclick = async () => { vv.remove(); if (order) api('cancel', { order_id: order.order_id }).catch(() => {}); startCharge(); };
+    vv.onclick = (e) => { if (e.target === vv) vv.querySelector('[data-x]').click(); };
   });
   const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
   try {
@@ -1108,39 +1124,6 @@ async function keyedCharge(tip = 0) {
     }
   } catch (e) { st(e.message || 'Could not start the card'); }
 }
-// Practice reader (web version on Stripe test mode): works like the real reader. The payment goes to a
-// test reader at Stripe, and "Tap card" stands in for the customer's card. It's a real test charge.
-async function simCharge(tip = 0) {
-  const total = cartTotals().total + tip; let order, done_ = false;
-  const v = sheet(`<div class="cardscreen"><div class="readerpulse"><div></div></div><div class="big-total">${money(total)}</div>${tip ? `<p class="sub">includes ${money(tip)} tip</p>` : ''}
-    <div class="status" id="st">Getting the reader ready…</div>
-    <button class="btn main simtap" id="simTap" disabled>Tap card</button><p class="sub simnote">Practice reader · Stripe test mode</p></div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn o" data-back>Back</button><button class="btn o" data-key>Type card</button></div>`, (vv) => {
-    const stop = async () => { done_ = true; if (order) await api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); };
-    vv.querySelector('[data-x]').onclick = stop;
-    vv.querySelector('[data-back]').onclick = async () => { await stop(); startCharge(); };
-    vv.querySelector('[data-key]').onclick = async () => { await stop(); keyedCharge(tip); };
-  });
-  const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
-  try {
-    order = await api('order', { ...orderBody('card'), tip_cents: tip });
-    await api('sim/start', { order_id: order.order_id, device: simDev });
-    if (done_) return;
-    st('Tap, insert or swipe on the reader');
-    const tb = v.querySelector('#simTap'); tb.disabled = false;
-    tb.onclick = async () => {
-      tb.disabled = true; st('Processing…');
-      try {
-        await api('sim/tap', { device: simDev });
-        for (let i = 0; i < 15; i++) {
-          try { await api('complete', { order_id: order.order_id }); v.remove(); return done(order.total_cents, 'card'); }
-          catch (e) { if (e.status !== 409) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
-        }
-        throw new Error('The card did not go through. Try again.');
-      } catch (e) { st(e.message); tb.disabled = false; }
-    };
-  } catch (e) { st(e.message || 'Could not reach the reader'); }
-}
 // Tips are only for drinks: a sale with no drinks goes straight to the card.
 const hasDrinks = () => S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
 const hasTicketsInSale = () => !classMode() && S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'tickets');
@@ -1153,7 +1136,6 @@ async function payScreen() {
   const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
-  const live = NATIVE ? !!S.reader : simOk;
   let tip = 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
@@ -1214,7 +1196,7 @@ async function payScreen() {
   }
   async function begin() {
     if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return; }
-    if (!live) { const t = tip || 0; await close(); return keyedCharge(t); }
+    if (!(NATIVE ? !!S.reader : simOk)) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
     try {
       order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
@@ -1224,46 +1206,20 @@ async function payScreen() {
       await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
       st('Processing…');
       await StripeTerminal.confirmPaymentIntent();
-      await finish();
+      // The reader approved the card. Show it now and save the sale behind it (Stripe also tells the server itself).
+      const o = order; order = null; el.remove(); done(o.total_cents, 'card'); saveLater(o.order_id);
     } catch (e) { if (!gone) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
   }
   draw(); document.body.appendChild(el);
   if (tip === 0) begin();
 }
-async function charge(tip = 0) {
-  if (!NATIVE) {
-    if (simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
-    return simOk ? simCharge(tip) : keyedCharge(tip);
+async function saveLater(oid) {
+  for (let i = 0; i < 20; i++) {
+    try { await api('complete', { order_id: oid }); return; }
+    catch (e) { await new Promise((ok) => setTimeout(ok, i < 5 ? 700 : 2500)); }
   }
-  // No reader connected on the iPad (or it's down): type the card in instead.
-  if (!S.reader) return keyedCharge(tip);
-  let order;
-  const v = sheet(`<h2>Card</h2><div class="big-total">${money(cartTotals().total + tip)}</div>${tip ? `<p class="sub" style="text-align:center">includes ${money(tip)} tip</p>` : ''}<div class="status" id="st">Getting ready…</div>
-    <div class="acts"><button class="btn bad" data-x>Cancel</button><button class="btn o" data-back>Back</button></div>`, (vv) => {
-    const stop = async () => {
-      await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
-      if (order) await api('cancel', { order_id: order.order_id }).catch(() => {});
-      vv.remove();
-    };
-    vv.querySelector('[data-x]').onclick = stop;
-    vv.querySelector('[data-back]').onclick = async () => { await stop(); startCharge(); };
-  });
-  const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
-  try {
-    order = await api('order', { ...orderBody('card'), tip_cents: tip });
-    st('Tap, insert or swipe on the reader');
-    await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
-    st('Processing…');
-    await StripeTerminal.confirmPaymentIntent();
-    let r;
-    for (let i = 0; i < 6; i++) { try { r = await api('complete', { order_id: order.order_id }); break; } catch (e) { if (e.status !== 409) throw e; await new Promise((ok) => setTimeout(ok, 800)); } }
-    v.remove(); done(order.total_cents, 'card');
-  } catch (e) {
-    st(e.message || 'The payment did not go through');
-    toast(e.message || 'Payment failed', true);
-  }
+  toast('The card was charged but the sale has not saved yet. Look it up under Find a sale in Cash before charging again.', true);
 }
-
 function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.stripOpen = false; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
@@ -1523,7 +1479,7 @@ async function setupTerminal(simulated = false) {
   }
   await StripeTerminal.addListener(TerminalEventsEnum.RequestedConnectionToken, async () => {
     try { const j = await api('connection_token', {}); await StripeTerminal.setConnectionToken({ token: j.secret }); }
-    catch (e) { toast('Reader sign in failed: ' + e.message, true); }
+    catch (e) { await StripeTerminal.setConnectionToken({ token: '' }).catch(() => {}); toast('Reader sign in failed: ' + e.message, true); }
   });
   await StripeTerminal.addListener(TerminalEventsEnum.UnexpectedReaderDisconnect, () => { S.reader = null; render(); toast('Card reader disconnected', true); });
   // The reader drops now and then (sleep, distance). The library tries to get it back by itself; show that.
@@ -1534,7 +1490,7 @@ async function setupTerminal(simulated = false) {
   await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, () => { S.readerUpdate = 0; render(); toast('Updating the card reader. Keep it on and close by, this can take a few minutes.'); });
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => { S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100); render(); });
   await StripeTerminal.addListener(TerminalEventsEnum.FinishInstallingUpdate, () => { S.readerUpdate = null; render(); toast('Card reader updated'); });
-  await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader) { S.reader.battery = b.level; } });
+  await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader && b && b.level != null) { S.reader.battery = b.level; if (S.tab === 'gear') render(); } });
   await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
   // Test mode follows the server: a test key means simulated readers are available.
   await StripeTerminal.initialize({ isTest: !!simulated });
@@ -1543,31 +1499,46 @@ async function setupTerminal(simulated = false) {
 // Reconnect the last M2 by itself: when the app opens, when it comes back to the front, and from the pay screen.
 let autoBusy = false;
 async function autoConnect(loud = false) {
-  if (!NATIVE || S.reader || autoBusy || !S.token) return;
+  if (!NATIVE || S.reader || !S.token) return;
+  // A search already running (the background retry, or Find a reader): a tap waits for it instead of giving up.
+  if (autoBusy) { if (!loud) return; for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250)); if (S.reader || autoBusy) return; }
   const serial = await loadP('lastReader');
   if (!serial && !loud) return;
   autoBusy = true;
   try {
     await setupTerminal(false);
     const loc = (await api('location')).location;
+    await StripeTerminal.cancelDiscoverReaders().catch(() => {});
     const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: 6000 });
     const r = (readers || []).find((x) => !x.simulated && (!serial || x.serialNumber === serial)) || (loud ? (readers || []).find((x) => !x.simulated) : null);
-    if (!r) { await StripeTerminal.cancelDiscoverReaders().catch(() => {}); return; }
+    if (!r) return;
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
     S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: false };
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected');
   } catch (e) { if (loud) toast(e.message || 'Could not connect the reader', true); }
-  finally { autoBusy = false; }
+  finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
+// Keep trying while the app is open and the reader is gone, so nobody has to go find it in Settings.
+// Every 20 seconds for the first few minutes, then once a minute.
+let autoTries = 0;
+setInterval(() => {
+  if (!NATIVE || !S.token || document.visibilityState !== 'visible' || S.server.includes('hut-test')) return;
+  if (S.reader) { autoTries = 0; return; }
+  autoTries++; if (autoTries > 12 && autoTries % 3) return;
+  autoConnect(false);
+}, 20000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !S.server.includes('hut-test')) autoConnect(false); });
 
 async function connectReader(simulated) {
+  for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250));
+  autoBusy = true;
   try {
     if (simulated && !S.server.includes('hut-test')) return toast('The test reader only works on the test site.', true);
     await setupTerminal(simulated);
     const loc = (await api('location')).location;
     toast(simulated ? 'Starting the test reader…' : 'Looking for readers. Turn the reader on.');
+    await StripeTerminal.cancelDiscoverReaders().catch(() => {});
     const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: simulated ? 0 : 6000 });
     if (!readers?.length) return toast('No reader found. Is it on and charged?', true);
     const r = readers.find((x) => !!x.simulated === !!simulated) || readers[0];
@@ -1577,6 +1548,7 @@ async function connectReader(simulated) {
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected');
   } catch (e) { toast(e.message || 'Could not connect the reader', true); }
+  finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
 
 // ---------- loading ----------
@@ -1598,8 +1570,9 @@ async function loadTab() {
     if (S.tab === 'cin') ciLoad();
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
-    if (S.tab === 'show' && S.eventId) { S.show = null; S.money = null; render(); S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
-    if (S.tab === 'sales') { S.refundAsk = null; try { S.sales = (await api('sales')).sales; } catch (e) { S.sales = []; toast(e.message, true); } render(); }
+    if (S.tab === 'show' && S.eventId) { S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
+    if (S.tab === 'sales') { S.refundAsk = null; S.sales = null; render(); await loadSales(); }
+    if (S.tab === 'money' && S.salesOpen) loadSales();
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
@@ -1656,6 +1629,8 @@ async function boot() {
   if (!S.token) { try { const j = await api('login', { pin: '' }); if (j.token) { S.token = j.token; await saveP('token', j.token); } } catch {} }
   if (!S.token) return render();
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
+  // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
+  if (S.token && !S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {});
   if (NATIVE && !S.server.includes('hut-test')) setupTerminal(false).then(() => autoConnect(false)).catch((e) => toast('Card reader setup: ' + e.message, true));
 }
 boot();

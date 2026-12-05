@@ -5,7 +5,8 @@
   "description": "The Hut Warehouse staff register: sell, guest list, check in, lineup and flyering",
   "scripts": {
     "build": "esbuild src/app.js --define:__VERSION__=\\\"$(cat VERSION)\\\" --bundle --format=esm --target=es2020 --minify --sourcemap --outfile=www/app.js",
-    "sync": "npm run build && npx cap sync"
+    "sync": "npm run build && npx cap sync",
+    "postinstall": "node scripts/patch-plugin.mjs"
   },
   "dependencies": {
     "@capacitor-community/stripe-terminal": "^8.4.0",
