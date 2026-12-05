@@ -516,7 +516,7 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 .tsl:first-child{border-top:0}.tsl>span:last-child{display:flex;gap:14px;align-items:baseline}.tsl small{color:var(--muted);font-size:14px}.tsl b{min-width:26px;text-align:right;font-size:17px}
 .tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--green)}.tsl:active{opacity:.6}
 .tsdetail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{flex:none;background:var(--panel)}
+.page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{flex:none}
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
 html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!important;color:var(--muted)!important;border:1px solid var(--line);opacity:1;box-shadow:none}
 /* Tip buttons on the pay screen: one tap adds a tip, the same tap takes it off. */
@@ -524,7 +524,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .ctipline button{border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:600}.ctipline button.on{background:var(--green);color:#06120d;border-color:var(--green)}.ctipline button:active{opacity:.6}
 /* Transactions: its own box under payouts with a header, the search bar, and room for the matches. */
 .page.money>.salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
-.page.money>.salesfind #saleRes{flex:1;min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
+.page.money>.salesfind #saleRes{min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
 .sfhint{margin:6px 2px}
 @media (max-width:760px){.page.money>.salesfind #saleRes{max-height:50vh}}
 .sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
@@ -568,8 +568,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 #wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
 /* Pay in cash sits under the last person, centred. */
 .page.money>.payouts #addPay{width:104px!important;height:104px;margin:10px auto 0!important;font-size:15px}
-.page.money>.payouts .row.pay{padding-top:3px;padding-bottom:3px}
-.page.money>.payouts .toggle{width:48px;height:48px;font-size:12px}
+.page.money>.payouts .toggle{font-size:12px}
 /* Settings choices and class dates as circles. */
 .gear .chip,#pingNow{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
 .datechip{min-width:0;border-radius:50%;align-items:center;justify-content:center;text-align:center;padding:4px;flex:none;box-sizing:border-box}.datechip b{line-height:1.1}.datechip small{font-size:12px}
@@ -593,7 +592,9 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .cats button{width:68px;height:68px;border-radius:50%;padding:0;flex:none;font-size:13px}
 .pastbtn2,#pkPast,#ppBack{border-radius:50%!important}
 .cart .pay .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.page.money{grid-template-rows:auto minmax(0,1fr) 198px}
+/* Transactions stays short until a search has matches, so payouts has room for everyone and Pay in cash without scrolling. */
+.page.money{grid-template-rows:auto minmax(0,1fr) auto}
+.page.money>.salesfind #saleRes{flex:none}.page.money>.salesfind #saleRes:has(.refrow){height:132px}
 @media (max-width:760px){.page.money{grid-template-rows:none}}
 /* Settings: three even columns, two even rows. Choices on top (door, sections, look), status underneath. Everything centred. */
 .page.gear{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;grid-auto-rows:auto}
@@ -610,3 +611,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 /* Charge is blue on every skin: bright when there is something to charge, soft blue grey when the sale is empty. */
 .cart .pay #charge:not([disabled]){color:#6fa8ff!important;border-color:#6fa8ff}
 html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
+/* Pay in cash filled with the skin's accent, like Count drawer. */
+.page.money>.payouts #addPay{background:var(--green)!important;color:#06120d!important;border-color:var(--green)!important}
+.page.money>.payouts .toggle{width:44px;height:44px}.page.money>.payouts .row.pay{padding-top:2px;padding-bottom:2px;min-height:0}
+.page.money>.payouts>*{flex:none}
