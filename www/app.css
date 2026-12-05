@@ -547,3 +547,5 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .ctipline{margin:0 0 4px}.ctipline button{min-width:74px}
 .ctipother{display:block;margin:6px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:8px 12px}.ctipother.on{color:var(--green);text-decoration:none;font-weight:600}
 .tipfill{width:74px;box-sizing:border-box;padding:13px 6px;border-radius:14px;border:1px dashed var(--muted);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600;text-align:center;outline:none}.tipfill::placeholder{color:var(--muted);font-weight:500;letter-spacing:.04em}.tipfill:focus{border-style:solid;border-color:var(--green)}.tipfill.on{background:var(--green);color:#06120d;border:1px solid var(--green)}
+.ctipline{flex-wrap:nowrap;gap:7px}.ctipline button{min-width:62px;padding:13px 10px;white-space:nowrap}.ctipline button[data-tnone]{font-size:16px}.tipfill{width:62px}
+@media (max-width:520px){.ctipline{flex-wrap:wrap}}

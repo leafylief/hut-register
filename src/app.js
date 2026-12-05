@@ -1161,8 +1161,8 @@ async function payScreen() {
       : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
         ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Add tip</button></div>`
-          : `<div class="ctiphead"><span>${tip ? 'tip' : 'feeling generous?'}</span><button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button></div>
-            <div class="ctipline">${mode === 'pct'
+          : `<div class="ctiphead"><span>feeling generous?</span><button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button></div>
+            <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${mode === 'pct'
               ? PCTS.map((p) => { const c = Math.round(base * p / 100); return `<button data-tq="${c}" data-tk="p${p}" class="two${tipKey === 'p' + p ? ' on' : ''}">${p}%<small>${money(c)}</small></button>`; }).join('')
               : CHIPS.map((c) => `<button data-tq="${c}" data-tk="d${c}" class="${tipKey === 'd' + c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}"></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
@@ -1181,6 +1181,7 @@ async function payScreen() {
     // One tap adds a tip (tap it again to take it off). The reader starts over with the new total.
     el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const off = tipKey === b.dataset.tk; await cancelOrder(); tip = off ? 0 : +b.dataset.tq; tipKey = off ? '' : b.dataset.tk; begin(); });
     // The blank at the end of the row: type any amount, then Done on the keyboard (or tap away) sets it.
+    el.querySelector('[data-tnone]')?.addEventListener('click', async () => { tap(); if (!tip) return; await cancelOrder(); tip = 0; tipKey = ''; begin(); });
     const tf = el.querySelector('#tipFill');
     if (tf) {
       tf.onkeydown = (e) => { if (e.key === 'Enter') tf.blur(); };
