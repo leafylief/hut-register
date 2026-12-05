@@ -136,11 +136,6 @@ function crewRoles(sh) {
   const extra = allRoles().filter((r) => !have.some((h) => h.role.toLowerCase() === r.toLowerCase())).map((role) => ({ role, people: [] }));
   return [...have, ...extra].sort((a, b) => { const R = allRoles(), ia = R.indexOf(a.role), ib = R.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
 }
-function staffOpts(cur, blank, role) {
-  const names = [...peopleFor(role)];
-  if (cur && !names.includes(cur)) names.unshift(cur);
-  return `<option value="">${blank ? '+ Add' : 'Remove'}</option>` + names.map((n) => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__custom">Someone else</option>';
-}
 // Assign: pick a role, tap as many staff as you like (or type someone else), then assign them all at once.
 // Add role: pick a role (or name a new one), then pick the staff for it.
 function addRoleSheet() {
@@ -185,19 +180,6 @@ function assignCrew(pre) {
 async function saveRoles(list) {
   const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
   S.show = await api('show/' + S.eventId, { roles: text || ' ' }); S.money = null; render();
-}
-function assignSheet(i) {
-  const list = crewRoles(S.show), r = list[i]; if (!r) return;
-  const names = (S.info?.staff || []).map((p) => p.name);
-  r.people.forEach((n) => { if (!names.includes(n)) names.push(n); });
-  const picked = new Set(r.people);
-  sheet(`<h2>${esc(r.role)}</h2><p style="color:var(--muted);margin:0 0 10px">Tap everyone working ${esc(r.role.toLowerCase())} tonight.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">${names.map((n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
-    v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { const n = b.dataset.n; picked.has(n) ? picked.delete(n) : picked.add(n); b.classList.toggle('on'); });
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = async () => { r.people = names.filter((n) => picked.has(n)); try { await saveRoles(list); close(); } catch (e) { toast(e.message, true); } };
-  });
 }
 
 async function saveLineup(list) {
@@ -263,13 +245,6 @@ function tile(it) {
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
     ${it.kind === 'pack' && it.token_qty ? `<span class="shade"><div class="nm packn">${it.token_qty}</div><div class="pr">${price} · ${short(Math.round(it.price_cents / it.token_qty))} each</div></span>`
       : `<span class="shade"><div class="nm">${esc(it.event && it.kind === 'ticket' ? it.event : label)}</div><div class="pr">${it.event && it.kind === 'ticket' ? esc(label) + ' · ' : ''}${price}</div></span>`}</button>`;
-}
-// Classes: pick the class, then the date.
-function classGroups(list) {
-  const m = new Map();
-  for (const it of list) if (it.class_key) { if (!m.has(it.class_key)) m.set(it.class_key, { key: it.class_key, name: it.class_name, image: it.image, dates: [] }); m.get(it.class_key).dates.push(it); }
-  for (const g of m.values()) { g.dates.sort((a, b) => a.starts_at.localeCompare(b.starts_at)); g.image = g.image || g.dates.find((d) => d.image)?.image; }
-  return [...m.values()];
 }
 // Classes: one flyer per class (all its days together). Options: 1 class, then 5, 10 or 20 pack.
 // 1 class means pick a date.
