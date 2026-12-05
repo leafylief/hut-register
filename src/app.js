@@ -1109,31 +1109,34 @@ async function payScreen() {
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
   const CHIPS = [100, 200, 500, 1000], PCTS = [10, 15, 20, 25];
+  // Tips are for drinks, so a percent tip is figured on the drinks in the sale (with their tax), not on tickets.
+  const bp = S.catalog?.rate_bp || 81875;
+  const drinkLines = S.cart.filter((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
+  const pctBase = drinkLines.length ? drinkLines.reduce((n, l) => n + l.unit * l.qty + (l.taxable ? Math.round((l.unit * l.qty * bp) / 1e6) : 0), 0) : base;
   let tipKey = '';
-  let tip = tipping ? null : 0, mode = 'usd', customOn = false, order = null, status = '', canTap = false, gone = false, failed = false;
+  let tip = tipping ? null : 0, mode = 'usd', order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
     if (order) { const o = order; order = null; await api('cancel', { order_id: o.order_id }).catch(() => {}); }
   };
   const close = async () => { gone = true; await cancelOrder(); el.remove(); };
-  const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(base * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
   const list = etq ? S.info?.etiquette || [] : [];
   const draw = () => {
     const total = base + (tip || 0);
+    // The tip amounts for whichever side of the % and $ switch is showing. Percent is figured on the drinks only.
+    const amounts = mode === 'pct' ? PCTS.map((p) => ({ k: 'p' + p, c: Math.round(pctBase * p / 100), l: p + '%' })) : CHIPS.map((c) => ({ k: 'd' + c, c, l: money(c).replace('.00', '') }));
+    const flip = `<button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button>`;
+    const fill = `<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}">`;
     const right = tip === null
-      ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
-        <div class="tipmode cmode"><button data-tm="pct" class="${mode === 'pct' ? 'on' : ''}">Percent</button><button data-tm="usd" class="${mode === 'usd' ? 'on' : ''}">Dollars</button></div>
-        <div class="ctips">${opts().map(([l, c]) => `<button data-tc="${c}"><b>${l}</b>${mode === 'pct' ? `<small>${money(c)}</small>` : ''}</button>`).join('')}</div>
-        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Continue</button></div>`
-          : `<div class="cbottom"><button data-ccustom>Custom tip</button><button data-tc="0">No tip</button></div>`}`
+      // A sale with drinks: the customer picks a tip or No tip first, and that wakes the reader.
+      ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>${flip}
+        <div class="ctips">${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}"><b>${a.l}</b>${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}</div>
+        <div class="cbottom"><button data-tnone>No tip</button>${fill}</div>`
       : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
-        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Add tip</button></div>`
-          : `<div class="ctiphead"><span>feeling generous?</span><button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button></div>
-            <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${mode === 'pct'
-              ? PCTS.map((p) => { const c = Math.round(base * p / 100); return `<button data-tq="${c}" data-tk="p${p}" class="two${tipKey === 'p' + p ? ' on' : ''}">${p}%<small>${money(c)}</small></button>`; }).join('')
-              : CHIPS.map((c) => `<button data-tq="${c}" data-tk="d${c}" class="${tipKey === 'd' + c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}"></div>`}
+        <div class="ctiphead"><span>feeling generous?</span>${flip}</div>
+        <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}" class="${mode === 'pct' ? 'two' : ''}${tipKey === a.k ? ' on' : ''}">${a.l}${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}${fill}</div>
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
@@ -1143,14 +1146,10 @@ async function payScreen() {
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
     el.querySelector('[data-ck]')?.addEventListener('click', async () => { const t = tip || 0; await close(); keyedCharge(t); });
-    el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
-    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); tip = +b.dataset.tc; tipKey = !tip ? '' : mode === 'usd' && CHIPS.includes(tip) ? 'd' + tip : 'o'; begin(); });
-    el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
-    el.querySelector('[data-cgo]')?.addEventListener('click', async () => { const t = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); await cancelOrder(); customOn = false; tip = t; tipKey = t ? 'o' : ''; begin(); });
     // One tap adds a tip (tap it again to take it off). The reader starts over with the new total.
     el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const off = tipKey === b.dataset.tk; await cancelOrder(); tip = off ? 0 : +b.dataset.tq; tipKey = off ? '' : b.dataset.tk; begin(); });
     // The blank at the end of the row: type any amount, then Done on the keyboard (or tap away) sets it.
-    el.querySelector('[data-tnone]')?.addEventListener('click', async () => { tap(); if (!tip) return; await cancelOrder(); tip = 0; tipKey = ''; begin(); });
+    el.querySelector('[data-tnone]')?.addEventListener('click', async () => { tap(); if (tip === 0) return; await cancelOrder(); tip = 0; tipKey = ''; begin(); });
     const tf = el.querySelector('#tipFill');
     if (tf) {
       tf.onkeydown = (e) => { if (e.key === 'Enter') tf.blur(); };
