@@ -359,7 +359,7 @@ const VIEWS = {
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
         <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>Charge ${money(t.total)}</button></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>${S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -431,7 +431,7 @@ const VIEWS = {
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page money">
-      <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
+      <div class="card drawer"><h2>Cash drawer</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
@@ -540,15 +540,17 @@ function ticketTotals() {
   const came = g.filter((x) => x.grp !== 'tickets' && (x.checked_in_at || x.plus_in));
   const guests = came.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
   const all = sum('all'), open = S.tsOpen;
-  const box = (k, label, o) => `<button class="${open === k ? 'on' : ''}" data-ts="${k}"><b>${o.n}</b>${label}${o.c ? `<small>${money(o.c)}</small>` : '<small>&nbsp;</small>'}</button>`;
+  // One plain line per count, like the drawer: label on the left, how many and how much on the right. Tap a line for the names.
+  const box = (k, label, o, key) => `<button class="tsl${key ? ' key' : ''}${open === k ? ' on' : ''}" data-ts="${k}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>`;
   const nameRow = (r) => `<div class="tsn"><span>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</span><span>${payLabel(r.via)}${r.cents ? ' · ' + money(r.cents) : ''}${r.in ? ' · in' : ''}</span></div>`;
   const guestRow_ = (x) => `<div class="tsn"><span>${esc(x.name)}${x.plus_in ? ' +' + x.plus_in : ''}</span><span>${esc({ permanent: 'Requiem crew', crew: 'Crew', friends: 'Friends', guests: 'Guests' }[x.grp] || x.grp)}</span></div>`;
   let detail = '';
   if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
-  return `<div class="card tsales"><div class="hrow"><h2>Ticket sales</h2></div>
-    <div class="tsrow">${box('cash', 'cash', sum('cash'))}${box('online', 'online sales', sum('online'))}${box('door', 'door sales', sum('door'))}${box('all', 'ticket sales', all).replace('<button class="', '<button class="key ')}${box('guests', 'guests', { n: guests, c: 0 }).replace('<button class="', '<button class="key ')}<button class="tot${open === 'dancers' ? ' on' : ''}" data-ts="dancers"><b>${all.n + guests}</b>total ${/ecstatic/i.test((S.catalog?.events || []).find((e) => e.id === S.eventId)?.title || '') ? 'dancers' : 'ravers'}<small>&nbsp;</small></button></div>
+  const crowd = /ecstatic/i.test((S.catalog?.events || []).find((e) => e.id === S.eventId)?.title || '') ? 'dancers' : 'ravers';
+  return `<div class="card tsales"><h2>Ticket sales</h2>
+    <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('all', 'All ticket sales', all, true)}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total ' + crowd, { n: all.n + guests, c: 0 }, true)}</div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
@@ -1135,7 +1137,8 @@ async function payScreen() {
   const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
-  let tip = 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
+  const CHIPS = [100, 200, 500];
+  let tip = tipping ? null : 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1156,7 +1159,8 @@ async function payScreen() {
           : `<div class="cbottom"><button data-ccustom>Custom tip</button><button data-tc="0">No tip</button></div>`}`
       : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
-        ${tip ? '<button class="clink" data-ctip>Change tip</button>' : `<div class="cgen"><h2>Feeling generous?</h2><button class="btn o" data-ctip>Add a tip</button></div>`}
+        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Add tip</button></div>`
+          : `<div class="ctipline"><span>${tip ? 'tip' : 'feeling generous?'}</span>${CHIPS.map((c) => `<button data-tq="${c}" class="${tip === c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<button data-tother class="${tip && !CHIPS.includes(tip) ? 'on' : ''}">${tip && !CHIPS.includes(tip) ? money(tip) : 'Other'}</button></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
@@ -1169,7 +1173,10 @@ async function payScreen() {
     el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
     el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); tip = +b.dataset.tc; begin(); });
     el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
-    el.querySelector('[data-cgo]')?.addEventListener('click', () => { tip = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); begin(); });
+    el.querySelector('[data-cgo]')?.addEventListener('click', async () => { const t = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); await cancelOrder(); customOn = false; tip = t; begin(); });
+    // One tap adds a tip (tap it again to take it off). The reader starts over with the new total.
+    el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const c = +b.dataset.tq, t = tip === c ? 0 : c; await cancelOrder(); tip = t; begin(); });
+    el.querySelector('[data-tother]')?.addEventListener('click', async () => { tap(); if (tip && !CHIPS.includes(tip)) { await cancelOrder(); tip = 0; return begin(); } customOn = true; draw(); el.querySelector('#cC')?.focus(); });
     el.querySelector('[data-topen]')?.addEventListener('click', () => { tipsOpen = true; draw(); });
     el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
