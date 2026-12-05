@@ -1137,7 +1137,8 @@ async function payScreen() {
   const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
-  const CHIPS = [100, 200, 500, 1000];
+  const CHIPS = [100, 200, 500, 1000], PCTS = [10, 15, 20, 25];
+  let tipKey = '';
   let tip = tipping ? null : 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
@@ -1160,7 +1161,9 @@ async function payScreen() {
       : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
         ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Add tip</button></div>`
-          : `<div class="ctipline"><span>${tip ? 'tip' : 'feeling generous?'}</span>${CHIPS.map((c) => `<button data-tq="${c}" class="${tip === c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<button data-tother class="${tip && !CHIPS.includes(tip) ? 'on' : ''}">${tip && !CHIPS.includes(tip) ? money(tip) : 'Other'}</button></div>`}
+          : `<div class="ctipline"><span>${tip ? 'tip' : 'feeling generous?'}</span>${mode === 'pct'
+              ? PCTS.map((p) => { const c = Math.round(base * p / 100); return `<button data-tq="${c}" data-tk="p${p}" class="two${tipKey === 'p' + p ? ' on' : ''}">${p}%<small>${money(c)}</small></button>`; }).join('')
+              : CHIPS.map((c) => `<button data-tq="${c}" data-tk="d${c}" class="${tipKey === 'd' + c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<button data-tother class="${tipKey === 'o' ? 'on' : ''}">${tipKey === 'o' ? money(tip) : 'Other'}</button><button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
@@ -1171,12 +1174,13 @@ async function payScreen() {
     el.querySelector('[data-cx]').onclick = close;
     el.querySelector('[data-ck]')?.addEventListener('click', async () => { const t = tip || 0; await close(); keyedCharge(t); });
     el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
-    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); tip = +b.dataset.tc; begin(); });
+    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); tip = +b.dataset.tc; tipKey = !tip ? '' : mode === 'usd' && CHIPS.includes(tip) ? 'd' + tip : 'o'; begin(); });
     el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
-    el.querySelector('[data-cgo]')?.addEventListener('click', async () => { const t = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); await cancelOrder(); customOn = false; tip = t; begin(); });
+    el.querySelector('[data-cgo]')?.addEventListener('click', async () => { const t = Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100)); await cancelOrder(); customOn = false; tip = t; tipKey = t ? 'o' : ''; begin(); });
     // One tap adds a tip (tap it again to take it off). The reader starts over with the new total.
-    el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const c = +b.dataset.tq, t = tip === c ? 0 : c; await cancelOrder(); tip = t; begin(); });
-    el.querySelector('[data-tother]')?.addEventListener('click', async () => { tap(); if (tip && !CHIPS.includes(tip)) { await cancelOrder(); tip = 0; return begin(); } customOn = true; draw(); el.querySelector('#cC')?.focus(); });
+    el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = async () => { tap(); const off = tipKey === b.dataset.tk; await cancelOrder(); tip = off ? 0 : +b.dataset.tq; tipKey = off ? '' : b.dataset.tk; begin(); });
+    el.querySelector('[data-tmode]')?.addEventListener('click', () => { tap(); mode = mode === 'pct' ? 'usd' : 'pct'; draw(); });
+    el.querySelector('[data-tother]')?.addEventListener('click', async () => { tap(); if (tipKey === 'o') { await cancelOrder(); tip = 0; tipKey = ''; return begin(); } customOn = true; draw(); el.querySelector('#cC')?.focus(); });
     el.querySelector('[data-topen]')?.addEventListener('click', () => { tipsOpen = true; draw(); });
     el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);

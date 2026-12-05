@@ -540,3 +540,5 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
 .salesfind .refrow{padding:7px 0}.page.money>.payouts .row.pay{padding-top:7px;padding-bottom:7px}
 @media (max-width:760px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
+.ctipline button.two{padding:8px 12px;line-height:1.15}.ctipline button.two small{display:block;font-size:12px;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}
+.ctipline{gap:8px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}.ctipline button{min-width:58px;padding:13px 12px}
