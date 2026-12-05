@@ -414,7 +414,6 @@ html.blue .custscreen{background:#0a1124}
 .paysc .readerpulse{margin-bottom:4px}
 .etqfoot{text-align:center;font-size:1.2em;color:var(--green);margin:16px 0 0}
 .paysc .cetq2 .etqfoot{font-size:24px}
-.custscreen .cbottom .cgo{background:var(--green);color:#06120d;border-color:var(--green)}
 .custscreen.welcome .cbody{padding-bottom:40px}.custscreen.welcome h2{font-size:44px;margin:4px 0}.custscreen.welcome .ok-mark{transform:scale(1.4);margin-bottom:12px}.custscreen.welcome .btn{width:100%;max-width:420px;padding:20px;font-size:22px;margin-top:22px;flex:none}
 .custscreen .csmall{font-size:14px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:10px;border:1px solid var(--line);margin-top:6px}
 .custscreen .btn.main{order:0}
@@ -529,8 +528,8 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
 html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!important;color:var(--muted)!important;border:1px solid var(--line);opacity:1;box-shadow:none}
 /* Tip buttons on the pay screen: one tap adds a tip, the same tap takes it off. */
-.ctipline{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:18px 0 6px}.ctipline>span{color:var(--muted);font-size:17px;margin-right:4px}
-.ctipline button{min-width:68px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600}.ctipline button.on{background:var(--green);color:#06120d;border-color:var(--green)}.ctipline button:active{opacity:.6}
+.ctipline{display:flex;align-items:center;justify-content:center}.ctipline>span{color:var(--muted);font-size:17px}
+.ctipline button{border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600}.ctipline button.on{background:var(--green);color:#06120d;border-color:var(--green)}.ctipline button:active{opacity:.6}
 /* Transactions: its own box under payouts with a header, the search bar, and room for the matches. */
 .page.money{grid-template-rows:auto minmax(0,2fr) minmax(0,3fr)}
 .page.money>.salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
@@ -540,12 +539,10 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
 .salesfind .refrow{padding:7px 0}.page.money>.payouts .row.pay{padding-top:7px;padding-bottom:7px}
 @media (max-width:760px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
-.ctipline button.two{padding:8px 12px;line-height:1.15}.ctipline button.two small{display:block;font-size:12px;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}
-.ctipline{gap:8px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}.ctipline button{min-width:58px;padding:13px 12px}
+.ctipline button.two{padding:8px 12px;line-height:1.15}.ctipline button.two small{display:block;font-size:12px;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}
 .ctiphead{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 8px;color:var(--muted);font-size:17px}
 .ctiphead .tmode{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;padding:0}
-.ctipline{margin:0 0 4px}.ctipline button{min-width:74px}
-.ctipother{display:block;margin:6px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:8px 12px}.ctipother.on{color:var(--green);text-decoration:none;font-weight:600}
-.tipfill{width:74px;box-sizing:border-box;padding:13px 6px;border-radius:14px;border:1px dashed var(--muted);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600;text-align:center;outline:none}.tipfill::placeholder{color:var(--muted);font-weight:500;letter-spacing:.04em}.tipfill:focus{border-style:solid;border-color:var(--green)}.tipfill.on{background:var(--green);color:#06120d;border:1px solid var(--green)}
+.ctipline{margin:0 0 4px}
+.tipfill{box-sizing:border-box;padding:13px 6px;border-radius:14px;border:1px dashed var(--muted);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600;text-align:center;outline:none}.tipfill::placeholder{color:var(--muted);font-weight:500;letter-spacing:.04em}.tipfill:focus{border-style:solid;border-color:var(--green)}.tipfill.on{background:var(--green);color:#06120d;border:1px solid var(--green)}
 .ctipline{flex-wrap:nowrap;gap:7px}.ctipline button{min-width:62px;padding:13px 10px;white-space:nowrap}.ctipline button[data-tnone]{font-size:16px}.tipfill{width:62px}
 @media (max-width:520px){.ctipline{flex-wrap:wrap}}

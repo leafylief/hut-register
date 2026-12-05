@@ -574,7 +574,7 @@ function wireCart() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
-  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
+  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
@@ -610,7 +610,7 @@ function wire() {
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => addItem(b.dataset.add));
-  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render(); });
+  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
   on('#addDisc', () => discountSheet());
   on('#fClose', () => { S.flyerFor = null; render(); });
@@ -695,8 +695,6 @@ function wire() {
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
-  on('[data-tipp]', (b) => { S.tipPct = +b.dataset.tipp; S.tipC = 0; render(); });
-  on('#tipCustom', () => amountSheet('Custom tip', S.tipC || 0, async (c) => { S.tipC = c; S.tipPct = 0; render(); }));
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
   on('#addGuest', () => addGuestSheet());
@@ -1022,7 +1020,7 @@ function orderBody(method) {
 }
 
 function done(total, method, change) {
-  S.cart = []; S.customer = null; S.discount = null; S.tipPct = 0; S.tipC = 0; S.cartOpen = false; render();
+  S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render();
   if (method === 'cash') sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Cash sale done</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
   else {
@@ -1053,33 +1051,6 @@ function cashSheet() {
 // Discounts and the card tip. On Tickets they sit under the show, in the open space; elsewhere in the sale.
 function saleExtras(big) {
   return `<div class="cdisc${big ? ' big' : ''}">${discChips()}</div>`;
-}
-// The tip picked in the sale: a percent of the total, or a custom amount. Card only.
-function tipNow() { if (!S.cart.length) return 0; if (S.tipC) return S.tipC; return Math.round(cartTotals().total * (S.tipPct || 0) / 100); }
-// Tip before the card: no tip, 15, 20 or 25 percent, or a custom amount. Tips sit on top of the total.
-function tipSheet(then) {
-  // Customer facing, like any POS: staff hits Charge and hands the iPad over. The customer taps a tip
-  // (or No tip) and it goes straight to the card. Staff controls stay small in the corners.
-  const total = cartTotals().total, t = cartTotals(); let mode = 'pct', keyed = false, customOn = false;
-  const el = document.createElement('div'); el.className = 'custscreen';
-  const pay = (tip) => { el.remove(); keyed ? keyedCharge(tip) : then(tip); };
-  const go = pay;
-  const opts = () => (mode === 'pct' ? [10, 15, 20, 25].map((p) => [p + '%', Math.round(total * p / 100)]) : [100, 200, 500, 1000].map((c) => [money(c).replace('.00', ''), c]));
-  const draw = () => {
-    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${NATIVE && S.reader ? `<button data-ck class="${keyed ? 'on' : ''}">Type card</button>` : ''}</div>
-      <div class="cbody"><p class="csub">${t.count} item${t.count === 1 ? '' : 's'}</p><div class="ctotal">${money(total)}</div><h2>Add a tip?</h2>
-        <div class="tipmode cmode"><button data-tm="pct" class="${mode === 'pct' ? 'on' : ''}">Percent</button><button data-tm="usd" class="${mode === 'usd' ? 'on' : ''}">Dollars</button></div>
-        <div class="ctips">${opts().map(([l, c]) => `<button data-tc="${c}"><b>${l}</b>${mode === 'pct' ? `<small>${money(c)}</small>` : ''}</button>`).join('')}</div>
-        ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Continue</button></div>`
-          : `<div class="cbottom"><button data-ccustom>Custom tip</button><button data-tc="0">No tip</button></div>`}</div>`;
-    el.querySelector('[data-cx]').onclick = () => el.remove();
-    el.querySelector('[data-ck]')?.addEventListener('click', () => { keyed = !keyed; draw(); });
-    el.querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { mode = b.dataset.tm; draw(); });
-    el.querySelectorAll('[data-tc]').forEach((b) => b.onclick = () => { tap(); go(+b.dataset.tc); });
-    el.querySelector('[data-ccustom]')?.addEventListener('click', () => { customOn = true; draw(); el.querySelector('#cC').focus(); });
-    el.querySelector('[data-cgo]')?.addEventListener('click', () => go(Math.max(0, Math.round((parseFloat(el.querySelector('#cC').value) || 0) * 100))));
-  };
-  draw(); document.body.appendChild(el);
 }
 // Typed card entry for when there's no reader (or it's down). Stripe's own card box takes the number,
 // so the number never touches the register or the server.
@@ -1139,7 +1110,7 @@ async function payScreen() {
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
   const CHIPS = [100, 200, 500, 1000], PCTS = [10, 15, 20, 25];
   let tipKey = '';
-  let tip = tipping ? null : 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
+  let tip = tipping ? null : 0, mode = 'usd', customOn = false, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1151,9 +1122,7 @@ async function payScreen() {
   const draw = () => {
     const total = base + (tip || 0);
     const right = tip === null
-      ? !tipsOpen ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
-        <div class="cbottom"><button data-topen class="cgo">Add a tip</button><button data-tc="0">No tip</button></div>`
-      : `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
+      ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>
         <div class="tipmode cmode"><button data-tm="pct" class="${mode === 'pct' ? 'on' : ''}">Percent</button><button data-tm="usd" class="${mode === 'usd' ? 'on' : ''}">Dollars</button></div>
         <div class="ctips">${opts().map(([l, c]) => `<button data-tc="${c}"><b>${l}</b>${mode === 'pct' ? `<small>${money(c)}</small>` : ''}</button>`).join('')}</div>
         ${customOn ? `<div class="ccustom"><span>$</span><input id="cC" inputmode="decimal" placeholder="0.00"><button class="btn main" data-cgo>Continue</button></div>`
@@ -1188,9 +1157,6 @@ async function payScreen() {
       tf.onchange = async () => { const t = Math.max(0, Math.min(100000, Math.round((parseFloat(tf.value.replace(/[^0-9.]/g, '')) || 0) * 100))); if (t === (tipKey === 'o' ? tip : 0)) return draw(); await cancelOrder(); tip = t; tipKey = t ? 'o' : ''; begin(); };
     }
     el.querySelector('[data-tmode]')?.addEventListener('click', () => { tap(); mode = mode === 'pct' ? 'usd' : 'pct'; draw(); });
-    el.querySelector('[data-tother]')?.addEventListener('click', async () => { tap(); if (tipKey === 'o') { await cancelOrder(); tip = 0; tipKey = ''; return begin(); } customOn = true; draw(); el.querySelector('#cC')?.focus(); });
-    el.querySelector('[data-topen]')?.addEventListener('click', () => { tipsOpen = true; draw(); });
-    el.querySelector('[data-ctip]')?.addEventListener('click', async () => { await cancelOrder(); tip = null; customOn = false; tipsOpen = true; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
     el.querySelector('#retryCard')?.addEventListener('click', async () => { await cancelOrder(); begin(); });
     el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
