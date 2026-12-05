@@ -409,7 +409,7 @@ const VIEWS = {
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
         
 </div>
-      <div class="lcol"><div class="hrow"><h2>Staff</h2><button class="btn o sm" id="editStaff">Edit staff</button></div>
+      <div class="lcol"><div class="hrow"><h2>Staff</h2></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
   },
 
@@ -637,7 +637,6 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | artist', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
-  on('#editStaff', () => textSheet('Staff', 'One person per line: name | phone', (S.info?.staff || []).map((p) => [p.name, p.phone].join(' | ')).join('\n'), 'Mitch | 505 555 0101', async (t) => { S.info = await api('staff', { staff: t }); render(); }, true));
   on('#assignBtn', () => addRoleSheet());
   on('[data-vlink]', async (b) => {
     // A link to text to a volunteer (flyer, show info, flyering checklist) or a producer (that plus editing the show and the flyer).
