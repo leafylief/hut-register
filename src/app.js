@@ -1137,7 +1137,7 @@ async function payScreen() {
   const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
-  const CHIPS = [100, 200, 500];
+  const CHIPS = [100, 200, 500, 1000];
   let tip = tipping ? null : 0, mode = 'usd', customOn = false, tipsOpen = true, order = null, status = '', canTap = false, gone = false, failed = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
