@@ -587,7 +587,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .page.vibe>div{display:flex;flex-direction:column;align-items:center}.page.vibe .etqfoot{white-space:nowrap;text-align:center}
 .datechip{width:82px;height:82px}.datechip b{font-size:13px}
 .cart .pay #charge{width:86px;height:86px;font-size:14px}
-.cart .pay #charge:not([disabled]){background:transparent!important;color:var(--green)!important;border:1px solid var(--green)}
+.cart .pay #charge:not([disabled]){background:transparent!important;border:1px solid var(--green)}
 /* Past shows and the Tickets and Drinks switch as circles. */
 .pastbtn2,#pkPast,#ppBack{width:88px!important;height:88px;padding:0!important;margin:14px auto 0!important;display:block;font-size:13px;line-height:1.15;white-space:normal;flex:none}
 .cats button{width:68px;height:68px;border-radius:50%;padding:0;flex:none;font-size:13px}
@@ -607,3 +607,6 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 *,*::before,*::after{text-transform:lowercase!important}::placeholder{text-transform:lowercase!important}
 /* Crew: an assigned role shows just the name. Tap it to change who it is. */
 .rwho{background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer}.rwho:active{opacity:.6}
+/* Charge is blue on every skin: bright when there is something to charge, soft blue grey when the sale is empty. */
+.cart .pay #charge:not([disabled]){color:#6fa8ff!important;border-color:#6fa8ff}
+html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
