@@ -438,18 +438,17 @@ const VIEWS = {
     if (S.flyerBy && !names.includes(S.flyerBy)) names.unshift(S.flyerBy);
     const n = S.net || {};
     return `<div class="page gear"><h2>Settings</h2>
-      <div class="card"><div class="grp">Working the door</div>
+      <div class="card gdoor"><div class="grp">Working the door</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(nm)}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p></div>
-      <div class="card"><div class="grp">Connection</div>
+      <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
-        <button class="btn o sm" id="pingNow">Check again</button></div>
-      <div class="card"><div class="grp">Card reader</div>
+        <button class="btn o sm" id="pingNow">Refresh</button>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery > 0 ? ` · battery ${Math.round(Math.min(1, S.reader.battery) * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}${NATIVE ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="findReader">Find a Bluetooth reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Use a test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}</div>` : ''}</div>
-      <div class="card"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
-      <div class="card"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
-      <div class="card"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
+      <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
+      <div class="card glook"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
+      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
 };

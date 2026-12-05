@@ -599,9 +599,10 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .page.gear{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;grid-auto-rows:auto}
 .page.gear>.card{text-align:center;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .page.gear>.card>.grp{margin:0 0 4px}.page.gear>.card>div:not(.grp){justify-content:center}.page.gear>.card p{margin:0}
-.page.gear>.card:nth-child(2){order:1}.page.gear>.card:nth-child(5){order:2}.page.gear>.card:nth-child(6){order:3}.page.gear>.card:nth-child(3){order:4}.page.gear>.card:nth-child(4){order:5}.page.gear>.card:nth-child(7){order:6}
+/* Left: working the door. Middle: tonight's register over connections. Right: sections over look. */
+.page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.greg{grid-column:2;grid-row:2}.page.gear>.gconn{grid-column:2;grid-row:3}.page.gear>.gsect{grid-column:3;grid-row:2}.page.gear>.glook{grid-column:3;grid-row:3}
 .page.gear #summary{width:100%;text-align:left}
-@media (max-width:900px){.page.gear{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:600px){.page.gear{grid-template-columns:1fr}}
+@media (max-width:700px){.page.gear{grid-template-columns:1fr}.page.gear>.card{grid-column:1!important;grid-row:auto!important}}
 /* Everything in lower case, everywhere. */
 *,*::before,*::after{text-transform:lowercase!important}::placeholder{text-transform:lowercase!important}
 /* Crew: an assigned role shows just the name. Tap it to change who it is. */
