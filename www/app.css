@@ -192,7 +192,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 .glcols{grid-template-columns:repeat(3,minmax(0,1fr))}
 .page.money{display:grid;align-content:start}.page.money>.card{margin:0}
 .page.waiver{display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.page.waiver>h2,.page.waiver>.flag{grid-column:1/-1}.page.waiver>.card{margin:0}.page.waiver .wtext{max-height:70vh;overflow-y:auto}
-.page.gear{display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}.page.gear>h2{grid-column:1/-1}.page.gear>.card{margin:0}
+.page.gear{display:grid;align-content:start;gap:14px}.page.gear>h2{grid-column:1/-1}.page.gear>.card{margin:0}
 .stages{display:flex;flex-direction:column;gap:12px}.stages>.card{margin:0}
 .stafflist{display:block}
 .rowgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:18px}
@@ -523,13 +523,12 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .ctipline{display:flex;align-items:center;justify-content:center}.ctipline>span{color:var(--muted);font-size:17px}
 .ctipline button{border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:600}.ctipline button.on{background:var(--green);color:#06120d;border-color:var(--green)}.ctipline button:active{opacity:.6}
 /* Transactions: its own box under payouts with a header, the search bar, and room for the matches. */
-.page.money{grid-template-rows:auto minmax(0,2fr) minmax(0,3fr)}
 .page.money>.salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
 .page.money>.salesfind #saleRes{flex:1;min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
 .sfhint{margin:6px 2px}
-@media (max-width:760px){.page.money{grid-template-rows:none}.page.money>.salesfind #saleRes{max-height:50vh}}
+@media (max-width:760px){.page.money>.salesfind #saleRes{max-height:50vh}}
 .sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
-.salesfind .refrow{padding:7px 0}.page.money>.payouts .row.pay{padding-top:7px;padding-bottom:7px}
+.salesfind .refrow{padding:7px 0}
 @media (max-width:760px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
 .ctipline button.two{line-height:1.15}.ctipline button.two small{display:block;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}
 .ctiphead{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 8px;color:var(--muted);font-size:17px}
@@ -567,8 +566,9 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 #addGuest{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px}
 .waiver .acts{justify-content:center;gap:18px}.waiver .acts .btn{flex:none;width:94px;height:94px;border-radius:50%;padding:0}
 #wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
-.page.money>.payouts{position:relative}.page.money>.payouts>.hrow{flex-direction:column;align-items:flex-start;gap:0;padding-right:84px;min-height:58px}
-.page.money>.payouts #addPay{position:absolute;top:10px;right:16px;bottom:auto;width:66px!important;height:66px;margin:0!important;font-size:12px}
+/* Pay in cash sits under the last person, centred. */
+.page.money>.payouts #addPay{width:104px!important;height:104px;margin:10px auto 0!important;font-size:15px}
+.page.money>.payouts .row.pay{padding-top:3px;padding-bottom:3px}
 .page.money>.payouts .toggle{width:48px;height:48px;font-size:12px}
 /* Settings choices and class dates as circles. */
 .gear .chip,#pingNow{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
@@ -593,3 +593,14 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .cats button{width:68px;height:68px;border-radius:50%;padding:0;flex:none;font-size:13px}
 .pastbtn2,#pkPast,#ppBack{border-radius:50%!important}
 .cart .pay .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.page.money{grid-template-rows:auto minmax(0,1fr) 198px}
+@media (max-width:760px){.page.money{grid-template-rows:none}}
+/* Settings: three even columns, two even rows. Choices on top (door, sections, look), status underneath. Everything centred. */
+.page.gear{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;grid-auto-rows:auto}
+.page.gear>.card{text-align:center;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.page.gear>.card>.grp{margin:0 0 4px}.page.gear>.card>div:not(.grp){justify-content:center}.page.gear>.card p{margin:0}
+.page.gear>.card:nth-child(2){order:1}.page.gear>.card:nth-child(5){order:2}.page.gear>.card:nth-child(6){order:3}.page.gear>.card:nth-child(3){order:4}.page.gear>.card:nth-child(4){order:5}.page.gear>.card:nth-child(7){order:6}
+.page.gear #summary{width:100%;text-align:left}
+@media (max-width:900px){.page.gear{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:600px){.page.gear{grid-template-columns:1fr}}
+/* Everything in lower case, everywhere. */
+*,*::before,*::after{text-transform:lowercase!important}::placeholder{text-transform:lowercase!important}
