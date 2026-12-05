@@ -1164,7 +1164,7 @@ async function payScreen() {
           : `<div class="ctiphead"><span>${tip ? 'tip' : 'feeling generous?'}</span><button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button></div>
             <div class="ctipline">${mode === 'pct'
               ? PCTS.map((p) => { const c = Math.round(base * p / 100); return `<button data-tq="${c}" data-tk="p${p}" class="two${tipKey === 'p' + p ? ' on' : ''}">${p}%<small>${money(c)}</small></button>`; }).join('')
-              : CHIPS.map((c) => `<button data-tq="${c}" data-tk="d${c}" class="${tipKey === 'd' + c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$ __" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}"></div>`}
+              : CHIPS.map((c) => `<button data-tq="${c}" data-tk="d${c}" class="${tipKey === 'd' + c ? 'on' : ''}">${money(c).replace('.00', '')}</button>`).join('')}<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}"></div>`}
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
