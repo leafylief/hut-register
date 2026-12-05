@@ -74,7 +74,8 @@ const EXTRA = [['waiver', 'Waiver']];
 const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['sales', 'Sales'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
 const classMode = () => S.mode === 'classes';
-const tabsNow = () => (classMode() ? CTABS : TABS.filter(([k]) => tabOn(k)));
+// The waiver tab follows the Show waiver switch in both shows and classes.
+const tabsNow = () => (classMode() ? CTABS : TABS).filter(([k]) => tabOn(k));
 const catOff = (k) => (classMode() ? k === 'tickets' : k === 'classes' || k === 'checkin');
 const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
@@ -494,10 +495,11 @@ const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 
 const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
 function saleRows() {
   const rows = S.sales;
-  if (!(S.saleQ || '').trim()) return '<p class="sub sfhint">Search to pull up a sale and refund it.</p>';
+  // Shows: nothing until something is typed. Classes: past sales are listed, since every class sale has a name on it.
+  if (!(S.saleQ || '').trim() && !classMode()) return '<p class="sub sfhint">Search to pull up a sale and refund it.</p>';
   if (rows == null) return '<p class="sub">Looking…</p>';
-  if (!rows.length) return '<p class="sub">No sale matches that.</p>';
-  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+  if (!rows.length) return `<p class="sub">${(S.saleQ || '').trim() ? 'No sale matches that.' : 'No sales yet.'}</p>`;
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
     ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // One search bar. Nothing shows until something is typed, then only the sales that match.
@@ -507,8 +509,8 @@ function salesCard() {
 let saleSeq = 0, saleTimer = null;
 async function loadSales() {
   const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
-  if (!q) { S.sales = null; if (box()) box().innerHTML = saleRows(); return; }
-  try { const j = await api('sales?q=' + encodeURIComponent(q)); if (seq !== saleSeq) return; S.sales = j.sales; }
+  if (!q && !classMode()) { S.sales = null; if (box()) box().innerHTML = saleRows(); return; }
+  try { const j = await api(q ? 'sales?q=' + encodeURIComponent(q) : 'sales?all=1'); if (seq !== saleSeq) return; S.sales = j.sales; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
@@ -1026,7 +1028,7 @@ function done(total, method, change) {
   else {
     // Card approved: full screen, still facing the customer.
     const el = document.createElement('div'); el.className = 'custscreen welcome';
-    el.innerHTML = `<div class="cbody"><div class="ok-mark">✓</div><h2>Welcome to Requiem</h2><button class="btn main" data-x>Have fun 💃</button></div>`;
+    el.innerHTML = `<div class="cbody"><svg class="wlogo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="223" fill="none" stroke="#c9a2ff" stroke-width="24"/><circle cx="256" cy="256" r="183" fill="none" stroke="#1f4fb8" stroke-width="24"/></svg><h2>Welcome to Requiem</h2><button class="btn main" data-x>Have fun</button></div>`;
     el.querySelector('[data-x]').onclick = () => el.remove();
     document.body.appendChild(el);
   }
@@ -1554,7 +1556,7 @@ async function loadTab() {
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
-    if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; if ((S.saleQ || '').trim()) loadSales(); }
+    if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; if ((S.saleQ || '').trim() || classMode()) loadSales(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {

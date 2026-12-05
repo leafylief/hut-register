@@ -40,11 +40,11 @@ h1,h2,h3{margin:0;color:var(--green)}
 .cats button.on{background:var(--green);color:#fff;border-color:var(--green)}
 .left{flex:1;display:flex;flex-direction:column;min-width:0}
 .grid{flex:1;overflow-y:auto;padding:4px 14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-content:start}
-.tile{position:relative;aspect-ratio:1;border-radius:0;overflow:hidden;background:var(--green);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(31,95,79,.12);transition:transform .08s}
+.tile{position:relative;aspect-ratio:1;overflow:hidden;background:var(--green);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(31,95,79,.12);transition:transform .08s}
 .tile:active{transform:scale(.96)}
 .tile img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover}
-.tile .shade{position:absolute;top:auto;right:0;bottom:0;left:0;padding:28px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
-.tile .nm{font-weight:600;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tile .pr{font-size:12px;opacity:.9;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .shade{position:absolute;top:auto;right:0;bottom:0;left:0}
+.tile .nm{font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tile .pr{font-size:12px;opacity:.9;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .ini{position:absolute;top:12px;left:12px;font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:700;opacity:.9}
 .tile .when{position:absolute;top:8px;right:8px;font-size:11px;font-weight:600;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:0}
 .tile .qty{position:absolute;top:8px;left:8px;min-width:28px;height:28px;border-radius:0;background:var(--plum);display:grid;place-items:center;font-weight:700;font-size:14px;padding:0 8px}
@@ -122,7 +122,7 @@ h1,h2,h3{margin:0;color:var(--green)}
 .waiver label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .waiver input:not([type=checkbox]){width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px}
 .sigpad{display:block;width:100%;height:180px;border:2px dashed var(--line);border-radius:0;background:#fff;touch-action:none}
-.waiver .acts{display:flex;gap:8px;margin-top:14px}.waiver .acts .btn{flex:1}
+.waiver .acts{display:flex;margin-top:14px}
 /* Tickets: the poster fills the space beside the ticket tiles, no popup */
 .stage{flex:1;min-height:0;display:flex}
 .grid.narrow{flex:0 0 auto;width:30%;width:clamp(170px,30%,330px);grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
@@ -170,8 +170,7 @@ html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 
 .glcols{display:grid;gap:12px;margin-top:12px;align-items:start}.glcols .card{margin:0}
 .dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.datechip{display:flex;flex-direction:column;align-items:flex-start;padding:10px 14px;border-radius:0;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:110px;text-align:left}
-.datechip b{font-size:16px}.datechip small{font-size:13px;color:var(--muted)}
+.datechip{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.datechip small{color:var(--muted)}
 .datechip.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}.datechip.on small{color:var(--green)}
 .evpicked{display:flex;align-items:center;gap:12px;width:100%;padding:8px;margin-bottom:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);text-align:left}
 .evpicked img{width:48px;height:64px;object-fit:cover;border-radius:0}.evpicked span{flex:1;min-width:0}.evpicked b{display:block;font-size:17px}.evpicked small{color:var(--muted)}
@@ -241,23 +240,23 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 /* A little more breathing room in the sale panel */
 .cart .tot{padding:12px 16px}.cart .tot div{padding:4px 0}.cart .lines .line{padding-top:12px;padding-bottom:12px}.cart .pay{margin-top:5px}
 
-.cart .cdisc{flex-wrap:wrap;padding:12px 14px}.cart .cdisc .chip{padding:12px 14px;font-size:15px}
+.cart .cdisc{padding:12px 14px}
 
-.optchip{display:flex;flex-direction:column;align-items:flex-start;padding:12px 16px;border-radius:0;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:120px;text-align:left}.optchip b{font-size:17px}.optchip small{color:var(--muted);font-size:13px}.optchip.on{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.optchip{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.optchip small{color:var(--muted)}.optchip.on{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
 
 .fpanel .bigflyer{flex:none;height:min(48vh,520px)}
 
 .prow{display:flex;flex-wrap:wrap;gap:8px}
 
 .glrow{display:flex;gap:6px;align-items:stretch;padding:4px 0}.glrow .gname{flex:1;min-width:0;text-align:left;color:var(--ink);border-radius:0;padding:8px}
-.plusbtn{flex:none;width:52px;border-radius:0;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
+.plusbtn{border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
 .plusbtn.isin{background:var(--green);border-color:var(--green);color:#06102a}
 .glcols .row.glrow{flex-wrap:nowrap}
 
 .setbtn{width:100%;text-align:left;color:var(--ink);display:flex;align-items:center}.setbtn .ed{margin-left:auto;color:var(--muted);font-size:13px}
 
 /* Discounts in two columns so Custom sits under Friends */
-.cart .cdisc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cart .cdisc .chip{width:100%}
+.cart .cdisc{grid-template-columns:1fr 1fr}
 
 .salescard .rowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}@media (max-width:700px){.salescard .rowgrid{grid-template-columns:1fr}}
 
@@ -272,7 +271,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 
 .cipage{flex:1;overflow-y:auto;padding:6px 16px 30px;display:flex;flex-direction:column;gap:12px}
 .cihead{display:flex;gap:16px;align-items:flex-start}.cihead>img{width:96px;height:96px;object-fit:cover;border-radius:0;flex:none}.cihead>div:nth-child(2){flex:1;min-width:0}.cihead h2{margin:0 0 6px}
-.cidates{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cidates .datechip{min-width:96px;padding:8px 12px}
+.cidates{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
 .cistats{display:flex;gap:8px;flex:none}.cistats>div{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:10px 14px;text-align:center;font-size:12px;color:var(--muted);min-width:74px}.cistats b{display:block;font-size:26px;color:var(--ink)}
 .cicols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:start}.cicols .card{margin:0}
 .cigrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cigrid .row{width:100%;text-align:left;margin:0}
@@ -282,9 +281,9 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 .grid.narrow{grid-auto-rows:max-content}.grid.narrow .tile{min-height:0;height:auto}
 
 .calwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:14px}.calm{margin:0}.calm h3{margin:0 0 8px}
-.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.calw{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:2px 0}
-.cald{min-height:64px;border:1px solid var(--line);border-radius:0;padding:4px;display:flex;flex-direction:column;gap:3px}.cald.past{opacity:.45}.cald.today{border-color:var(--green)}
-.cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--sea2);border-radius:0;padding:4px 6px;color:var(--ink);font-size:11px;line-height:1.25}.calc b{font-size:12px}.calc span{max-width:100%}.calc small{color:var(--green);font-weight:700}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.calw{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:2px 0}
+.cald{border:1px solid var(--line);display:flex;flex-direction:column}.cald.past{opacity:.45}.cald.today{border-color:var(--green)}
+.cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;border-radius:0;color:var(--ink)}.calc span{max-width:100%}.calc small{color:var(--green);font-weight:700}
 
 .pchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;margin:3px 6px 3px 0;border-radius:0;background:var(--sea2);color:var(--ink);font-weight:600;font-size:14px}.pchip span{opacity:.6}.chip.had{opacity:.55}
 
@@ -307,15 +306,15 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 @media (min-width:761px){.fpanel{display:grid;column-gap:24px;align-content:start;align-items:start}
 .fpanel>.bigflyer{grid-column:1;grid-row:1/span 30}.fpanel>*:not(.bigflyer){grid-column:2;min-width:0}.fpanel>h2{margin-top:0}}.readerpulse{width:110px;height:110px;margin:8px auto 14px;border-radius:50%;border:3px solid var(--green);display:grid;place-items:center;animation:rp 1.6s ease-in-out infinite}.readerpulse div{width:46px;height:46px;border-radius:0;background:var(--green);opacity:.85}
 @keyframes rp{0%,100%{box-shadow:0 0 0 0 rgba(111,168,255,.5)}50%{box-shadow:0 0 0 18px rgba(111,168,255,0)}}
-.pextras{max-width:620px}.pextras h3{margin:0 0 8px}.cdisc.big{display:grid;padding:0}.cdisc.big button{padding:14px 10px;font-size:15px}.tsdetail{columns:2;column-gap:28px}.tsn{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:14px}.tsn span:last-child{color:var(--muted)}@media (max-width:760px){.tsdetail{columns:1}}
+.pextras{max-width:620px}.pextras h3{margin:0 0 8px}.cdisc.big{padding:0}.cdisc.big button{padding:14px 10px;font-size:15px}.tsdetail{columns:2;column-gap:28px}.tsn{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:14px}.tsn span:last-child{color:var(--muted)}@media (max-width:760px){.tsdetail{columns:1}}
 .fpanel .bigflyer.swapin{height:auto;max-height:62vh;width:auto;max-width:min(46vw,420px);animation:swapin .28s ease-out}
 @keyframes swapin{from{opacity:0;transform:translateX(-40px) scale(.92)}to{opacity:1;transform:none}}
 @media (min-width:761px){.fpanel{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);overflow-x:hidden}
 .fpanel>.bigflyer,.fpanel .bigflyer.swapin{width:100%;max-width:100%;height:auto;max-height:64vh;object-fit:contain;object-position:top left}}.fpanel .slidebox{max-width:100%}.tsales h2{margin-bottom:14px}
 /* Discount buttons: clean tiles, name on top, amount under it, everything inside the box. */
-.cdisc .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:0;padding:12px 8px;min-height:62px;text-align:center;line-height:1.15;overflow:hidden;white-space:normal}
-.cdisc .chip i{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}.cdisc .chip.on i{color:inherit}
-.cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px}.cdisc.big .chip{font-size:15px;font-weight:700}
+.cdisc .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;overflow:hidden;white-space:normal}
+.cdisc .chip i{font-style:normal;font-weight:600;color:var(--muted)}.cdisc .chip.on i{color:inherit}
+.cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .cart .cdisc .chip{text-align:center}
 .fpanel .cdisc.big{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cdisc .chip{word-break:normal;overflow-wrap:normal}
 .pextras{padding-top:24px;border-top:1px solid var(--line)}
@@ -354,7 +353,7 @@ html.blue input,html.blue textarea,html.blue select{background:#0c1530}
 /* Cash tab fits one iPad screen: drawer and ticket sales on the left, payouts on the right. */
 .showcols>.page.money{box-sizing:border-box;padding-bottom:0;padding-top:10px}
 /* Purchase classes fits one iPad screen */
-.fpanel.noflyer>.dates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.fpanel.noflyer>.dates{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 10px}
 .fpanel.noflyer>.dates:nth-child(4){grid-template-columns:repeat(5,minmax(0,1fr))}
 .fpanel.noflyer>.dates>*{margin:0;min-width:0}
 .fpanel.noflyer .bookfor{padding:12px 14px;margin-top:4px}
@@ -415,9 +414,7 @@ html.blue .custscreen{background:#0a1124}
 .sheet .acts .btn{white-space:nowrap}
 /* audit: sale buttons never push past the edge; discounts fit without scrolling */
 .cart .pay>*{min-width:0}
-.cart .pay .btn{padding-left:10px;padding-right:10px}
 .pextras .cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))}
-.pextras .cdisc .chip{min-height:52px;padding:9px 6px}
 .pextras{margin-top:16px}
 .cardname{width:100%;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);font-size:18px;margin-top:12px}
 /* Etiquette tab: the list sits centered on the screen */
@@ -519,7 +516,7 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 .tsl:first-child{border-top:0}.tsl>span:last-child{display:flex;gap:14px;align-items:baseline}.tsl small{color:var(--muted);font-size:14px}.tsl b{min-width:26px;text-align:right;font-size:17px}
 .tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--green)}.tsl:active{opacity:.6}
 .tsdetail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{position:sticky;bottom:0;flex:none;background:var(--panel)}
+.page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{flex:none;background:var(--panel)}
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
 html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!important;color:var(--muted)!important;border:1px solid var(--line);opacity:1;box-shadow:none}
 /* Tip buttons on the pay screen: one tap adds a tip, the same tap takes it off. */
@@ -555,3 +552,36 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .ctipline button,.ctipline .tipfill{width:66px;height:66px;min-width:0;border-radius:50%;padding:0;flex:none;box-sizing:border-box;font-size:17px;line-height:1.1}
 .ctipline button[data-tnone]{font-size:14px;white-space:normal}.ctipline button.two{font-size:15px;padding:0}.ctipline button.two small{font-size:10px}
 .ctipline .tipfill.on{font-size:15px}
+.welcome .wlogo{width:150px;height:150px;display:block;margin:0 auto 10px}
+/* Discounts as circles. */
+.cdisc,.cdisc.big,.cart .cdisc,.fpanel .cdisc.big,.pextras .cdisc.big{display:flex!important;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+.cdisc .chip,.cart .cdisc .chip,.cdisc.big .chip,.pextras .cdisc .chip{width:102px;height:102px;min-height:0;flex:none;border-radius:50%;padding:6px;font-size:14px;font-weight:700;line-height:1.12;box-sizing:border-box}
+.cdisc .chip i{font-size:12px}
+/* Circle buttons: payouts, line up, guest list and waiver. */
+.page.money>.payouts .toggle{border-radius:50%;padding:0;flex:none;line-height:1.1;white-space:normal}
+.page.money>.payouts #addPay{border-radius:50%;padding:0;line-height:1.15;white-space:normal;align-self:center}
+[data-assignrole]{width:66px;height:66px;border-radius:50%;padding:0!important;flex:none!important;font-size:13px}
+#assignBtn{width:98px!important;height:98px;border-radius:50%;padding:0!important;margin:14px auto 0!important;display:block;font-size:15px;line-height:1.15;white-space:normal}
+.plusbtn{width:44px;height:44px;border-radius:50%;padding:0;flex:none}
+.stat{justify-content:space-around}.stat .card.salesbtn{flex:none;width:128px;height:128px;min-width:0;border-radius:50%;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.15;box-sizing:border-box}
+#addGuest{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px}
+.waiver .acts{justify-content:center;gap:18px}.waiver .acts .btn{flex:none;width:94px;height:94px;border-radius:50%;padding:0}
+#wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
+.page.money>.payouts{position:relative}.page.money>.payouts>.hrow{flex-direction:column;align-items:flex-start;gap:0;padding-right:84px;min-height:58px}
+.page.money>.payouts #addPay{position:absolute;top:10px;right:16px;bottom:auto;width:66px!important;height:66px;margin:0!important;font-size:12px}
+.page.money>.payouts .toggle{width:48px;height:48px;font-size:12px}
+/* Settings choices and class dates as circles. */
+.gear .chip,#pingNow{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
+.datechip{min-width:0;border-radius:50%;align-items:center;justify-content:center;text-align:center;padding:4px;flex:none;box-sizing:border-box}.datechip b{line-height:1.1}.datechip small{font-size:12px}
+.cidates .datechip{min-width:0;padding:4px}.fpanel.noflyer>.dates{display:flex;flex-wrap:wrap}
+/* Circles: item tiles, class options, calendar days and the sale buttons. */
+.tile{border-radius:50%}.tile .shade{text-align:center;padding:30% 15% 15%;background:radial-gradient(circle at 50% 100%,rgba(0,0,0,.78),transparent 72%)}.tile .nm{font-size:13px}
+.grid.narrow .tile{border-radius:0}
+.optchip{width:108px;height:108px;min-width:0;border-radius:50%;align-items:center;justify-content:center;text-align:center;padding:6px;flex:none;box-sizing:border-box}.optchip b{font-size:15px;line-height:1.1}.optchip small{font-size:11px;line-height:1.15}
+.calg{gap:6px}.cald{aspect-ratio:1;min-height:0;border-radius:50%;align-items:center;justify-content:center;text-align:center;padding:2px;gap:0;overflow:hidden}
+.calc{background:none;align-items:center;text-align:center;padding:0;font-size:10px;line-height:1.15}.calc b{font-size:11px}
+.cart .pay{justify-content:space-between;align-items:center}.cart .pay .btn{width:86px;height:86px;border-radius:50%;flex:none;padding:0;font-size:14px;line-height:1.15;white-space:normal}.cart .pay #charge{width:98px;height:98px;font-size:15px}
+#cash{color:#5fd3a6!important;border-color:#5fd3a6}
+.page.sales #saleRes{max-height:none}
+.page.vibe .etqfoot{max-width:17em;margin-left:auto;margin-right:auto}
+.datechip{width:82px;height:82px}.datechip b{font-size:13px}
