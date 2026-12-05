@@ -504,7 +504,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 @media (orientation:portrait) and (min-width:700px){.reg>.cart .pay .btn{white-space:nowrap}}
 .page.sales{max-width:900px;margin:0 auto;width:100%}.page.sales .refrow{gap:10px;align-items:center}.page.sales .refrow.gone .n{opacity:.5}.page.sales .refrow .btn.sm{flex:none}.page.sales .refq{font-weight:600;white-space:nowrap}
 /* Cash tab: drawer over ticket sales on the left, payouts over the sale search on the right. One screen, no page scroll. */
-.page.money{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:12px}
+.page.money{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:12px}
 .page.money>.drawer{grid-column:1;grid-row:1;padding:14px 18px}.page.money>.drawer .big{font-size:34px;line-height:1.1}.page.money>.drawer .sub{margin:0 0 6px}
 .page.money>.tsales{grid-column:1;grid-row:2/4;margin:0;padding:14px 18px;overflow-y:auto;min-height:0}
 .page.money>.payouts{grid-column:2;grid-row:1/3;overflow-y:auto;min-height:0;max-height:none;padding:14px 18px}
@@ -514,7 +514,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 #saleRes:not(:empty){margin-top:8px;max-height:38vh;overflow-y:auto}
 .salesfind .refrow{gap:10px;align-items:center}.salesfind .refrow.gone .n{opacity:.5}.salesfind .refrow .btn.sm{flex:none}.salesfind .refq{font-weight:600;white-space:nowrap}
 .page.sales .salesfind{margin:10px 0}
-@media (max-width:760px){.page.money{grid-template-columns:1fr;grid-template-rows:none}.page.money>.drawer,.page.money>.tsales,.page.money>.payouts,.page.money>.salesfind{grid-column:1;grid-row:auto}.salesfind .refrow{flex-wrap:wrap}}
+@media (max-width:760px){.page.money{grid-template-columns:1fr}.page.money>.drawer,.page.money>.tsales,.page.money>.payouts,.page.money>.salesfind{grid-column:1;grid-row:auto}.salesfind .refrow{flex-wrap:wrap}}
 /* Taps answer at once: no double tap wait, and every button shows it was pressed. */
 html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tabs button:active,.toggle:active,.chip:active,.evcard:active,.salesbtn:active,.datechip:active{opacity:.6}
@@ -525,11 +525,18 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 .tsl:first-child{border-top:0}.tsl>span:last-child{display:flex;gap:14px;align-items:baseline}.tsl small{color:var(--muted);font-size:14px}.tsl b{min-width:26px;text-align:right;font-size:17px}
 .tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--green)}.tsl:active{opacity:.6}
 .tsdetail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.page.money>.salesfind{background:none;border:0;box-shadow:none;padding:0}
-.page.money>.salesfind #saleRes:not(:empty){background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
 .page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{position:sticky;bottom:0;flex:none;background:var(--panel)}
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
 html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!important;color:var(--muted)!important;border:1px solid var(--line);opacity:1;box-shadow:none}
 /* Tip buttons on the pay screen: one tap adds a tip, the same tap takes it off. */
 .ctipline{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:18px 0 6px}.ctipline>span{color:var(--muted);font-size:17px;margin-right:4px}
 .ctipline button{min-width:68px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:19px;font-weight:600}.ctipline button.on{background:var(--green);color:#06120d;border-color:var(--green)}.ctipline button:active{opacity:.6}
+/* Transactions: its own box under payouts with a header, the search bar, and room for the matches. */
+.page.money{grid-template-rows:auto minmax(0,2fr) minmax(0,3fr)}
+.page.money>.salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
+.page.money>.salesfind #saleRes{flex:1;min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
+.sfhint{margin:6px 2px}
+@media (max-width:760px){.page.money{grid-template-rows:none}.page.money>.salesfind #saleRes{max-height:50vh}}
+.sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
+.salesfind .refrow{padding:7px 0}.page.money>.payouts .row.pay{padding-top:7px;padding-bottom:7px}
+@media (max-width:760px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}

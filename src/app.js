@@ -422,7 +422,7 @@ const VIEWS = {
   },
 
   // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
-  sales() { return `<div class="page sales"><h2>Sales</h2>${salesCard()}<p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`; },
+  sales() { return `<div class="page sales">${salesCard()}<p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`; },
 
   money() {
     const m = S.money;
@@ -494,7 +494,7 @@ const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 
 const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
 function saleRows() {
   const rows = S.sales;
-  if (!(S.saleQ || '').trim()) return '';
+  if (!(S.saleQ || '').trim()) return '<p class="sub sfhint">Search to pull up a sale and refund it.</p>';
   if (rows == null) return '<p class="sub">Looking…</p>';
   if (!rows.length) return '<p class="sub">No sale matches that.</p>';
   return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
@@ -502,12 +502,12 @@ function saleRows() {
 }
 // One search bar. Nothing shows until something is typed, then only the sales that match.
 function salesCard() {
-  return `<div class="card salesfind"><input class="search" id="saleQ" placeholder="Find a sale: last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="saleRes">${saleRows()}</div></div>`;
+  return `<div class="card salesfind"><div class="sftop"><h2>Transactions</h2><input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
 }
 let saleSeq = 0, saleTimer = null;
 async function loadSales() {
   const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
-  if (!q) { S.sales = null; if (box()) box().innerHTML = ''; return; }
+  if (!q) { S.sales = null; if (box()) box().innerHTML = saleRows(); return; }
   try { const j = await api('sales?q=' + encodeURIComponent(q)); if (seq !== saleSeq) return; S.sales = j.sales; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
