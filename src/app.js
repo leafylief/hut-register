@@ -422,7 +422,7 @@ const VIEWS = {
   },
 
   // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
-  sales() { return `<div class="page sales">${salesCard(true)}</div>`; },
+  sales() { return `<div class="page sales"><h2>Sales</h2>${salesCard()}<p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`; },
 
   money() {
     const m = S.money;
@@ -430,7 +430,7 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    return `<div class="showcols"><div class="page money${S.salesOpen ? ' finding' : ''}">
+    return `<div class="showcols"><div class="page money">
       <div class="card drawer"><div class="hrow"><h2>Cash drawer</h2><span class="tag">informal</span></div>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -494,27 +494,26 @@ const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 
 const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
 function saleRows() {
   const rows = S.sales;
+  if (!(S.saleQ || '').trim()) return '';
   if (rows == null) return '<p class="sub">Looking…</p>';
-  if (!rows.length) return `<p class="sub">${S.saleQ ? 'No sale matches that.' : 'No sales yet tonight.'}</p>`;
+  if (!rows.length) return '<p class="sub">No sale matches that.</p>';
   return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
     ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
-function salesCard(open = S.salesOpen) {
-  return `<div class="card salesfind${open ? ' open' : ''}"><button class="sfhead" id="sfToggle"><h2>Find a sale</h2><span class="sub">to look one up or refund it</span><span class="chev">${open ? '▴' : '▾'}</span></button>
-    ${open ? `<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div id="saleRes">${saleRows()}</div><p class="sub sfnote">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p>` : ''}</div>`;
+// One search bar. Nothing shows until something is typed, then only the sales that match.
+function salesCard() {
+  return `<div class="card salesfind"><input class="search" id="saleQ" placeholder="Find a sale: last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="saleRes">${saleRows()}</div></div>`;
 }
 let saleSeq = 0, saleTimer = null;
 async function loadSales() {
-  const q = (S.saleQ || '').trim(), seq = ++saleSeq;
-  try { const j = await api('sales' + (q ? '?q=' + encodeURIComponent(q) : '')); if (seq !== saleSeq) return; S.sales = j.sales; }
+  const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
+  if (!q) { S.sales = null; if (box()) box().innerHTML = ''; return; }
+  try { const j = await api('sales?q=' + encodeURIComponent(q)); if (seq !== saleSeq) return; S.sales = j.sales; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
-  const box = document.getElementById('saleRes'); if (box) box.innerHTML = saleRows();
+  if (box()) box().innerHTML = saleRows();
 }
-// Typing and the refund buttons only redraw the list, so the search box keeps its place.
+// Typing and the refund buttons only redraw the results, so the search box keeps its place.
 function wireSales() {
-  const tg = document.getElementById('sfToggle');
-  if (tg) tg.onclick = () => { if (S.tab === 'sales') return; tap(); S.salesOpen = !S.salesOpen; S.refundAsk = null; if (S.salesOpen) { S.sales = null; loadSales(); } render(); if (S.salesOpen) { document.querySelector('.page.money')?.scrollTo(0, 0); document.getElementById('saleQ')?.focus(); } };
   const q = document.getElementById('saleQ');
   if (q) q.oninput = () => { S.saleQ = q.value; S.refundAsk = null; clearTimeout(saleTimer); saleTimer = setTimeout(loadSales, 250); };
   const box = document.getElementById('saleRes');
@@ -1571,8 +1570,7 @@ async function loadTab() {
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
     if (S.tab === 'show' && S.eventId) { S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
-    if (S.tab === 'sales') { S.refundAsk = null; S.sales = null; render(); await loadSales(); }
-    if (S.tab === 'money' && S.salesOpen) loadSales();
+    if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; if ((S.saleQ || '').trim()) loadSales(); }
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
