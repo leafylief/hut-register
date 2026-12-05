@@ -144,7 +144,7 @@ function staffOpts(cur, blank, role) {
 // Add role: pick a role (or name a new one), then pick the staff for it.
 function addRoleSheet() {
   sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}<button class="chip big" id="nrNew">+ New role</button></div>
-    <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px"></div>
+    <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px"></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok style="display:none">Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelectorAll('[data-nr]').forEach((b) => b.onclick = () => { close(); assignCrew(b.dataset.nr); });
@@ -160,7 +160,7 @@ function addRoleSheet() {
 function assignCrew(pre) {
   let role = pre || ROLES[0]; const picked = new Set();
   sheet(`<h2>${pre ? esc(pre) : 'Assign'}</h2>${pre ? '' : '<label>Role</label>'}<div class="prow" id="arR"${pre ? ' style="display:none"' : ''}></div>${pre ? '' : '<label>Who</label>'}<div class="prow" id="arN"></div>
-    <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
+    <input id="arO" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
     const draw = () => {
       const cur = crewRoles(S.show).find((r) => r.role === role)?.people || [];
@@ -206,7 +206,7 @@ async function saveLineup(list) {
 function setSheet(i) {
   const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Inside', time_label: '', dj: '' } : list[i];
   let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
-  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
+  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
   sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
@@ -221,7 +221,7 @@ function setSheet(i) {
   });
 }
 function nameSheet(role, done, cancel) {
-  sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px" autocomplete="off">
+  sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px" autocomplete="off">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = () => { close(); cancel?.(); };
     v.querySelector('[data-ok]').onclick = () => { const n = v.querySelector('#nmIn').value.trim(); if (!n) return toast('Type a name', true); close(); done(n); };
@@ -643,7 +643,7 @@ function wire() {
     let j; try { j = await api('vlink', { occurrence_id: S.eventId, role: b.dataset.vlink }); } catch (e) { return toast(e.message, true); }
     const prod = b.dataset.vlink === 'producer';
     sheet(`<h2>${prod ? 'Producer link' : 'Volunteer link'}</h2><p style="color:var(--muted);margin:0 0 10px">${prod ? 'They can see everything volunteers see, and change the show details, artists and flyer.' : 'They get the flyer to download, the show info and the flyering checklist. What they tick shows up here right away.'}</p>
-      <input id="vlU" readonly value="${esc(j.url)}" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px">
+      <input id="vlU" readonly value="${esc(j.url)}" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:15px">
       <div class="acts"><button class="btn o" data-x>Close</button><button class="btn o" id="vlCopy">Copy</button>${navigator.share ? '<button class="btn main" id="vlShare">Share</button>' : ''}</div>`, (v, close) => {
       v.querySelector('[data-x]').onclick = close;
       v.querySelector('#vlCopy').onclick = async () => { try { await navigator.clipboard.writeText(j.url); toast('Copied'); } catch { v.querySelector('#vlU').select(); } };
@@ -843,7 +843,7 @@ function customDiscount(after) {
   let type = S.discount?.id === 'custom' ? S.discount.type : 'pct';
   sheet(`<h2>Custom discount</h2>
     <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
-    <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)">
+    <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Discount it</button></div>`, (v, close) => {
     const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
     v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
@@ -899,7 +899,7 @@ const myName = () => S.flyerBy || '';
 
 function textSheet(title, hint, value, placeholder, save, locked) {
   sheet(`<h2>${esc(title)}</h2><p style="color:var(--muted);margin:0 0 8px">${esc(hint)}</p>
-    <textarea id="ts" rows="9" placeholder="${esc(placeholder)}" ${locked ? 'readonly' : ''} style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px${locked ? ';opacity:.8' : ''}">${esc(value)}</textarea>
+    <textarea id="ts" rows="9" placeholder="${esc(placeholder)}" ${locked ? 'readonly' : ''} style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:0${locked ? ';opacity:.8' : ''}">${esc(value)}</textarea>
     <div class="acts"><button class="btn o" data-x>${locked ? 'Close' : 'Cancel'}</button>${locked ? '<button class="btn o" data-unlock>Edit</button>' : ''}<button class="btn main" data-ok style="${locked ? 'display:none' : ''}">Save</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     const ul = v.querySelector('[data-unlock]'); if (ul) ul.onclick = () => { const t = v.querySelector('#ts'); t.readOnly = false; t.style.opacity = 1; t.focus(); ul.remove(); v.querySelector('[data-ok]').style.display = ''; v.querySelector('[data-x]').textContent = 'Cancel'; };
@@ -907,7 +907,7 @@ function textSheet(title, hint, value, placeholder, save, locked) {
   });
 }
 function amountSheet(title, cents, save, extra = '') {
-  sheet(`<h2>${esc(title)}</h2><input id="as" inputmode="decimal" placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:12px">${extra}
+  sheet(`<h2>${esc(title)}</h2><input id="as" inputmode="decimal" placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${extra}
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     v.querySelector('[data-ok]').onclick = async () => { const c = i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); } };
@@ -918,7 +918,7 @@ function drawerSheet(kind) {
   amountSheet(t, kind === 'start' ? S.money?.drawer.start : 0, async (c, v) => {
     S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName() }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
-  }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px">' : '');
+  }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
 function payDrawer(amt) {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
@@ -948,7 +948,7 @@ async function personPaySheet(preRole) {
   if (!S.info) { try { S.info = await api('info'); } catch {} }
   let role = preRole || 'Artists', name = '';
   const namesFor = (r) => peopleFor(r);
-  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px';
+  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
   sheet(`<h2>Pay in cash</h2><label>Role</label><div class="prow" id="rRow"></div>
     <label>Who</label><div class="prow" id="nRow"></div>
     <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
@@ -1369,12 +1369,12 @@ async function staffLinksSheet() {
   const people = [...new Set([...(S.info?.staff || []).map((x) => x.name), ...peopleFor('Door')].filter(Boolean))];
   const v = sheet(`<h2>Staff links</h2><p class="sub" style="margin:0 0 10px;color:var(--muted)">Tap a name to make their link for tonight, then copy or text it. Each link holds 5 names.</p>
     <div class="prow" id="slP">${people.map((n) => `<button class="chip big" data-sl="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-    <input id="slN" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin-top:8px">
+    <input id="slN" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
     <div id="slL" style="margin-top:12px"></div>
     <div class="acts"><button class="btn o" data-x>Done</button><button class="btn main" id="slGo">Make link</button></div>`, (vv, close) => { vv.querySelector('[data-x]').onclick = close; });
   const draw = (links) => {
     v.querySelector('#slL').innerHTML = links.map((l) => `<div class="row sllink"><div class="n"><b>${esc(l.owner)}</b><small>${l.used} of ${l.spots} used</small></div><button class="btn o sm" data-slc="${esc(l.url)}">Copy</button><button class="btn o sm" data-sls="${esc(l.url)}" data-slo="${esc(l.owner)}">Text</button></div>`).join('');
-    v.querySelectorAll('[data-slc]').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.slc); toast('Link copied'); } catch { const i = document.createElement('input'); i.value = b.dataset.slc; i.style.cssText = 'width:100%;margin-top:6px;padding:8px;border-radius:8px'; b.closest('.row').after(i); i.select(); } });
+    v.querySelectorAll('[data-slc]').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.slc); toast('Link copied'); } catch { const i = document.createElement('input'); i.value = b.dataset.slc; i.style.cssText = 'width:100%;margin-top:6px;padding:8px;border-radius:0'; b.closest('.row').after(i); i.select(); } });
     v.querySelectorAll('[data-sls]').forEach((b) => b.onclick = () => { const body = encodeURIComponent(`Put your people on tonight's list: ${b.dataset.sls}`); location.href = `sms:&body=${body}`; });
   };
   const make = async (owner) => { try { const j = await api('door/links', { occurrence_id: S.eventId, owner }); draw(j.links); } catch (e) { toast(e.message, true); } };
