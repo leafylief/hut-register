@@ -563,7 +563,8 @@ function paidRow(p) {
 // Tap a name to check them in (with their plus ones). Tap again to undo.
 // Tap the name to check them in. Each plus one has its own button next to the name.
 function guestRow(g, tag = '') {
-  const sub = `${tag}${tag ? ' ' : ''}${g.link_owner ? 'via ' + esc(g.link_owner) : g.added_by === 'permanent list' || g.added_by === 'test' || (tag && String(g.added_by || '').toLowerCase() === payLabel(g.via || g.paid_via).toLowerCase()) ? '' : esc(g.added_by || '')}`;
+  // Guests show just the name. A paid ticket keeps how it was paid.
+  const sub = tag;
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
   const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${i < (g.plus_in || 0) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
   return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}</b>
