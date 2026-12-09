@@ -82,6 +82,24 @@ const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes
 
 // ---------- render ----------
 let simOk;
+// What the reader has been doing, kept short. It rides along with each sale (saved or cancelled) so slow or failed
+// reads can be looked up afterwards on the payment in Stripe.
+const RL = [];
+const rl = (m) => { RL.push(`${new Date().toISOString().slice(14, 21)} ${String(m).slice(0, 90)}`); if (RL.length > 16) RL.shift(); };
+const rlTake = () => `v${typeof __VERSION__ !== 'undefined' ? __VERSION__ : '?'} ` + RL.splice(0).join(' | ');
+async function readBattery() {
+  if (!NATIVE || !S.reader || S.reader.sim) return;
+  try { const { reader } = await StripeTerminal.getConnectedReader(); rl('battery ' + reader?.batteryLevel); if (S.reader && reader?.batteryLevel > 0) { S.reader.battery = reader.batteryLevel; if (S.tab === 'gear') render(); } } catch (e) { rl('battery ERR ' + (e?.message || e)); }
+}
+// Stop the reader, but never wait on it for more than three seconds: a reader that has stopped answering must not lock the screen.
+async function stopReader() {
+  const r = await Promise.race([StripeTerminal.cancelCollectPaymentMethod().then(() => 'ok', (e) => 'err ' + (e?.message || '')), new Promise((ok) => setTimeout(() => ok('slow'), 3000))]);
+  rl('stop ' + r);
+  if (r !== 'slow') return;
+  // No answer: drop the connection and look for the reader again.
+  toast('The reader is not answering. Reconnecting.', true);
+  StripeTerminal.disconnectReader().catch(() => {}).then(() => { S.reader = null; render(); autoConnect(false); });
+}
 // Each device gets its own practice reader, so two people testing at once don't share one.
 const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('simdev', d); } return d; } catch { return 'web'; } })();
 function render() {
@@ -440,7 +458,7 @@ const VIEWS = {
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
-        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b>${S.reader.battery > 0 ? ` · battery ${Math.round(Math.min(1, S.reader.battery) * 100)}%` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
+        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b><br>battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported by the reader yet'}</b>` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
       <div class="card glook"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
@@ -1076,8 +1094,8 @@ async function payScreen() {
   let tip = tipping ? null : 0, mode = 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
-    if (NATIVE && S.reader) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
-    if (order) { const o = order; order = null; await api('cancel', { order_id: o.order_id }).catch(() => {}); }
+    if (NATIVE && S.reader && order) await stopReader();
+    if (order) { const o = order; order = null; await api('cancel', { order_id: o.order_id, log: rlTake() }).catch(() => {}); }
   };
   const close = async () => { gone = true; await cancelOrder(); el.remove(); };
   const list = etq ? S.info?.etiquette || [] : [];
@@ -1087,25 +1105,27 @@ async function payScreen() {
     const amounts = mode === 'pct' ? PCTS.map((p) => ({ k: 'p' + p, c: Math.round(pctBase * p / 100), l: p + '%' })) : CHIPS.map((c) => ({ k: 'd' + c, c, l: money(c).replace('.00', '') }));
     const flip = `<button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button>`;
     const fill = `<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}">`;
+    const back = '<button class="csmall" data-cx>Back to sale</button>';
     const right = tip === null
       // A sale with drinks: the customer picks a tip or No tip first, and that wakes the reader.
       ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>${flip}
         <div class="ctips">${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}"><b>${a.l}</b>${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}</div>
-        <div class="cbottom"><button data-tnone>No tip</button>${fill}</div>`
+        <div class="cbottom"><button data-tnone>No tip</button>${fill}</div>
+        <div class="csmalls">${back}</div>`
       : !armed
       // Tickets only: the tip is optional, and Confirm wakes the reader once the total is settled.
       ? `<div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="ctiphead"><span>feeling generous?</span>${flip}</div>
         <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}" class="${mode === 'pct' ? 'two' : ''}${tipKey === a.k ? ' on' : ''}">${a.l}${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}${fill}</div>
         <button id="confirmPay">Confirm</button>
-        <button class="csmall" data-ck>Type card</button>`
+        <div class="csmalls">${back}<button class="csmall" data-ck>Type card</button></div>`
       : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
         ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
-        <div class="csmalls"><button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
-    el.innerHTML = `<div class="cstaff"><button data-cx>‹ Back to sale</button>${S.server.includes('hut-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
+        <div class="csmalls">${back}<button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
+    el.innerHTML = `<div class="cstaff"><span></span>${S.server.includes('hut-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
@@ -1149,24 +1169,25 @@ async function payScreen() {
     if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return; }
     if (!(NATIVE ? !!S.reader : simOk)) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
-    const mine = ++run;
+    const mine = ++run, t0 = Date.now(), ms = () => Date.now() - t0 + 'ms';
     try {
-      order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
+      order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 }); rl('order ' + ms());
       if (gone) return cancelOrder();
       if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap the card or phone on the reader'); }
       st('Tap the card or phone on the reader');
-      await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
+      await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret }); rl('card read ' + ms());
       st('Processing…');
-      await StripeTerminal.confirmPaymentIntent();
+      await StripeTerminal.confirmPaymentIntent(); rl('approved ' + ms());
       // The reader approved the card. Show it now and save the sale behind it (Stripe also tells the server itself).
       const o = order; order = null; el.remove(); done(o.total_cents, 'card'); saveLater(o.order_id);
-    } catch (e) { if (!gone && mine === run) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
+    } catch (e) { rl('ERR ' + ms() + ' ' + (e?.message || e)); if (!gone && mine === run) { status = e.message || 'The payment did not go through'; failed = NATIVE; draw(); } }
   }
   draw(); document.body.appendChild(el);
 }
 async function saveLater(oid) {
+  const log = rlTake();
   for (let i = 0; i < 20; i++) {
-    try { await api('complete', { order_id: oid }); return; }
+    try { await api('complete', { order_id: oid, log }); return; }
     catch (e) { await new Promise((ok) => setTimeout(ok, i < 5 ? 700 : 2500)); }
   }
   toast('The card was charged but the sale has not saved yet. Look it up under Find a sale in Cash before charging again.', true);
@@ -1432,7 +1453,7 @@ async function setupTerminal(simulated = false) {
     try { const j = await api('connection_token', {}); await StripeTerminal.setConnectionToken({ token: j.secret }); }
     catch (e) { await StripeTerminal.setConnectionToken({ token: '' }).catch(() => {}); toast('Reader sign in failed: ' + e.message, true); }
   });
-  await StripeTerminal.addListener(TerminalEventsEnum.UnexpectedReaderDisconnect, () => { S.reader = null; render(); toast('Card reader disconnected', true); });
+  await StripeTerminal.addListener(TerminalEventsEnum.UnexpectedReaderDisconnect, () => { rl('reader dropped'); S.reader = null; render(); toast('Card reader disconnected', true); });
   // The reader drops now and then (sleep, distance). The library tries to get it back by itself; show that.
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectStarted, () => { if (S.reader) { S.reader.reconnecting = true; render(); } });
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectSucceeded, () => { if (S.reader) { S.reader.reconnecting = false; render(); toast('Card reader back'); } });
@@ -1441,8 +1462,8 @@ async function setupTerminal(simulated = false) {
   await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, () => { S.readerUpdate = 0; render(); toast('Updating the card reader. Keep it on and close by, this can take a few minutes.'); });
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => { S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100); render(); });
   await StripeTerminal.addListener(TerminalEventsEnum.FinishInstallingUpdate, () => { S.readerUpdate = null; render(); toast('Card reader updated'); });
-  await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader && b && b.level != null) { S.reader.battery = b.level; if (S.tab === 'gear') render(); } });
-  await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
+  await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { rl('battery ' + b?.level); if (S.reader && b && b.level != null) { S.reader.battery = b.level; if (S.tab === 'gear') render(); } });
+  await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { rl('reader says ' + m?.messageType); const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
   // Test mode follows the server: a test key means simulated readers are available.
   await StripeTerminal.initialize({ isTest: !!simulated });
   terminalReady = true; terminalSim = !!simulated; terminalServer = S.server;
@@ -1466,8 +1487,8 @@ async function autoConnect(loud = false) {
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
     S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: false };
     await saveP('lastReader', r.serialNumber || '');
-    render(); toast('Reader connected');
-  } catch (e) { if (loud) toast(e.message || 'Could not connect the reader', true); }
+    rl('connected, battery ' + r.batteryLevel); render(); toast('Reader connected'); readBattery();
+  } catch (e) { rl('connect ERR ' + (e?.message || e)); if (loud) toast(e.message || 'Could not connect the reader', true); }
   finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
 // Keep trying while the app is open and the reader is gone, so nobody has to go find it in Settings.
@@ -1497,8 +1518,8 @@ async function connectReader(simulated) {
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
     S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: !!simulated };
     await saveP('lastReader', r.serialNumber || '');
-    render(); toast('Reader connected');
-  } catch (e) { toast(e.message || 'Could not connect the reader', true); }
+    rl('connected by hand, battery ' + r.batteryLevel); render(); toast('Reader connected'); readBattery();
+  } catch (e) { rl('connect ERR ' + (e?.message || e)); toast(e.message || 'Could not connect the reader', true); }
   finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
 
@@ -1526,6 +1547,7 @@ async function loadTab() {
     if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
+      readBattery();
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
       const j = await api('summary'); const el = document.getElementById('summary');

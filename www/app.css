@@ -404,7 +404,7 @@ html.blue .custscreen{background:#0a1124}
 .etqfoot{text-align:center;font-size:1.2em;color:var(--green);margin:16px 0 0}
 .paysc .cetq2 .etqfoot{font-size:24px}
 .custscreen.welcome .cbody{padding-bottom:40px}.custscreen.welcome h2{font-size:44px;margin:4px 0}.custscreen.welcome .ok-mark{transform:scale(1.4);margin-bottom:12px}.custscreen.welcome .btn{width:100%;max-width:420px;padding:20px;font-size:22px;margin-top:22px;flex:none}
-.custscreen .csmall{font-size:14px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:0;border:1px solid var(--line);margin-top:6px}
+.custscreen .csmall{font-weight:600;color:var(--muted);border:1px solid var(--line);margin-top:6px}
 .custscreen .btn.main{order:0}
 .sheet .acts .btn{white-space:nowrap}
 /* audit: sale buttons never push past the edge; discounts fit without scrolling */
@@ -633,3 +633,6 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 /* Pay screen: confirm is its own step after the tip, a blue outline circle like charge. */
 .paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid #6fa8ff;color:#6fa8ff;font-size:19px;font-weight:700}
 .paysc .csmalls{display:flex;gap:10px;justify-content:center}
+/* Pay screen: back to sale, change tip and type card are circles. */
+.custscreen .csmall{width:88px;height:88px;border-radius:50%;padding:6px;font-size:15px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;box-sizing:border-box;flex:none}
+.paysc .csmalls{margin-top:18px}

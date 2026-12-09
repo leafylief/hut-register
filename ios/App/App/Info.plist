@@ -29,7 +29,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Scans ticket and wallet QR codes at the door.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>The card reader needs your location so Stripe can process payments at The Hut.</string>
+	<string>The card reader needs your location so Stripe can process payments at Requiem.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
