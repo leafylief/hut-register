@@ -1,4 +1,4 @@
-:root{--bg:#e3f4ec;--on:#fff;--panel:#fff;--ink:#1d2b26;--green:#1f5f4f;--dark:#18231F;--sea:#bfe6d8;--sea2:#dff3ec;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
+:root{--bg:#e3f4ec;--on:var(--bg);--panel:#fff;--ink:#1d2b26;--green:#1f5f4f;--dark:#18231F;--sea:#bfe6d8;--sea2:#dff3ec;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
   --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:Montserrat,system-ui,sans-serif;color:var(--ink);background:var(--bg);overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -142,7 +142,7 @@ h1,h2,h3{margin:0;color:var(--green)}
 .row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:0;font-weight:700;font-size:16px;background:#fff}
 .row.pay.paid{opacity:1}
 .chip{padding:8px 12px;border-radius:0;border:1px solid var(--line);background:#fff;font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
-.chip.on{background:var(--green);color:#fff;border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
+.chip.on{background:var(--green);color:var(--on);border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
 .methods{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
 @media (max-width:760px){.acts4{grid-template-columns:repeat(2,1fr)}}
@@ -169,10 +169,10 @@ html.t-red{--bg:#1a0a0c;--field:#1e0c0f;--on:#2a0508;--head:#ffb3b3;--tog:#3a1a1
 html.t-orange{--bg:#1a1006;--field:#1e1308;--on:#2a1503;--head:#ffcf9e;--tog:#3a2812;--panel:#24180b;--ink:#fbefe2;--green:#ff9a3d;--dark:#100a03;--sea:#8f5a1f;--sea2:#33220f;--pink:#2e1f10;--line:#4a3318;--muted:#c4a888;--ok:#7fe0c0;--plum:#ffb3d0}
 html.t-gray{--bg:#141414;--field:#171717;--on:#111;--head:#e0e0e0;--tog:#2c2c2c;--panel:#1e1e1e;--ink:#ececec;--green:#c9c9c9;--dark:#0c0c0c;--sea:#5a5a5a;--sea2:#2a2a2a;--pink:#262626;--line:#333;--muted:#9a9a9a;--ok:#8fd6b0;--plum:#d0d0d0}
 /* Light themes. Green is the base. */
-html.t-yellow{--bg:#fdf6d8;--panel:#fffdf3;--ink:#2e2a14;--green:#8a6d00;--dark:#3a3210;--sea:#ecd98a;--sea2:#f8edbd;--pink:#f8edbd;--line:#ebe2b8;--muted:#7d7650}
-html.t-pink{--bg:#fde8f1;--panel:#fffafc;--ink:#2e1a24;--green:#b03a72;--dark:#3d1a2b;--sea:#f3b6d2;--sea2:#fbdbe9;--pink:#fbdbe9;--line:#f1d3e0;--muted:#86687a;--plum:#7a4fa0}
-html.t-lpurple{--bg:#efe8fb;--panel:#fcfaff;--ink:#241a3b;--green:#6a3fc0;--dark:#24163f;--sea:#cdb9f3;--sea2:#e4d9fa;--pink:#e4d9fa;--line:#dfd3f3;--muted:#74668f}
-html.t-lblue{--bg:#e4eefc;--panel:#fbfdff;--ink:#16233b;--green:#2458b8;--dark:#13213f;--sea:#b5cdf3;--sea2:#d9e6fb;--pink:#d9e6fb;--line:#d5e0f3;--muted:#66748f}
+html.t-yellow{--bg:#fde6cf;--panel:#fff8f0;--ink:#2e2014;--green:#ff9a3d;--dark:#3a2410;--sea:#f9cfa3;--sea2:#fbdcbd;--pink:#fbdcbd;--line:#f1d6ba;--muted:#806a54}
+html.t-pink{--bg:#fde8f1;--panel:#fffafc;--ink:#2e1a24;--green:#ff6b6b;--dark:#3d1a2b;--sea:#f3b6d2;--sea2:#fbdbe9;--pink:#fbdbe9;--line:#f1d3e0;--muted:#86687a;--plum:#7a4fa0}
+html.t-lpurple{--bg:#efe8fb;--panel:#fcfaff;--ink:#241a3b;--green:#b48cff;--dark:#24163f;--sea:#cdb9f3;--sea2:#e4d9fa;--pink:#e4d9fa;--line:#dfd3f3;--muted:#74668f}
+html.t-lblue{--bg:#e4eefc;--panel:#fbfdff;--ink:#16233b;--green:#6fa8ff;--dark:#13213f;--sea:#b5cdf3;--sea2:#d9e6fb;--pink:#d9e6fb;--line:#d5e0f3;--muted:#66748f}
 html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222;--sea:#cfcfcf;--sea2:#e2e2e2;--pink:#e2e2e2;--line:#dcdcdc;--muted:#737373;--plum:#5a5a5a}
 .row.staff .tel{text-decoration:none;margin-right:8px;font-size:16px}
 .row.staff .chip{text-decoration:none;color:var(--ink)}
@@ -618,7 +618,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .gear .gbtns .btn{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
 
 /* Pay screen: confirm is its own step after the tip, a blue outline circle like charge. */
-.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid #6fa8ff;color:#6fa8ff;font-size:19px;font-weight:700}
+.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--green);color:var(--green);font-size:19px;font-weight:700}
 .paysc .csmalls{display:flex;gap:10px;justify-content:center}
 /* Pay screen: back to sale, change tip and type card are circles. */
 .custscreen .csmall{width:88px;height:88px;border-radius:50%;padding:6px;font-size:15px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;box-sizing:border-box;flex:none}
@@ -649,5 +649,22 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 #bfk.on::before,#ck.on::before{content:'✓ '}
 /* The PIN cover sits over everything that was open; sheets and messages it raises sit over it. */
 .lockcover{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex}.lockcover~.veil{z-index:80}
-/* Round buttons on the PIN pads: set my pin, and back */
+/* Round buttons on the PIN pads (set my pin, back) and the wrong PIN notice */
 .pcirc{width:84px;height:84px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:13px;line-height:1.15;margin:14px auto 0;display:flex;align-items:center;justify-content:center;text-align:center}
+/* Names and choices in pick sheets are circles */
+.prow .chip.big{width:96px;height:96px;border-radius:50%;padding:6px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;white-space:normal;font-size:14px;box-sizing:border-box}
+/* Text inside every circle takes the theme's accent color: green on green, blue on blue and so on. A filled
+   (chosen) circle keeps its contrast text, and names over photos stay as they are so they can be read. */
+html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html #assignBtn,html .plusbtn:not(.isin),html .stat .card.salesbtn,html #addGuest,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--green)}
+.pcirc.bad{border-color:var(--bad);background:var(--bad);color:var(--on)}
+/* Ticket page: discount circles small enough that the panel never scrolls */
+.fpanel .cdisc.big{gap:6px}.fpanel .cdisc.big .chip{width:72px;height:72px;font-size:11.5px;padding:4px}.fpanel .cdisc.big .chip i{font-size:10px}
+/* A paid payout that was tapped: asks before undoing */
+.page.money>.payouts .toggle.on.ask{background:var(--bad);border-color:var(--bad);font-size:10px}
+/* Dark looks: clear, cash and charge read brighter, same weight, whether or not there's a sale yet */
+html.dark .cart .pay .btn[disabled]{opacity:.85}
+html.dark .cart .pay .btn.redclear{color:#ff9bb3!important;border-color:#ff7a9a!important}
+html.dark .cart .pay #cash{color:var(--head)!important;border-color:var(--green)}
+html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{color:#9cc4ff!important;border-color:#6fa8ff}
+/* Settings, connections: four circles fit one row so the reader and its battery stay in view */
+.gear .gconn .gbtns{gap:6px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:78px;height:78px;font-size:12px;padding:4px}
