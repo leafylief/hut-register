@@ -1,10 +1,10 @@
-:root{--bg:#e3f4ec;--on:var(--bg);--panel:#fff;--ink:#1d2b26;--green:#1f5f4f;--dark:#18231F;--sea:#bfe6d8;--sea2:#dff3ec;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
+:root{--bg:#e4f2e6;--on:var(--bg);--tx:var(--green);--panel:#f0f8f1;--ink:#1d2b26;--green:#263830;--dark:#18231F;--sea:#c2e3c8;--sea2:#dff0e2;--plum:#8f5371;--pink:#f6e3ee;--line:#e3ece8;--muted:#6f807a;--bad:#b23a5b;--ok:#2f7d62;
   --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:Montserrat,system-ui,sans-serif;color:var(--ink);background:var(--bg);overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 input,textarea,select{-webkit-user-select:text;user-select:text;font:inherit;font-size:16px}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
-h1,h2,h3{margin:0;color:var(--green)}
+h1,h2,h3{margin:0;color:var(--tx)}
 #app{height:100%;display:flex;flex-direction:column}
 
 /* top bar */
@@ -15,27 +15,27 @@ h1,h2,h3{margin:0;color:var(--green)}
 .top .ev span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .ev small{display:block;font-size:12px;font-weight:500;opacity:.65}
 .evcard{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:0;padding:4px;border:2px solid transparent;color:var(--ink)}
 .evcard img,.evcard .noimg{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:0;background:var(--line)}
-.evcard small{font-size:12px;color:var(--muted)}.evcard.on{border-color:var(--green)}.evcard.on small{color:var(--green);font-weight:700}
+.evcard small{font-size:12px;color:var(--muted)}.evcard.on{border-color:var(--green)}.evcard.on small{color:var(--tx);font-weight:700}
 .evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;max-height:70vh;overflow-y:auto}
 .evgrid .evcard{width:auto}.evgrid .evcard b{font-size:13px;text-align:center;line-height:1.2}
 .hrow h3{margin:0;font-size:18px}.vias{display:flex;gap:6px;flex-wrap:wrap}
 .via{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:0;background:var(--line);color:var(--ink)}
 .via.v-cash{background:#2f6b4f;color:#fff}.via.v-card,.via.v-pos{background:#3b5c99;color:#fff}.via.v-venmo{background:#3d95ce;color:#fff}.via.v-zelle{background:#6d1ed4;color:#fff}.via.v-online{background:#8a5a2b;color:#fff}.via.v-comp{background:#777;color:#fff}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:0;font-size:13px;font-weight:600;background:#24332d;color:#cfe8de;white-space:nowrap}
-.pill.on{background:var(--sea);color:var(--green)}
+.pill.on{background:var(--sea);color:var(--tx)}
 .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
 
 /* tabs */
-.tabs{display:flex;gap:4px;padding:8px 12px calc(8px + var(--safe-b));background:#fff;border-top:1px solid var(--line);order:3}
+.tabs{display:flex;gap:4px;padding:8px 12px calc(8px + var(--safe-b));background:var(--panel);border-top:1px solid var(--line);order:3}
 .tabs button{flex:1;padding:8px 4px;border-radius:0;font-size:12px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 .tabs button svg{width:22px;height:22px}
-.tabs button.on{background:var(--sea2);color:var(--green)}
+.tabs button.on{background:var(--sea2);color:var(--tx)}
 .main{flex:1;min-height:0;display:flex;order:2}
 
 /* register */
 .reg{flex:1;display:flex;min-width:0}
 .cats{display:flex;gap:8px;padding:12px 14px;overflow-x:auto}
-.cats button{background:#fff;font-weight:600;border:1px solid var(--line);white-space:nowrap}
+.cats button{background:var(--panel);font-weight:600;border:1px solid var(--line);white-space:nowrap}
 .cats button.on{background:var(--green);color:#fff;border-color:var(--green)}
 .left{flex:1;display:flex;flex-direction:column;min-width:0}
 .grid{flex:1;overflow-y:auto;padding:4px 14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-content:start}
@@ -49,53 +49,53 @@ h1,h2,h3{margin:0;color:var(--green)}
 .tile .qty{position:absolute;top:8px;left:8px;min-width:28px;height:28px;border-radius:0;background:var(--plum);display:grid;place-items:center;font-weight:700;font-size:14px;padding:0 8px}
 .empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px}
 
-.cart{width:340px;max-width:42%;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.cart{width:340px;max-width:42%;background:var(--sea2);border-left:1px solid var(--line);display:flex;flex-direction:column}
 .cart h3{padding:14px 16px 6px;font-size:24px}
 .lines{overflow-y:auto;padding:0 10px}
 .line{display:flex;align-items:center;gap:8px;padding:10px 6px;border-bottom:1px solid var(--line)}
 .line .n{flex:1;font-size:14px;font-weight:500}.line .n small{display:block;color:var(--muted);font-weight:400}
 .line .q{display:flex;align-items:center;gap:4px}
-.line .q button{width:30px;height:30px;border-radius:50%;background:var(--sea2);font-weight:700;color:var(--green)}
+.line .q button{width:30px;height:30px;border-radius:50%;background:var(--sea2);font-weight:700;color:var(--tx)}
 .line .a{min-width:64px;text-align:right;font-weight:600;font-size:14px}
 .who{margin:8px 12px;padding:10px 12px;border-radius:0;background:var(--sea2);font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tot{padding:10px 16px;border-top:1px solid var(--line);font-size:14px}
-.tot div{display:flex;justify-content:space-between;padding:3px 0}.tot .big{font-size:20px;font-weight:700;color:var(--green)}
+.tot div{display:flex;justify-content:space-between;padding:3px 0}.tot .big{font-size:20px;font-weight:700;color:var(--tx)}
 .pay{display:flex;gap:8px;padding:0 12px calc(12px)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 18px;border-radius:0;font-weight:700;font-size:16px;background:var(--sea);color:var(--green)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 18px;border-radius:0;font-weight:700;font-size:16px;background:var(--sea);color:var(--tx)}
 .btn:active{background:var(--plum);color:var(--sea2)}
 .btn.main{flex:1;background:var(--green);color:#fff;font-size:18px}
-.btn.o{background:#fff;border:1px solid var(--line)}.btn.bad{background:#fbe3ea;color:var(--bad)}
+.btn.o{background:var(--panel);border:1px solid var(--line)}.btn.bad{background:#fbe3ea;color:var(--bad)}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .mini-cart{display:none}
 
 /* lists (guest list, check in, show, flyering) */
 .page{flex:1;overflow-y:auto;padding:16px 16px 30px;max-width:1400px;margin:0 auto;width:100%}
 .page h2{font-size:30px;margin-bottom:6px}
-.card{background:#fff;border-radius:0;padding:14px 16px;box-shadow:0 4px 18px rgba(31,95,79,.07);margin-bottom:12px}
-.search{width:100%;padding:13px 14px;border-radius:0;border:1px solid var(--line);background:#fff;margin:8px 0 12px}
+.card{background:var(--panel);border-radius:0;padding:14px 16px;box-shadow:0 4px 18px rgba(31,95,79,.07);margin-bottom:12px}
+.search{width:100%;padding:13px 14px;border-radius:0;border:1px solid var(--line);background:var(--panel);margin:8px 0 12px}
 .row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row .n{flex:1;min-width:0}.row .n b{display:block;font-weight:600}.row .n small{color:var(--muted)}
 .grp{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--plum);font-weight:700;margin:14px 2px 2px}
-.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:0;background:var(--sea2);color:var(--green)}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:0;background:var(--sea2);color:var(--tx)}
 .tag.bad{background:#fbe3ea;color:var(--bad)}
-.stepper{display:flex;align-items:center;gap:6px}.stepper button{width:34px;height:34px;border-radius:50%;background:var(--sea2);font-weight:700;color:var(--green)}
+.stepper{display:flex;align-items:center;gap:6px}.stepper button{width:34px;height:34px;border-radius:50%;background:var(--sea2);font-weight:700;color:var(--tx)}
 .flag{background:#fbe3ea;color:var(--bad);border-radius:0;padding:12px 14px;font-weight:600;margin:8px 0}
-.stat{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}.stat .card{flex:1;min-width:120px;margin:0;text-align:center}.stat b{font-size:24px;color:var(--green);display:block}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}.stat .card{flex:1;min-width:120px;margin:0;text-align:center}.stat b{font-size:24px;color:var(--tx);display:block}
 .set{display:flex;gap:14px;padding:10px 2px;border-bottom:1px solid var(--line)}.set .t{width:80px;font-weight:700;color:var(--plum)}
 .toggle{padding:7px 12px;border-radius:0;font-size:13px;font-weight:600;background:var(--sea2);color:var(--muted)}.toggle.on{background:var(--green);color:#fff}
 
 /* sheets */
 .veil{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,25,21,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
-.sheet{background:#fff;border-radius:0;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sheet{background:var(--panel);border-radius:0;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .sheet h2{font-size:30px;margin-bottom:8px}
 .sheet label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .sheet input,.sheet select{width:100%;padding:12px;border:1px solid var(--line);border-radius:0}
 .sheet .acts{display:flex;gap:8px;margin-top:16px}.sheet .acts .btn{flex:1}
-.big-total{font-size:44px;font-weight:700;color:var(--green);text-align:center;margin:8px 0}
+.big-total{font-size:44px;font-weight:700;color:var(--tx);text-align:center;margin:8px 0}
 .status{text-align:center;color:var(--muted);margin:10px 0;min-height:22px}
-.ok-mark{width:80px;height:80px;border-radius:50%;background:var(--sea);color:var(--green);display:grid;place-items:center;margin:8px auto;font-size:40px}
+.ok-mark{width:80px;height:80px;border-radius:50%;background:var(--sea);color:var(--tx);display:grid;place-items:center;margin:8px auto;font-size:40px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-.keys button{padding:18px 0;border-radius:0;background:var(--sea2);font-size:22px;font-weight:600;color:var(--green)}
+.keys button{padding:18px 0;border-radius:0;background:var(--sea2);font-size:22px;font-weight:600;color:var(--tx)}
 .pin{display:flex;gap:10px;justify-content:center;margin:14px 0}.pin span{width:14px;height:14px;border-radius:50%;border:2px solid var(--green)}.pin span.f{background:var(--green)}
 .login{flex:1;display:grid;place-items:center;padding:20px}
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 18px;border-radius:0;font-weight:600;z-index:90;max-width:90%;text-align:center}
@@ -120,7 +120,7 @@ h1,h2,h3{margin:0;color:var(--green)}
 .waiver .wtext{font-size:15px;line-height:1.5;max-height:34vh;overflow:auto;-webkit-user-select:text;user-select:text}
 .waiver label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .waiver input:not([type=checkbox]){width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px}
-.sigpad{display:block;width:100%;height:180px;border:2px dashed var(--line);border-radius:0;background:#fff;touch-action:none}
+.sigpad{display:block;width:100%;height:180px;border:2px dashed var(--line);border-radius:0;background:var(--panel);touch-action:none}
 .waiver .acts{display:flex;margin-top:14px}
 /* Tickets: the poster fills the space beside the ticket tiles, no popup */
 .stage{flex:1;min-height:0;display:flex}
@@ -139,41 +139,41 @@ h1,h2,h3{margin:0;color:var(--green)}
 .mline.count{font-weight:700}
 .acts4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.acts4 .btn{padding:12px 6px;font-size:14px}
 .money details{margin-top:10px}.money summary{cursor:pointer;color:var(--muted);font-size:14px}
-.row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:0;font-weight:700;font-size:16px;background:#fff}
+.row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:0;font-weight:700;font-size:16px;background:var(--panel)}
 .row.pay.paid{opacity:1}
-.chip{padding:8px 12px;border-radius:0;border:1px solid var(--line);background:#fff;font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
+.chip{padding:8px 12px;border-radius:0;border:1px solid var(--line);background:var(--panel);font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
 .chip.on{background:var(--green);color:var(--on);border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
 .methods{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
 @media (max-width:760px){.acts4{grid-template-columns:repeat(2,1fr)}}
 
 /* Dark themes. Green is the base; blue, purple and gray lay their colors over it. */
-html.dark{--bg:#0e1412;--field:#0f1613;--on:#06120d;--head:#9fe3c9;--tog:#24302b;--panel:#161d1a;--ink:#e6efeb;--green:#4fbf98;--dark:#0b100e;--sea:#2f7d62;--sea2:#1f2b26;--plum:#e08ab3;--pink:#2a1f26;--line:#2a3631;--muted:#8fa39b;--bad:#ff7a9a;--ok:#5fd3a6}
+html.dark{--bg:#0e1412;--field:#0f1613;--on:#06120d;--head:#a8d8b6;--tog:#24302b;--panel:#161d1a;--ink:#e6efeb;--green:#5fa877;--dark:#0b100e;--sea:#2f6e45;--sea2:#1f2b26;--plum:#e08ab3;--pink:#2a1f26;--line:#2a3631;--muted:#8fa39b;--bad:#ff7a9a;--ok:#5fd3a6}
 html.dark body{color:var(--ink)}
 html.dark h1,html.dark h2,html.dark h3{color:var(--head)}
 html.dark .tabs,html.dark .cart,html.dark .card,html.dark .sheet,html.dark .search,html.dark .btn.o,html.dark .cats button,html.dark .chip,html.dark .row.pay .amt,html.dark .fpanel{background:var(--panel);color:var(--ink)}
 html.dark .cats button.on,html.dark .chip.on{background:var(--green);color:var(--on);border-color:var(--green)}
 html.dark .btn.main{background:var(--green);color:var(--on)}
-html.dark .tabs button.on{background:var(--sea2);color:var(--green)}
+html.dark .tabs button.on{background:var(--sea2);color:var(--tx)}
 html.dark .toggle{background:var(--tog);color:var(--muted)}html.dark .toggle.on{background:var(--green);color:var(--on)}
 html.dark .card{box-shadow:none;border:1px solid var(--line)}
 html.dark input,html.dark textarea,html.dark select{background:var(--field);color:var(--ink);border-color:var(--line)}
 html.dark .veil{background:rgba(0,0,0,.6)}
 html.dark .login img{filter:invert(1)}
-html.dark .sigpad{background:#fff}
+html.dark .sigpad{background:var(--panel)}
 html.dark .tile{box-shadow:none}
 html.dark .flag{background:#3a2a1c;color:#ffd7a8}
 html.t-blue{--bg:#0a1124;--field:#0c1530;--on:#06102a;--head:#a9c8ff;--tog:#1b2748;--panel:#111a33;--ink:#e6ecfb;--green:#6fa8ff;--dark:#070d1d;--sea:#2c4d8f;--sea2:#16223f;--pink:#1d2140;--line:#24315a;--muted:#8d9cc4;--ok:#6fd3ff;--plum:#c9a2ff}
 html.t-purple{--bg:#120c22;--field:#150e28;--on:#12082a;--head:#d2bcff;--tog:#2a1f4a;--panel:#1c1430;--ink:#ece6fb;--green:#b48cff;--dark:#0b0716;--sea:#5a3d99;--sea2:#241a40;--pink:#2a1f3a;--line:#33265a;--muted:#a093c4;--ok:#7fe0c0;--plum:#ff9fd0}
-html.t-red{--bg:#1a0a0c;--field:#1e0c0f;--on:#2a0508;--head:#ffb3b3;--tog:#3a1a1e;--panel:#241013;--ink:#fbe9ea;--green:#ff6b6b;--dark:#100506;--sea:#8f2f3a;--sea2:#33141a;--pink:#2e1418;--line:#4a1f27;--muted:#c49aa0;--ok:#7fe0c0;--bad:#ffb347;--plum:#ffa8c8}
-html.t-orange{--bg:#1a1006;--field:#1e1308;--on:#2a1503;--head:#ffcf9e;--tog:#3a2812;--panel:#24180b;--ink:#fbefe2;--green:#ff9a3d;--dark:#100a03;--sea:#8f5a1f;--sea2:#33220f;--pink:#2e1f10;--line:#4a3318;--muted:#c4a888;--ok:#7fe0c0;--plum:#ffb3d0}
+html.t-red{--bg:#1a0a0c;--field:#1e0c0f;--on:#2a0508;--head:#ffb3b3;--tog:#3a1a1e;--panel:#241013;--ink:#fbe9ea;--green:#ff6b6b;--dark:#100506;--sea:#8f2f3a;--sea2:#33141a;--pink:#2e1418;--line:#4a1f27;--muted:#c49aa0;--ok:#7fe0c0;--bad:#ff4d5e;--plum:#ffa8c8}
+html.t-orange{--bg:#3b190d;--field:#33150a;--on:#281109;--head:#fbd3b4;--tog:#592a17;--panel:#482111;--ink:#fdeee2;--green:#f5ae7c;--dark:#291109;--sea:#733e21;--sea2:#4f2614;--pink:#411d10;--line:#64361f;--muted:#e0b596;--ok:#7fe0c0;--plum:#ffb3d0}
 html.t-gray{--bg:#141414;--field:#171717;--on:#111;--head:#e0e0e0;--tog:#2c2c2c;--panel:#1e1e1e;--ink:#ececec;--green:#c9c9c9;--dark:#0c0c0c;--sea:#5a5a5a;--sea2:#2a2a2a;--pink:#262626;--line:#333;--muted:#9a9a9a;--ok:#8fd6b0;--plum:#d0d0d0}
 /* Light themes. Green is the base. */
-html.t-yellow{--bg:#fde6cf;--panel:#fff8f0;--ink:#2e2014;--green:#ff9a3d;--dark:#3a2410;--sea:#f9cfa3;--sea2:#fbdcbd;--pink:#fbdcbd;--line:#f1d6ba;--muted:#806a54}
-html.t-pink{--bg:#fde8f1;--panel:#fffafc;--ink:#2e1a24;--green:#ff6b6b;--dark:#3d1a2b;--sea:#f3b6d2;--sea2:#fbdbe9;--pink:#fbdbe9;--line:#f1d3e0;--muted:#86687a;--plum:#7a4fa0}
-html.t-lpurple{--bg:#efe8fb;--panel:#fcfaff;--ink:#241a3b;--green:#b48cff;--dark:#24163f;--sea:#cdb9f3;--sea2:#e4d9fa;--pink:#e4d9fa;--line:#dfd3f3;--muted:#74668f}
-html.t-lblue{--bg:#e4eefc;--panel:#fbfdff;--ink:#16233b;--green:#6fa8ff;--dark:#13213f;--sea:#b5cdf3;--sea2:#d9e6fb;--pink:#d9e6fb;--line:#d5e0f3;--muted:#66748f}
-html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222;--sea:#cfcfcf;--sea2:#e2e2e2;--pink:#e2e2e2;--line:#dcdcdc;--muted:#737373;--plum:#5a5a5a}
+html.t-yellow{--bg:#fde6cf;--panel:#fef1e3;--ink:#2e2014;--green:#a3420a;--dark:#a3420a;--sea:#f9cfa3;--sea2:#fbdcbd;--pink:#fbdcbd;--line:#f1d6ba;--muted:#806a54}
+html.t-pink{--bg:#fde8f1;--panel:#fef2f7;--ink:#2e1a24;--green:#55263d;--dark:#3d1a2b;--sea:#f3b6d2;--sea2:#fbdbe9;--pink:#fbdbe9;--line:#f1d3e0;--muted:#86687a;--plum:#7a4fa0}
+html.t-lpurple{--bg:#f1e9fb;--panel:#f7f2fd;--ink:#241a3b;--green:#24163f;--dark:#24163f;--sea:#cdb9f3;--sea2:#e4d9fa;--pink:#e4d9fa;--line:#dfd3f3;--muted:#74668f}
+html.t-lblue{--bg:#e4eefc;--panel:#eff5fe;--ink:#16233b;--green:#13213f;--dark:#13213f;--sea:#b5cdf3;--sea2:#d9e6fb;--pink:#d9e6fb;--line:#d5e0f3;--muted:#66748f}
+html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222;--sea:#cfcfcf;--sea2:#e2e2e2;--pink:#e2e2e2;--line:#dcdcdc;--muted:#737373;--plum:#5a5a5a}
 .row.staff .tel{text-decoration:none;margin-right:8px;font-size:16px}
 .row.staff .chip{text-decoration:none;color:var(--ink)}
 .grid.narrow .tile{aspect-ratio:3/4}
@@ -181,7 +181,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .glcols{display:grid;gap:12px;margin-top:12px;align-items:start}.glcols .card{margin:0}
 .dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .datechip{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.datechip small{color:var(--muted)}
-.datechip.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}.datechip.on small{color:var(--green)}
+.datechip.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}.datechip.on small{color:var(--tx)}
 .pkclass{margin-bottom:10px}.pkc{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);text-align:left;font-size:16px}
 .pkc img{width:44px;height:58px;object-fit:cover;border-radius:0}
 
@@ -191,7 +191,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .showcols{display:flex;gap:18px}.showcols .page{flex:1;min-width:0}
 @media (max-width:760px){.showcols{flex-direction:column;padding:0}}
 .netdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:8px}.netdot.on{background:var(--ok)}.netdot.off{background:var(--bad)}
-.row.staff .tel{font-weight:600;color:var(--green)}
+.row.staff .tel{font-weight:600;color:var(--tx)}
 
 .salesbtn{cursor:pointer;color:var(--ink);text-align:inherit;font:inherit;border:1px solid var(--green)!important}.salesbtn.on{background:var(--sea2)}
 
@@ -281,7 +281,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .calwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:14px}.calm{margin:0}.calm h3{margin:0 0 8px}
 .calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.calw{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:2px 0}
 .cald{border:1px solid var(--line);display:flex;flex-direction:column}.cald.past{opacity:.45}.cald.today{border-color:var(--green)}
-.cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;border-radius:0;color:var(--ink)}.calc span{max-width:100%}.calc small{color:var(--green);font-weight:700}
+.cald .dn{font-size:12px;color:var(--muted)}.calc{display:flex;flex-direction:column;border-radius:0;color:var(--ink)}.calc span{max-width:100%}.calc small{color:var(--tx);font-weight:700}
 
 .pchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;margin:3px 6px 3px 0;border-radius:0;background:var(--sea2);color:var(--ink);font-weight:600;font-size:14px}.pchip span{opacity:.6}
 
@@ -295,10 +295,10 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 
 .set .b2b{font-size:11px;font-weight:700;color:var(--muted);background:var(--sea2);border-radius:0;padding:1px 6px;margin-left:4px}
 
-.slidebox{margin:6px 0 14px}.slideval{font-size:34px;font-weight:800;color:var(--green);margin-bottom:6px}
+.slidebox{margin:6px 0 14px}.slideval{font-size:34px;font-weight:800;color:var(--tx);margin-bottom:6px}
 .slider{-webkit-appearance:none;appearance:none;height:12px;border-radius:0;background:linear-gradient(90deg,var(--sea2),var(--green));outline:none;-webkit-user-select:none}
-.slider::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:4px solid var(--green);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
-.slider::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--green);cursor:pointer}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--panel);border:4px solid var(--green);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
+.slider::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--panel);border:4px solid var(--green);cursor:pointer}
 .slideends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
 /* Flyer on the left, the show's name, price and choices beside it, so the space is used. */
 @media (min-width:761px){.fpanel{display:grid;column-gap:24px;align-content:start;align-items:start}
@@ -320,9 +320,9 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .fpanel.noflyer{display:block}.stage>.cipage{flex:1;min-width:0}
 .stage>.cipage .cicols{grid-template-columns:1fr}.stage>.cipage .cidates{flex-wrap:wrap;overflow:visible}.stage>.cipage .cigrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage>.cipage .cicols .card .hrow{flex-wrap:nowrap}.stage>.cipage .cicols h3{white-space:nowrap}
 .row.pay.paid{background:var(--sea2);border-radius:0;padding-left:8px;padding-right:8px}.row.pay.paid b{text-decoration:none}
-.pastfly{width:160px;border-radius:0;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--green)}
+.pastfly{width:160px;border-radius:0;margin-bottom:10px}.pastbtn2.on{border-color:var(--green);color:var(--tx)}
 .grid.narrow.tcol{width:16vw;width:clamp(140px,16vw,200px);grid-template-columns:1fr}.tcol .pastbtn2{padding:10px 8px;font-size:14px;border-radius:0;width:100%}
-.change{font-size:20px;font-weight:700;color:var(--green);margin-top:10px;text-align:center}
+.change{font-size:20px;font-weight:700;color:var(--tx);margin-top:10px;text-align:center}
 .slidebox{width:100%;max-width:520px;box-sizing:border-box;padding-right:4px}.slider{width:100%;box-sizing:border-box;margin:0}.fpanel>.frow{margin:6px 0 14px}
 
 .cardel{padding:14px;border:1px solid var(--line);border-radius:0;background:var(--panel);margin:12px 0 6px}
@@ -382,7 +382,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 /* Stars, not dots */
 .etq{list-style:none;padding-left:0}
 .etq li{position:relative;padding-left:1.5em}
-.etq li::before{content:'★';position:absolute;left:0;color:var(--green)}
+.etq li::before{content:'★';position:absolute;left:0;color:var(--tx)}
 .wetq h3{margin:0 0 6px}.wetq .etq{margin:0}.wetq .etq li{margin:3px 0}
 
 /* Customer pay screen: etiquette on the left, tip and card on the right */
@@ -394,7 +394,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .paysc .cetq2 .etq li{margin:7px 0}
 .paysc .cstatus{font-size:20px;color:var(--ink);text-align:center}
 .paysc .readerpulse{margin-bottom:4px}
-.etqfoot{text-align:center;font-size:1.2em;color:var(--green);margin:16px 0 0}
+.etqfoot{text-align:center;font-size:1.2em;color:var(--tx);margin:16px 0 0}
 .paysc .cetq2 .etqfoot{font-size:24px}
 .custscreen.welcome .cbody{padding-bottom:40px}.custscreen.welcome h2{font-size:44px;margin:4px 0}.custscreen.welcome .ok-mark{transform:scale(1.4);margin-bottom:12px}.custscreen.welcome .btn{flex:none}
 .custscreen .csmall{font-weight:600;color:var(--muted);border:1px solid var(--line);margin-top:6px}
@@ -411,7 +411,7 @@ html.t-lgray{--bg:#ececec;--panel:#fafafa;--ink:#1f1f1f;--green:#444;--dark:#222
 .page.vibe2 h2{text-align:center;font-size:40px;margin-bottom:14px}
 .page.vibe2 .etq{font-size:24px}
 .page.vibe2 .etq li{margin:12px 0}
-.row.pay .sqtodo{background:transparent;border:1px dashed var(--green);color:var(--green);padding:6px 12px;font-size:13px}
+.row.pay .sqtodo{background:transparent;border:1px dashed var(--green);color:var(--tx);padding:6px 12px;font-size:13px}
 .paydrawer .pdacts.sq{grid-template-columns:1fr}.paydrawer .pdacts.sq [data-pgo=pay]{display:none}
 .tabs button svg[viewBox="0 0 30 21"]{width:31px;height:22px}
 .tabs button svg[viewBox="0 0 22 21"]{width:23px;height:22px}
@@ -502,7 +502,7 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 .tslist{display:flex;flex-direction:column}
 .tsl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:16px;text-align:left;cursor:pointer}
 .tsl:first-child{border-top:0}.tsl>span:last-child{display:flex;gap:14px;align-items:baseline}.tsl small{color:var(--muted);font-size:14px}.tsl b{min-width:26px;text-align:right;font-size:17px}
-.tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--green)}.tsl:active{opacity:.6}
+.tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--tx)}.tsl:active{opacity:.6}
 .tsdetail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{flex:none}
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
@@ -618,7 +618,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .gear .gbtns .btn{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
 
 /* Pay screen: confirm is its own step after the tip, a blue outline circle like charge. */
-.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--green);color:var(--green);font-size:19px;font-weight:700}
+.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--green);color:var(--tx);font-size:19px;font-weight:700}
 .paysc .csmalls{display:flex;gap:10px;justify-content:center}
 /* Pay screen: back to sale, change tip and type card are circles. */
 .custscreen .csmall{width:88px;height:88px;border-radius:50%;padding:6px;font-size:15px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;box-sizing:border-box;flex:none}
@@ -655,7 +655,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .prow .chip.big{width:96px;height:96px;border-radius:50%;padding:6px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;white-space:normal;font-size:14px;box-sizing:border-box}
 /* Text inside every circle takes the theme's accent color: green on green, blue on blue and so on. A filled
    (chosen) circle keeps its contrast text, and names over photos stay as they are so they can be read. */
-html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html #assignBtn,html .plusbtn:not(.isin),html .stat .card.salesbtn,html #addGuest,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--green)}
+html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html .plusbtn:not(.isin),html .stat .card.salesbtn,html #addGuest,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--tx)}
 .pcirc.bad{border-color:var(--bad);background:var(--bad);color:var(--on)}
 /* Ticket page: discount circles small enough that the panel never scrolls */
 .fpanel .cdisc.big{gap:6px}.fpanel .cdisc.big .chip{width:72px;height:72px;font-size:11.5px;padding:4px}.fpanel .cdisc.big .chip i{font-size:10px}
@@ -664,7 +664,47 @@ html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on
 /* Dark looks: clear, cash and charge read brighter, same weight, whether or not there's a sale yet */
 html.dark .cart .pay .btn[disabled]{opacity:.85}
 html.dark .cart .pay .btn.redclear{color:#ff9bb3!important;border-color:#ff7a9a!important}
-html.dark .cart .pay #cash{color:var(--head)!important;border-color:var(--green)}
+html.dark .cart .pay #cash{color:#8fe3bb!important;border-color:#5fd3a6}
 html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{color:#9cc4ff!important;border-color:#6fa8ff}
 /* Settings, connections: four circles fit one row so the reader and its battery stay in view */
 .gear .gconn .gbtns{gap:6px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:78px;height:78px;font-size:12px;padding:4px}
+/* Light looks: clear, cash and charge stay outlined, in deeper colors so they read on a pale panel */
+html:not(.dark) .cart .pay .btn[disabled]{opacity:.9}
+html:not(.dark) .cart .pay .btn.redclear{color:#b0304f!important;border-color:#b0304f!important}
+html:not(.dark) .cart .pay #cash{color:#1b7350!important;border-color:#1b7350}
+html:not(.dark) .cart .pay #charge:not([disabled]),html:not(.dark) .cart .pay #charge[disabled]{color:#2647a8!important;border-color:#2647a8;background:#eef3fe!important}
+/* Dark looks: the same three circles are filled, clear a deep red, cash a deep green, charge a deep blue */
+html.dark .cart .pay .btn.redclear{background:#451722!important}html.dark .cart .pay #cash{background:#173d2b!important}
+html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{background:#1b2545!important}
+/* Ticket page, show column: the tiles give up height before the past shows circle is pushed off the bottom */
+@media (min-width:761px){.stage>.grid.narrow.tcol{display:flex;flex-direction:column}.tcol .tile{flex:0 1 auto;min-height:120px;width:100%}.tcol .pastbtn2{margin:10px auto 6px!important}}
+/* Dark looks: a red action button (yes, refund; disconnect) keeps its pale fill, with the same red text the light looks use */
+html.dark .btn.bad{background:#fbe3ea;color:#b23a5b}
+/* Ticket page: typing your own amount is a circle with a big dollar sign; once set it shows the amount */
+#famtCustom{width:84px;height:84px;border-radius:50%;padding:0;margin:14px 0 0;font-size:34px;line-height:1;color:var(--tx)}#famtCustom small{font-size:14px;font-weight:700}#famtCustom.on{background:var(--green);color:var(--on);border-color:var(--green)}
+/* Dark looks: text on a mid tone fill (the reader pill, add on the guest list) uses the lighter heading shade so it reads */
+html.dark .pill.on,html.dark #addGuest{color:var(--head)}
+/* Line up, crew: the names sit in a row and the assign circle goes to their right, not underneath */
+.rolerow .rppl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 22px}
+/* Guest list: the links circle beside add, and the spots choice in the links sheet */
+#staffLinks{width:58px;height:58px;flex:none;border-radius:50%;padding:0;font-size:13px;color:var(--tx)}#slS{margin-bottom:10px}#slS .chip{width:76px;height:76px;border-radius:50%;padding:0;font-size:13px}
+/* Every pair of buttons at the foot of a sheet is two circles */
+.sheet .acts{justify-content:center;gap:18px}.sheet .acts .btn{flex:none;width:92px;height:92px;border-radius:50%;padding:4px;white-space:normal;font-size:14px;line-height:1.15}
+/* Pay drawer: cash, invoice and the typed one are circles, and so are % split, set amount and payout */
+.paydrawer .pdhow{display:flex;justify-content:center;gap:10px}.paydrawer .pdhow .pchip{width:70px;height:70px;border-radius:50%;padding:0;flex:none;font-size:12px;border:1px solid var(--line)}
+.paydrawer .pdacts,.paydrawer .pdacts.sq{display:flex;justify-content:center;gap:12px}.paydrawer .pdacts .btn{width:78px;height:78px;border-radius:50%;padding:4px;flex:none;font-size:13px;line-height:1.15;white-space:normal}
+.paydrawer .pdacts [data-pmode].on{background:var(--green);color:var(--on);border-color:var(--green)}.paydrawer .pdsplit{font-size:13px;color:var(--muted);text-align:center;min-height:0}.paydrawer .pdsplit:empty{display:none}
+/* Pay screen: confirm is green in every look */
+.paysc #confirmPay{border-color:#1b7350;color:#1b7350;background:#e3f4ea}html.dark .paysc #confirmPay{border-color:#5fd3a6;color:#8fe3bb;background:#173d2b}
+/* Light looks: the etiquette closing line is bold so it carries on a pale page */
+html:not(.dark) .etqfoot{font-weight:700}
+/* Circles wherever a button can comfortably be one (design pass, Dec 15). Rows you tap, the show picker, the
+   status pill, calendar cells and typing fields stay as they are. */
+.acts4{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.acts4 .btn{width:78px;height:78px;border-radius:50%;padding:4px;flex:none;font-size:12px;line-height:1.15;white-space:normal}
+#addSet,#ciNew{width:78px;height:78px;border-radius:50%;padding:4px;font-size:12px;line-height:1.15;white-space:normal;display:inline-flex;align-items:center;justify-content:center;flex:none}
+#bfk,#bfAdd{width:84px;height:84px;border-radius:50%;padding:4px;font-size:13px;line-height:1.15;white-space:normal;flex:none;display:inline-flex;align-items:center;justify-content:center;margin:8px 8px 0 0}
+[data-refask],[data-refgo],[data-refno]{width:52px;height:52px;border-radius:50%;padding:2px!important;font-size:11px!important;line-height:1.1;white-space:normal;flex:none;display:inline-flex;align-items:center;justify-content:center}
+/* The open pay toggle is filled, so its label takes the fill's text color */
+html .page.money>.payouts .toggle.paybtn.open{color:var(--on)}
+/* The outvoice toggle on a payout row: the word fits the small circle */
+.page.money>.payouts .row.pay .sqtodo{width:58px;height:58px;font-size:10px;padding:0}

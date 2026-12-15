@@ -446,7 +446,7 @@ const VIEWS = {
     const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
     const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
-    return `<div class="showcols"><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
+    return `<div class="showcols"><div class="page"><div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button><button class="btn o" id="staffLinks">Links</button></div>
       ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
@@ -506,9 +506,9 @@ const VIEWS = {
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
       <div class="card payouts"><div class="hrow"><h2>Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
-        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · to pay in Square Bill Pay' : ''}${p.paid_at ? ` · paid ${esc(p.method)} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+        ${m.payouts.map((p) => `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           <span class="pamt">${money(p.amount_cents)}</span>
-          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">In Square</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer(p.amount_cents) : ''}`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
+          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer(p.amount_cents) : ''}`).join('') || (m.suggest.some((x) => /^(dj|door)/i.test(x.role)) ? '' : '<p style="color:var(--muted)">Nobody on the payout list yet.</p>')}
         ${m.suggest.map((x, i) => true ? `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="toggle paybtn${S.payOpen === 'v:' + i ? ' open' : ''}" data-pv="${i}">Pay</button></div>${S.payOpen === 'v:' + i ? payDrawer(0) : ''}` : '').join('')}
         <button class="btn o" id="addPay" style="margin-top:10px;width:100%">Pay in cash</button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
@@ -597,10 +597,13 @@ function askPin(title, back, note = '') {
   });
 }
 let saleSeq = 0, saleTimer = null;
+// Which side a sale belongs to: the classes side, or the show picked at the top.
+const saleScope = () => (classMode() ? 'class' : S.eventId ? 'show:' + S.eventId : '');
 async function loadSales() {
   const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
-  // Nothing typed: shows list the night's sales, classes list past sales (every class sale has a name on it).
-  try { const j = await api(q ? 'sales?q=' + encodeURIComponent(q) : classMode() ? 'sales?all=1' : 'sales'); if (seq !== saleSeq) return; S.sales = j.sales; S.salesHint = j.hint || ''; }
+  // The classes side lists class sales only; a show lists its own tickets and the drinks sold at it. Search stays inside the same set.
+  const scope = saleScope();
+  try { const j = await api('sales?' + (q ? 'q=' + encodeURIComponent(q) : classMode() ? 'all=1' : '') + (scope ? '&scope=' + encodeURIComponent(scope) : '')); if (seq !== saleSeq) return; S.sales = j.sales; S.salesHint = j.hint || ''; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
@@ -716,7 +719,7 @@ function wire() {
   on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
-  on('#famtCustom', () => amountSheet('Custom amount', S.flyerCustom ? S.flyerAmt : 0, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
+  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
   if (fr && fr.type === 'range') {
     // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
@@ -784,16 +787,21 @@ function wire() {
   on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents, async (c, v) => { const pp = S.money.payouts.find((p) => p.id === b.dataset.pamt), blank = !v.querySelector('#as').value.trim(); S.money = await api('payout/' + b.dataset.pamt, !blank || pp?.paid_at ? { amount_cents: c } : { remove: true }); render(); }, '<p style="color:var(--muted);margin:10px 0 0">0 is fine for someone who isn\'t taking pay. Empty the box to take them off the list.</p>'));
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
   // or Save amount (owed, pay later). No pop up.
-  const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; render(); setTimeout(() => document.querySelector('.paydrawer .pdamt input')?.focus(), 50); };
+  const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; S.payPct = false; render(); setTimeout(() => document.querySelector('.paydrawer .pdamt input')?.focus(), 50); };
   on('[data-pp]', (b) => tog('p:' + b.dataset.pp));
   on('[data-pv]', (b) => { const x = S.money.suggest[+b.dataset.pv]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); tog('v:' + b.dataset.pv); });
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
   on('[data-psq]', async (b) => { try { S.money = await api('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }); render(); } catch (e) { toast(e.message, true); } });
   on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); document.querySelector('.paydrawer .pdacts')?.classList.toggle('sq', S.payHow === 'square'); const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
   document.querySelector('.pother')?.addEventListener('input', (e) => { const t = e.target.value.trim(); e.target.classList.toggle('on', !!t); document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', !t && x.dataset.phow === 'cash')); S.payHow = t || 'cash'; document.querySelector('.paydrawer .pdacts')?.classList.remove('sq'); });
+  // % split: the amount box switches between dollars and a percent of ticket sales, and says what it comes to.
+  on('[data-pmode]', () => { S.payPct = !S.payPct; render(); setTimeout(() => document.querySelector('.paydrawer .pdamt input')?.focus(), 50); });
+  document.querySelector('.paydrawer .pdamt input')?.addEventListener('input', (e) => { if (!S.payPct) return; const n = parseFloat(e.target.value || '0'), t = ticketCents(); document.querySelector('.pdsplit').textContent = `of ${money(t)} in ticket sales${n > 0 ? ' = ' + money(Math.round(t * Math.min(100, n) / 100)) : ''}`; });
   on('[data-pgo]', async (b) => {
-    const raw = document.querySelector('.paydrawer .pdamt input').value.trim(), c = Math.round(parseFloat(raw || '0') * 100);
-    if (!raw || !(c >= 0)) return toast('Type the amount (0 is fine)', true);
+    // In split mode the box holds a percent of the show's ticket sales; otherwise dollars.
+    const raw = document.querySelector('.paydrawer .pdamt input').value.trim(), n = parseFloat(raw || '0');
+    const c = S.payPct ? Math.round(ticketCents() * Math.min(100, n) / 100) : Math.round(n * 100);
+    if (!raw || !(c >= 0)) return toast(S.payPct ? 'Type the percent' : 'Type the amount (0 is fine)', true);
     const paid = b.dataset.pgo === 'pay', [kind, key] = S.payOpen.split(':');
     try {
       let pid = key;
@@ -931,7 +939,7 @@ function flyerPanel(items) {
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
-      <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" style="margin-top:12px">${S.flyerCustom ? 'Custom amount · ' + money(S.flyerAmt) + ' · change' : 'Custom amount'}</button></div>` : ''}
+      <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button></div>` : ''}
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }
 // Sliding scale: moving the price changes the tickets for that show already in the sale (all at the new price).
@@ -973,7 +981,7 @@ function customDiscount(after) {
   sheet(`<h2>Custom discount</h2>
     <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
     <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Discount it</button></div>`, (v, close) => {
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Apply</button></div>`, (v, close) => {
     const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
     v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
     v.querySelector('[data-x]').onclick = close;
@@ -1049,16 +1057,23 @@ function drawerSheet(kind) {
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
+// What a payout method is called on screen. 'square' (pay later through Square Bill Pay) is called an outvoice.
+const payName = (m) => (m === 'square' ? 'Outvoice' : m[0].toUpperCase() + m.slice(1));
+// Ticket money for the show at the top: what a percentage split is a share of.
+function ticketCents() {
+  return [...(S.guests || []).filter((x) => x.grp === 'tickets'), ...(S.bookings || [])].reduce((a, x) => a + (x.amount_cents || 0), 0);
+}
 function payDrawer(amt) {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  return `<div class="paydrawer"><div class="pdamt"><span>$</span><input inputmode="decimal" placeholder="0.00" value="${amt ? (amt / 100).toFixed(2) : ''}"></div>
-    <div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
-    <div class="pdacts${how === 'square' ? ' sq' : ''}"><button class="btn o sm" data-pgo="save">Set amount</button><button class="btn main sm" data-pgo="pay">Payout</button></div></div>`;
+  return `<div class="paydrawer"><div class="pdamt"><span>${S.payPct ? '%' : '$'}</span><input inputmode="decimal" placeholder="${S.payPct ? '0' : '0.00'}" value="${!S.payPct && amt ? (amt / 100).toFixed(2) : ''}"></div>
+    <div class="pdsplit">${S.payPct ? `of ${money(ticketCents())} in ticket sales` : ''}</div>
+    <div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
+    <div class="pdacts${how === 'square' ? ' sq' : ''}"><button class="btn o sm${S.payPct ? ' on' : ''}" data-pmode>% split</button><button class="btn o sm" data-pgo="save">Set amount</button><button class="btn main sm" data-pgo="pay">Payout</button></div></div>`;
 }
 function paySheet(p) {
   const methods = S.money?.methods || ['cash', 'square', 'other'];
   sheet(`<h2>Pay ${esc(p.name)}</h2><p style="font-size:30px;font-weight:700;margin:4px 0 10px">${money(p.amount_cents)}</p>
-    <div class="methods">${methods.map((m, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>
+    <div class="methods">${methods.map((m, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${m}">${payName(m)}</button>`).join('')}</div>
     <p style="color:var(--muted);font-size:13px">Cash comes out of the drawer total.</p>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Mark paid</button></div>`, (v, close) => {
     let m = methods[0];
@@ -1146,7 +1161,7 @@ function customerSheet(note, then, strict) {
 }
 
 function orderBody(method) {
-  return { method, discount_id: S.discount && S.discount.id !== 'custom' ? S.discount.id : null, custom_discount: S.discount?.id === 'custom' ? { type: S.discount.type, value: S.discount.value } : null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents, custom: l.custom || undefined })),
+  return { method, ctx: saleScope() || undefined, discount_id: S.discount && S.discount.id !== 'custom' ? S.discount.id : null, custom_discount: S.discount?.id === 'custom' ? { type: S.discount.type, value: S.discount.value } : null, lines: S.cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price_cents: l.price_cents, custom: l.custom || undefined })),
     ...(S.customer?.id ? { customer_id: S.customer.id } : S.customer ? { customer: S.customer } : {}) };
 }
 
@@ -1527,12 +1542,15 @@ async function pastNumbers(e) {
     ${row('On the guest list', heads)}${row('In the door', inn)}</div></div>
     <div class="acts"><button class="btn o" data-x>Close</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
-// Staff links: one link per person for tonight. They open it on their phone and type in their names.
+// Guest list links: one link per person for this show. They open it on their own phone and type in their names,
+// up to the number of spots picked here (1, 2 or 5).
 async function staffLinksSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
   if (!S.info?.staff) { try { S.info = await api('info'); } catch {} }
   const people = [...new Set([...(S.info?.staff || []).map((x) => x.name), ...peopleFor('Door')].filter(Boolean))];
-  const v = sheet(`<h2>Staff links</h2><p class="sub" style="margin:0 0 10px;color:var(--muted)">Tap a name to make their link for tonight, then copy or text it. Each link holds 5 names.</p>
+  let spots = 2;
+  const v = sheet(`<h2>Guest list links</h2><p class="sub" style="margin:0 0 10px;color:var(--muted)">Pick how many names the link holds, then tap a person or type a name. Copy or text them the link and they add their own people.</p>
+    <div class="prow" id="slS">${[1, 2, 5].map((n) => `<button class="chip${spots === n ? ' on' : ''}" data-sp="${n}">${n} ${n === 1 ? 'name' : 'names'}</button>`).join('')}</div>
     <div class="prow" id="slP">${people.map((n) => `<button class="chip big" data-sl="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
     <input id="slN" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
     <div id="slL" style="margin-top:12px"></div>
@@ -1540,9 +1558,10 @@ async function staffLinksSheet() {
   const draw = (links) => {
     v.querySelector('#slL').innerHTML = links.map((l) => `<div class="row sllink"><div class="n"><b>${esc(l.owner)}</b><small>${l.used} of ${l.spots} used</small></div><button class="btn o sm" data-slc="${esc(l.url)}">Copy</button><button class="btn o sm" data-sls="${esc(l.url)}" data-slo="${esc(l.owner)}">Text</button></div>`).join('');
     v.querySelectorAll('[data-slc]').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.slc); toast('Link copied'); } catch { const i = document.createElement('input'); i.value = b.dataset.slc; i.style.cssText = 'width:100%;margin-top:6px;padding:8px;border-radius:0'; b.closest('.row').after(i); i.select(); } });
-    v.querySelectorAll('[data-sls]').forEach((b) => b.onclick = () => { const body = encodeURIComponent(`Put your people on tonight's list: ${b.dataset.sls}`); location.href = `sms:&body=${body}`; });
+    v.querySelectorAll('[data-sls]').forEach((b) => b.onclick = () => { const body = encodeURIComponent(`Put your people on the guest list: ${b.dataset.sls}`); location.href = `sms:&body=${body}`; });
   };
-  const make = async (owner) => { try { const j = await api('door/links', { occurrence_id: S.eventId, owner }); draw(j.links); } catch (e) { toast(e.message, true); } };
+  const make = async (owner) => { try { const j = await api('door/links', { occurrence_id: S.eventId, owner, spots }); draw(j.links); } catch (e) { toast(e.message, true); } };
+  v.querySelectorAll('[data-sp]').forEach((b) => b.onclick = () => { spots = +b.dataset.sp; v.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); });
   v.querySelectorAll('[data-sl]').forEach((b) => b.onclick = () => make(b.dataset.sl));
   v.querySelector('#slGo').onclick = () => { const n = v.querySelector('#slN').value.trim(); if (!n) return toast('Type a name', true); v.querySelector('#slN').value = ''; make(n); };
   make('');
@@ -1784,8 +1803,8 @@ async function usePrefs() {
 }
 // Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
 // Dark looks run in rainbow order (red to violet), light looks the other way (violet to red); gray closes each row.
-const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#1a1006', '#24180b', '#ff9a3d'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#4fbf98'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
-  ['lpurple', 'purple', 0, '#24163f', '#efe8fb', '#b48cff'], ['lblue', 'blue', 0, '#13213f', '#e4eefc', '#6fa8ff'], ['light', 'green', 0, '#18231F', '#e3f4ec', '#1f5f4f'], ['yellow', 'orange', 0, '#3a2410', '#fde6cf', '#ff9a3d'], ['pink', 'pink', 0, '#3d1a2b', '#fde8f1', '#ff6b6b'], ['lgray', 'gray', 0, '#222222', '#ececec', '#444444']];
+const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#3b190d', '#482111', '#f5ae7c'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#5fa877'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
+  ['lpurple', 'purple', 0, '#24163f', '#f1e9fb', '#24163f'], ['lblue', 'blue', 0, '#13213f', '#e4eefc', '#13213f'], ['light', 'green', 0, '#18231F', '#e4f2e6', '#263830'], ['yellow', 'orange', 0, '#a3420a', '#fde6cf', '#a3420a'], ['pink', 'pink', 0, '#3d1a2b', '#fde8f1', '#55263d'], ['lgray', 'gray', 0, '#222222', '#ececec', '#444444']];
 function applyTheme() {
   const t = THEMES.find((x) => x[0] === S.theme) || THEMES.find((x) => x[0] === 'blue'), h = document.documentElement;
   h.className = [...h.classList].filter((c) => c !== 'dark' && !c.startsWith('t-')).concat(t[2] ? 'dark' : [], 't-' + t[0]).join(' ');
