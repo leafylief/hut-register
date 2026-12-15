@@ -12,7 +12,8 @@ import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning';
 const NATIVE = Capacitor.isNativePlatform();
 // In a browser the register talks to the site it was opened from; the installed app starts on the test site.
 // The installed app starts on the live site. The test site is picked by hand in Settings, System.
-const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : 'https://thehutwarehouse.com';
+const OLD_SITE = 'https://thehutwarehouse.com', LIVE_SITE = 'https://requiemwarehouse.com';
+const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : LIVE_SITE;
 const $app = document.getElementById('app');
 
 // ---------- state ----------
@@ -90,6 +91,7 @@ async function readBattery() {
 const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('simdev', d); } return d; } catch { return 'web'; } })();
 let lastTab = '';
 function render() {
+  window.__up = true; // tells the start page these screens started fine (see index.html)
   if (!S.token) return renderLogin();
   if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
   if (S.tab === 'buy') S.cat = 'classes';
@@ -128,21 +130,29 @@ async function signedIn(j) {
 }
 // Go to the tab this person opens on, when that tab exists in the section they are in.
 function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
-// First PIN: the door names that have none yet, then 4 digits typed twice.
+// First PIN: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
 async function claimPin(after) {
   let names = [];
   try { names = (await api('pin/names', { device: S.dev })).names; } catch (e) { return toast(e.message, true); }
   if (!names.length) return toast('Everyone on the door list has a PIN. The master PIN can reset one in Settings.', true);
-  sheet(`<h2>Who are you?</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>`, (v, close) => {
-    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
-      tap(); close();
-      const a = await askPin('Pick a 4 digit PIN'); if (a == null) return;
-      if (!/^\d{4}$/.test(a)) return toast('A PIN is 4 digits', true);
-      const again = await askPin('Type it once more'); if (again == null) return;
-      if (again !== a) return toast('Those two didn\'t match. Try again.', true);
-      try { await signedIn(await api('pin/claim', { device: S.dev, name: b.dataset.an, pin: a })); after(); } catch (e) { toast(e.message, true); }
+  const pickName = () => new Promise((ok) => {
+    const v = sheet(`<h2>Who are you?</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n, names))}</button>`).join('')}</div><button class="pcirc" data-back>Back</button>`, (v, close) => {
+      v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); close(); ok(b.dataset.an); });
+      v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(null); };
     });
+    v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
   });
+  for (;;) {
+    const name = await pickName(); if (!name) return;
+    for (;;) {
+      const a = await askPin('Pick a 4 digit PIN', true); if (a == null) return; if (a === BACK) break;
+      if (!/^\d{4}$/.test(a)) { toast('A PIN is 4 digits', true); continue; }
+      const again = await askPin('Type it once more', true); if (again == null) return; if (again === BACK) continue;
+      if (again !== a) { toast('Those two didn\'t match. Try again.', true); continue; }
+      try { await signedIn(await api('pin/claim', { device: S.dev, name, pin: a })); after(); } catch (e) { toast(e.message, true); }
+      return;
+    }
+  }
 }
 // The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
 // it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
@@ -151,9 +161,9 @@ function pinPad(host, done) {
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
       <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
-      <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
+      <div class="pin">${Array.from({ length: 4 }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${S.dev ? '<button class="btn o sm" id="newPin" style="margin-top:14px">Set my PIN</button>' : ''}
+      ${S.dev ? '<button class="pcirc" id="newPin">Set my PIN</button>' : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
     host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
       tap(); const k = b.dataset.k;
@@ -186,6 +196,15 @@ const ROLES = ['Producer', 'Door', 'Security', 'Promotion'];
 const allRoles = () => [...ROLES, ...Object.keys(S.info?.role_people || {}).filter((r) => !ROLES.some((x) => x.toLowerCase() === r.toLowerCase()))];
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
+// Wherever a staff member is picked they show by first name; two who share one get a last initial. Artists and
+// anyone typed in by hand keep their whole name, and so does the staff list with phone numbers.
+function firstOf(n, pool) {
+  const all = pool || [...(S.info?.staff || []).map((p) => p.name), ...Object.values(S.info?.role_people || {}).flat()];
+  const key = (x) => String(x).trim().toLowerCase(), parts = String(n).trim().split(/\s+/);
+  if (parts.length < 2 || !all.some((x) => key(x) === key(n))) return n;
+  const twin = all.some((x) => key(x) !== key(n) && key(x).split(/\s+/)[0] === parts[0].toLowerCase());
+  return twin ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+}
 function peopleFor(role) { const r = String(role || ''); if (/^(dj|artist)/i.test(r)) return lineupDJs(); const rp = S.info?.role_people || {}; const k = Object.keys(rp).find((x) => x.toLowerCase() === r.toLowerCase()); return k ? rp[k] : (S.info?.staff || []).map((p) => p.name); }
 function crewRoles(sh) {
   const have = (sh?.roles || []).map((r) => ({ role: r.role, people: String(r.people || '').split(',').map((x) => x.trim()).filter(Boolean) }));
@@ -214,7 +233,7 @@ function addRoleSheet() {
 // Settings: add a name to the people who work the door.
 function doorAddSheet() {
   const have = peopleFor('Door').map((n) => n.toLowerCase()), names = (S.info?.staff || []).map((x) => x.name).filter((n) => n && !have.includes(n.toLowerCase()));
-  sheet(`<h2>Add to the door</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  sheet(`<h2>Add to the door</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
     const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); } catch (e) { toast(e.message, true); } };
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); add(b.dataset.an); });
@@ -223,7 +242,7 @@ function doorAddSheet() {
 }
 function assignCrew(role, was = '') {
   const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
-  sheet(`<h2>${esc(role)}</h2><div class="prow">${names.map((n) => `<button class="chip big${n === was ? ' on' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('')}${was ? '<button class="chip big" data-an="">unassign</button>' : ''}</div>
+  sheet(`<h2>${esc(role)}</h2><div class="prow">${names.map((n) => `<button class="chip big${n === was ? ' on' : ''}" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}${was ? '<button class="chip big" data-an="">unassign</button>' : ''}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
     const set = async (n) => {
       const list = crewRoles(S.show), r = list.find((x) => x.role === role); if (!r) return close();
@@ -449,7 +468,7 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2><button class="btn o sm" id="addSet">+ Add artist</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(n)}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
         
 </div>
@@ -517,14 +536,14 @@ const VIEWS = {
     const n = S.net || {};
     return `<div class="page gear"><h2>Settings</h2>
       <div class="card gdoor"><div class="grp">Working the door</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(nm)}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
-        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
+        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p>
         <div class="gbtns"><button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button><button class="btn o" id="lockNow">Lock</button>' : ''}</div></div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
         <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b><br>battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported by the reader yet'}</b>${S.reader.sw ? `<br>reader software <b>${esc(S.reader.sw)}</b>` : ''}${S.readerUpdate != null && S.readerTo ? `<br>updating to <b>${esc(S.readerTo)}</b>` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
-        <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
+        <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
       <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
       <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
@@ -551,12 +570,15 @@ function salesCard() {
   // Tap the card to open it over the whole page and read down the list; search is still there for a busy night.
   return `<div class="card salesfind${S.salesOpen ? ' open' : ''}"><div class="sftop"><h2>Transactions</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
 }
-// A PIN pad in a sheet. Gives back the digits typed, or null if it was closed.
-function askPin(title) {
+// A PIN pad in a sheet. Gives back the digits typed, null if it was closed, or BACK when its back button was tapped.
+// Every pad shows four dots and never more, so nothing on screen gives away that the master PIN is longer.
+const BACK = 'back';
+function askPin(title, back) {
   return new Promise((ok) => {
     let pin = '';
-    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2><div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>`, (v, close) => {
-      const dots = () => { v.querySelector('.pin').innerHTML = Array.from({ length: Math.max(6, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join(''); };
+    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2><div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>${back ? '<button class="pcirc" data-back>Back</button>' : ''}`, (v, close) => {
+      if (back) v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(BACK); };
+      const dots = () => { v.querySelector('.pin').innerHTML = Array.from({ length: 4 }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join(''); };
       v.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
         tap(); const k = b.dataset.k;
         if (k === '⌫') pin = pin.slice(0, -1);
@@ -726,13 +748,13 @@ function wire() {
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
-  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
     <div class="grp">Ask for a PIN after</div><div class="prow">${[[30, '30 seconds'], [120, '2 minutes'], [600, '10 minutes']].map(([n, l]) => `<button class="chip big${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>
     <p style="color:var(--muted);margin:10px 0 0">Both take the master PIN.</p>`, (v, close) => {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
-      try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${b.dataset.an} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
+      try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${firstOf(b.dataset.an)} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
     });
     v.querySelectorAll('[data-ls]').forEach((b) => b.onclick = async () => {
       tap(); close();
@@ -1046,7 +1068,7 @@ async function personPaySheet(preRole) {
     const draw = () => {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
-      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
+      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(firstOf(n))}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
       v.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { role = b.dataset.r; name = ''; draw(); });
       v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { name = b.dataset.n; v.querySelector('#pn').value = ''; draw(); });
     };
@@ -1188,7 +1210,6 @@ async function keyedCharge(tip = 0) {
   } catch (e) { st(e.message || 'Could not start the card'); }
 }
 // Tips are only for drinks: a sale with no drinks goes straight to the card.
-const hasTicketsInSale = () => !classMode() && S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'tickets');
 // Charge. When free classes bring the total to nothing, the sale just finishes: no card, no reader.
 async function startCharge() {
   const t = cartTotals();
@@ -1202,7 +1223,7 @@ async function startCharge() {
 // The customer facing pay screen. Staff hit Charge and turn the iPad to the customer. Ticket sales keep the
 // dance floor etiquette up the whole time. Every sale shows the tip row and a Confirm; Confirm wakes the reader.
 async function payScreen() {
-  const base = cartTotals().total, etq = hasTicketsInSale();
+  const base = cartTotals().total, etq = !classMode(); // every sale at a show keeps the etiquette up, drinks included
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
   const CHIPS = [100, 200, 500, 1000], PCTS = [10, 15, 20, 25];
@@ -1494,7 +1515,7 @@ async function staffLinksSheet() {
   if (!S.info?.staff) { try { S.info = await api('info'); } catch {} }
   const people = [...new Set([...(S.info?.staff || []).map((x) => x.name), ...peopleFor('Door')].filter(Boolean))];
   const v = sheet(`<h2>Staff links</h2><p class="sub" style="margin:0 0 10px;color:var(--muted)">Tap a name to make their link for tonight, then copy or text it. Each link holds 5 names.</p>
-    <div class="prow" id="slP">${people.map((n) => `<button class="chip big" data-sl="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div class="prow" id="slP">${people.map((n) => `<button class="chip big" data-sl="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
     <input id="slN" placeholder="Someone else" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
     <div id="slL" style="margin-top:12px"></div>
     <div class="acts"><button class="btn o" data-x>Done</button><button class="btn main" id="slGo">Make link</button></div>`, (vv, close) => { vv.querySelector('[data-x]').onclick = close; });
@@ -1530,7 +1551,7 @@ function addGuestSheet() {
 function serverSheet() {
   sheet(`<h2>System address</h2><p style="color:var(--muted);margin:0">The test site while we try things out, the live site once it's launched.</p>
     <label>Address</label><input id="srv" value="${esc(S.server)}">
-    <div class="keys" style="grid-template-columns:1fr 1fr"><button data-s="https://hut-test.lief-darling.workers.dev">Test site</button><button data-s="https://thehutwarehouse.com">Live site</button></div>
+    <div class="keys" style="grid-template-columns:1fr 1fr"><button data-s="https://hut-test.lief-darling.workers.dev">Test site</button><button data-s="${LIVE_SITE}">Live site</button></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     v.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => (v.querySelector('#srv').value = b.dataset.s));
     v.querySelector('[data-x]').onclick = close;
@@ -1663,8 +1684,20 @@ async function connectReader(simulated) {
     S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: !!simulated };
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected'); readBattery();
-  } catch (e) { toast(e.message || 'Could not connect the reader', true); }
+  } catch (e) { if (!permissionHelp(e)) toast(e.message || 'Could not connect the reader', true); }
   finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
+}
+// The iPad asks for location and Bluetooth once each. After a "don't allow" it never asks again, so when the
+// reader search fails over one of them this sheet explains and opens Requiem's own page in the iPad's Settings.
+function permissionHelp(e) {
+  if (!NATIVE || !/iPad|iPhone|Macintosh/.test(navigator.userAgent) || !/location|bluetooth|permission|authoriz/i.test(e?.message || '')) return false;
+  sheet(`<h2>The reader needs two switches</h2><p style="color:var(--muted)">Location and Bluetooth both have to be on for Requiem. The iPad only asks once, so after a "don't allow" the switches live in Settings.</p>
+    <p style="color:var(--muted);font-size:13px">${esc(e.message || '')}</p>
+    <div class="acts"><button class="btn o" data-x>Not now</button><button class="btn main" data-ok>Open Settings</button></div>`, (v, close) => {
+    v.querySelector('[data-x]').onclick = close;
+    v.querySelector('[data-ok]').onclick = () => { close(); window.location.href = 'app-settings:'; };
+  });
+  return true;
 }
 
 // ---------- loading ----------
@@ -1747,6 +1780,8 @@ window.addEventListener('unhandledrejection', (e) => { const m = e.reason?.messa
 
 async function boot() {
   S.server = (await loadP('server')) || DEFAULT_SERVER;
+  // The installed app moved from the old Hut address to Requiem's. The sign in carries over: it is the same system.
+  if (NATIVE && S.server === OLD_SITE) { S.server = LIVE_SITE; saveP('server', LIVE_SITE); }
   S.token = (await loadP('token')) || null;
   S.eventId = (await loadP('event')) || null;
   S.flyerBy = (await loadP('flyerBy')) || '';
@@ -1760,6 +1795,8 @@ async function boot() {
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
   }
+  // The start page reads this to know which site to load the newest screens from.
+  try { localStorage.setItem('rq_base', S.server); } catch {}
   S.dev = (await loadP('dev')) || '';
   S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
   openOnTab();
@@ -1771,7 +1808,7 @@ async function boot() {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
     S.pinOn = (await loadP('pinOn')) !== '0'; lock();
-    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; S.dev = d.device; saveP('dev', d.device); if (!d.pin_on) unlock(); } catch {}
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; S.dev = d.device; saveP('dev', d.device); if (d.pin_on) lock(); else unlock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.

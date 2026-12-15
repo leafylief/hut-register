@@ -14,10 +14,36 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <div id="app"></div>
-  <script type="module" src="app.js"></script>
+  <script>
+  // The installed app loads its newest screens from the site, so most updates need no reinstall. The copy built
+  // into the app is used when the site can't be reached, when the site's copy needs a newer install (shell),
+  // or when the site's copy fails to start. In a browser this just loads the files next to this page.
+  (function () {
+    var SHELL = 1, V = '__V__';
+    var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    function load(base, v, onfail) {
+      var css = document.createElement('link'), started = false;
+      var js = function () { if (started) return; started = true; var s = document.createElement('script'); s.type = 'module'; s.src = base + 'app.js?v=' + v; if (onfail) s.onerror = onfail; document.body.appendChild(s); };
+      css.rel = 'stylesheet'; css.href = base + 'app.css?v=' + v; css.onload = js; css.onerror = onfail || js; document.head.appendChild(css);
+    }
+    function local() { load('', V); }
+    var useLocal = false; try { useLocal = sessionStorage.getItem('rq_local') === '1'; } catch (e) {}
+    if (!native || useLocal) return local();
+    var site = 'https://requiemwarehouse.com'; try { var saved = localStorage.getItem('rq_base'); if (saved && saved !== 'https://thehutwarehouse.com') site = saved; } catch (e) {}
+    var base = site.replace(/\/+$/, '') + '/requiem/', fell = false;
+    var fall = function () { if (fell) return; fell = true; try { sessionStorage.setItem('rq_local', '1'); } catch (e) {} location.reload(); };
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 4000);
+    fetch(base + 'version.json', { cache: 'no-store', signal: stop.signal }).then(function (r) { return r.json(); }).then(function (j) {
+      clearTimeout(timer);
+      if (!j || !j.v || j.shell > SHELL) return local();
+      window.__remote = j.v;
+      load(base, j.v, fall);
+      setTimeout(function () { if (!window.__up) fall(); }, 15000);
+    }).catch(function () { clearTimeout(timer); local(); });
+  })();
+  </script>
 </body>
 </html>
