@@ -74,7 +74,7 @@ const EXTRA = [['waiver', 'Waiver']];
 const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['sales', 'Sales'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
 const classMode = () => S.mode === 'classes';
-// The waiver tab follows the Show waiver switch in both shows and classes.
+// The waiver tab follows the Waiver switch in both shows and classes.
 const tabsNow = () => (classMode() ? CTABS : TABS).filter(([k]) => tabOn(k));
 const catOff = (k) => (classMode() ? k === 'tickets' : k === 'classes' || k === 'checkin');
 const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includes(k);
@@ -88,6 +88,7 @@ async function readBattery() {
 }
 // Each device gets its own practice reader, so two people testing at once don't share one.
 const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('simdev', d); } return d; } catch { return 'web'; } })();
+let lastTab = '';
 function render() {
   if (!S.token) return renderLogin();
   if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
@@ -96,34 +97,86 @@ function render() {
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; if (simOk) render(); }).catch(() => { simOk = false; }); }
   const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.readerUpdate != null ? `<span class="pill">Updating reader ${S.readerUpdate}%</span>` : S.reader ? `<span class="pill ${S.reader.reconnecting ? '' : 'on'}"><span class="dot"></span>${S.reader.reconnecting ? 'Reconnecting…' : esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
+  // A redraw of the same tab keeps the page and the transactions list where they were scrolled.
+  const same = lastTab === S.tab, pg = $app.querySelector('.main .page'), keep = pg && same ? pg.scrollTop : 0, keepS = same ? document.getElementById('saleRes')?.scrollTop || 0 : 0; lastTab = S.tab;
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-192.png" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
       <button id="readerPill">${readerPill}</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
+  if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
+  if (keepS) { const ns = document.getElementById('saleRes'); if (ns) ns.scrollTop = keepS; }
   wire();
+  quoteCheck();
 }
 
-function renderLogin() {
+// Signed in: keep the sign in, who it is, the tablet's mark, and that person's saved settings.
+async function signedIn(j) {
+  S.token = j.token; await saveP('token', j.token);
+  if (j.device) { S.dev = j.device; saveP('dev', j.device); }
+  S.pinOn = j.pin_on !== false; saveP('pinOn', S.pinOn ? '1' : '0'); S.lockSecs = j.lock_secs || 30;
+  const was = S.flyerBy;
+  // The master PIN belongs to nobody on the door list, so no name stays marked on the work that follows.
+  if (j.master) { S.flyerBy = ''; saveP('flyerBy', ''); }
+  if (j.name) {
+    S.flyerBy = j.name; saveP('flyerBy', j.name);
+    if (j.prefs) await saveP('prefs:' + j.name, JSON.stringify(j.prefs));
+    await usePrefs();
+    if (j.name !== was) openOnTab();
+  }
+}
+// Go to the tab this person opens on, when that tab exists in the section they are in.
+function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
+// First PIN: the door names that have none yet, then 4 digits typed twice.
+async function claimPin(after) {
+  let names = [];
+  try { names = (await api('pin/names', { device: S.dev })).names; } catch (e) { return toast(e.message, true); }
+  if (!names.length) return toast('Everyone on the door list has a PIN. The master PIN can reset one in Settings.', true);
+  sheet(`<h2>Who are you?</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>`, (v, close) => {
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
+      tap(); close();
+      const a = await askPin('Pick a 4 digit PIN'); if (a == null) return;
+      if (!/^\d{4}$/.test(a)) return toast('A PIN is 4 digits', true);
+      const again = await askPin('Type it once more'); if (again == null) return;
+      if (again !== a) return toast('Those two didn\'t match. Try again.', true);
+      try { await signedIn(await api('pin/claim', { device: S.dev, name: b.dataset.an, pin: a })); after(); } catch (e) { toast(e.message, true); }
+    });
+  });
+}
+// The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
+// it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
+function pinPad(host, done) {
   let pin = '';
   const draw = () => {
-    $app.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter the door PIN</p>
-      <div class="pin">${Array.from({ length: Math.max(6, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
+    host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
+      <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
+      <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
+      ${S.dev ? '<button class="btn o sm" id="newPin" style="margin-top:14px">Set my PIN</button>' : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
-    $app.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
+    host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
       tap(); const k = b.dataset.k;
       if (k === '⌫') pin = pin.slice(0, -1);
       else if (k === '→') {
-        try { const j = await api('login', { pin }); S.token = j.token; await saveP('token', j.token); await boot(); return; }
+        if (!pin) return;
+        try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); return done(); }
         catch (e) { toast(e.message, true); pin = ''; }
       } else if (pin.length < 10) pin += k;
       draw();
     });
+    const np = host.querySelector('#newPin'); if (np) np.onclick = () => { tap(); claimPin(done); };
   };
   draw();
+}
+function renderLogin() { pinPad($app, boot); }
+let locked = false;
+function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
+function lock() {
+  if (locked || !S.token || !S.pinOn) return;
+  locked = true;
+  const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
+  pinPad(c, unlock);
 }
 
 // ---------- crew roles ----------
@@ -158,9 +211,19 @@ function addRoleSheet() {
 }
 // Assign: tap Assign (or the name already there), then one tap on a person sets it and closes. No confirm step.
 // Opened from a name, the pick replaces that person; "no one" clears them.
+// Settings: add a name to the people who work the door.
+function doorAddSheet() {
+  const have = peopleFor('Door').map((n) => n.toLowerCase()), names = (S.info?.staff || []).map((x) => x.name).filter((n) => n && !have.includes(n.toLowerCase()));
+  sheet(`<h2>Add to the door</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
+    const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); } catch (e) { toast(e.message, true); } };
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); add(b.dataset.an); });
+    const o = v.querySelector('#arO'); o.onkeydown = (e) => { if (e.key === 'Enter' && o.value.trim()) add(o.value.trim()); };
+  });
+}
 function assignCrew(role, was = '') {
   const names = [...new Set([...peopleFor(role), ...(S.info?.staff || []).map((x) => x.name)].filter(Boolean))];
-  sheet(`<h2>${esc(role)}</h2><div class="prow">${names.map((n) => `<button class="chip big${n === was ? ' on' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('')}${was ? '<button class="chip big" data-an="">no one</button>' : ''}</div>
+  sheet(`<h2>${esc(role)}</h2><div class="prow">${names.map((n) => `<button class="chip big${n === was ? ' on' : ''}" data-an="${esc(n)}">${esc(n)}</button>`).join('')}${was ? '<button class="chip big" data-an="">unassign</button>' : ''}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
     const set = async (n) => {
       const list = crewRoles(S.show), r = list.find((x) => x.role === role); if (!r) return close();
@@ -168,7 +231,7 @@ function assignCrew(role, was = '') {
       close();
       try { await saveRoles(list); } catch (e) { toast(e.message, true); }
     };
-    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); if (b.dataset.an === was && was) return close(); set(b.dataset.an); });
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); set(b.dataset.an === was ? '' : b.dataset.an); });
     const o = v.querySelector('#arO'); o.onkeydown = (e) => { if (e.key === 'Enter' && o.value.trim()) set(o.value.trim()); };
   });
 }
@@ -219,7 +282,20 @@ function cartTotals() {
     else if (d) { const cut = Math.min(left, before); after = before - cut; left -= cut; }
     sub += after; tax += l.taxable ? Math.round((after * bp) / 1e6) : 0;
   }
-  return { gross, off: gross - sub, sub, tax, total: sub + tax, count: S.cart.reduce((a, l) => a + l.qty, 0) };
+  const count = S.cart.reduce((a, l) => a + l.qty, 0), q = S.quote;
+  // Free Pilates classes: the server worked out the numbers for this cart and person, so show those.
+  if (q?.intro && q.key === quoteKey()) return { gross, off: gross - q.subtotal_cents, sub: q.subtotal_cents, tax: q.tax_cents, total: q.subtotal_cents + q.tax_cents, count, intro: q.intro };
+  return { gross, off: gross - sub, sub, tax, total: sub + tax, count };
+}
+// A person's first 3 Pilates drop ins are free. The server decides; this asks it whenever the cart or the person changes.
+const quoteKey = () => (S.customer && S.cart.length ? JSON.stringify([S.cart.map((l) => [l.product_id, l.qty, l.unit]), S.customer.id || [S.customer.name, S.customer.phone, S.customer.email], S.discount?.id, S.discount?.value]) : '');
+let quoteBusy = '';
+async function quoteCheck() {
+  const k = quoteKey();
+  if (!k) { S.quote = null; return; }
+  if (S.quote?.key === k || quoteBusy === k) return;
+  quoteBusy = k;
+  try { const j = await api('quote', orderBody('card')); if (quoteKey() === k) { const had = S.quote?.intro; S.quote = { key: k, ...j }; if (j.intro || had) render(); } } catch {} finally { quoteBusy = ''; }
 }
 const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.value)} off`);
 function itemsFor(cat) {
@@ -266,7 +342,7 @@ function classStage(items) {
   const optRow = opts.map(([k, l, sub]) => { const n = k === 'one' ? 0 : inSale(k);
     return `<button class="optchip${opt === k ? ' on' : ''}" data-copt="${esc(k)}"><b>${l}</b><small>${sub}${n ? ` · ${n} in sale` : ''}</small></button>`; }).join('');
   const dates = cur.dates.map((d) => { const n = inSale(d.product_id);
-    return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
+    return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
   const oneBody = `<p class="fwhen">Pick a date</p><div class="dates" style="margin:6px 0 12px">${dates}</div>`;
   const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
   S.curClass = cur;
@@ -284,13 +360,15 @@ function bookFor() {
   return `<div class="card bookfor"><div class="hrow"><h3>Book for</h3>${c ? '<button class="btn o sm" id="bfClear" style="margin-left:auto">Change</button>' : ''}</div>
     ${c ? `<div class="bfwho"><b>${esc(c.name || c.phone || c.email)}</b><small>${esc([c.phone, c.email].filter(Boolean).join(' · '))}${c.balance != null ? ` · ${c.balance} token${c.balance === 1 ? '' : 's'}` : ''}</small></div>`
     : `<input id="bfq" class="search" placeholder="Search name, phone or email" autocomplete="off" style="width:100%"><div id="bfres"></div>
-      <div class="bfnew"><input id="bfn" placeholder="Name"><input id="bfp" placeholder="Phone" inputmode="tel"><input id="bfe" placeholder="Email" inputmode="email"><button class="btn main" id="bfAdd">Add</button></div>`}</div>`;
+      <div class="bfnew"><input id="bfn" placeholder="Name"><input id="bfp" placeholder="Phone" inputmode="tel"><input id="bfe" placeholder="Email" inputmode="email"><button class="chip" id="bfk">in the know</button><button class="btn main" id="bfAdd">Add</button></div>`}</div>`;
 }
 function wireBookFor() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('#bfClear', () => { S.customer = null; render(); });
+  // "in the know" is their yes to the email list; it only lights up, nothing redraws while they type.
+  on('#bfk', (b) => b.classList.toggle('on'));
   on('#bfAdd', () => {
-    const c = { name: document.getElementById('bfn').value.trim(), phone: document.getElementById('bfp').value.trim(), email: document.getElementById('bfe').value.trim() };
+    const c = { name: document.getElementById('bfn').value.trim(), phone: document.getElementById('bfp').value.trim(), email: document.getElementById('bfe').value.trim(), news: document.getElementById('bfk').classList.contains('on') };
     if (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email)) return toast('Add their name, a 10 digit phone and an email', true);
     S.customer = c; render();
   });
@@ -329,7 +407,7 @@ const VIEWS = {
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
-        <div class="tot">${t.off ? `<div><span>${esc(S.discount.name)}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
+        <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>${S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
@@ -371,7 +449,7 @@ const VIEWS = {
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2><button class="btn o sm" id="addSet">+ Add artist</button></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(n)}</button>`).join('') || `<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button>`}</span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(n)}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
         
 </div>
@@ -440,14 +518,15 @@ const VIEWS = {
     return `<div class="page gear"><h2>Settings</h2>
       <div class="card gdoor"><div class="grp">Working the door</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}">${esc(nm)}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
-        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p></div>
+        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(S.flyerBy)}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p>
+        <div class="gbtns"><button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button><button class="btn o" id="lockNow">Lock</button>' : ''}</div></div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('hut-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
-        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b><br>battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported by the reader yet'}</b>` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
+        <p>${S.reader ? `Connected: <b>${esc(S.reader.label)}</b><br>battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported by the reader yet'}</b>${S.reader.sw ? `<br>reader software <b>${esc(S.reader.sw)}</b>` : ''}${S.readerUpdate != null && S.readerTo ? `<br>updating to <b>${esc(S.readerTo)}</b>` : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         <p style="font-size:12px;color:var(--muted)">Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
-      <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}Show ${k === 'scan' ? 'QR scanner' : 'waiver'}</button>`).join('')}</div></div>
-      <div class="card glook"><div class="grp">Look</div><div style="display:flex;gap:8px"><button class="chip ${S.theme === 'dark' ? 'on' : ''}" data-theme="dark">Dark green</button><button class="chip ${S.theme === 'blue' ? 'on' : ''}" data-theme="blue">Dark blue</button><button class="chip ${S.theme === 'light' ? 'on' : ''}" data-theme="light">Light</button></div></div>
+      <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
+      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
       <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
@@ -469,7 +548,27 @@ function saleRows() {
 }
 // One search bar. Nothing shows until something is typed, then only the sales that match.
 function salesCard() {
-  return `<div class="card salesfind"><div class="sftop"><h2>Transactions</h2><input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
+  // Tap the card to open it over the whole page and read down the list; search is still there for a busy night.
+  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}"><div class="sftop"><h2>Transactions</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
+}
+// A PIN pad in a sheet. Gives back the digits typed, or null if it was closed.
+function askPin(title) {
+  return new Promise((ok) => {
+    let pin = '';
+    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2><div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>`, (v, close) => {
+      const dots = () => { v.querySelector('.pin').innerHTML = Array.from({ length: Math.max(6, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join(''); };
+      v.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+        tap(); const k = b.dataset.k;
+        if (k === '⌫') pin = pin.slice(0, -1);
+        else if (k === '→') { if (!pin) return; close(); return ok(pin); }
+        else if (pin.length < 10) pin += k;
+        dots();
+      });
+      dots();
+    });
+    // Tapping outside closes the pad with nothing typed.
+    veil.onclick = (e) => { if (e.target === veil) { veil.remove(); ok(null); } };
+  });
 }
 let saleSeq = 0, saleTimer = null;
 async function loadSales() {
@@ -483,14 +582,22 @@ async function loadSales() {
 function wireSales() {
   const q = document.getElementById('saleQ');
   if (q) q.oninput = () => { S.saleQ = q.value; S.refundAsk = null; clearTimeout(saleTimer); saleTimer = setTimeout(loadSales, 250); };
+  const card = document.querySelector('.salesfind');
+  if (card) card.onclick = (e) => {
+    if (e.target.closest('#sfClose')) { tap(); S.salesOpen = false; return render(); }
+    if (S.salesOpen || e.target.closest('input,button')) return;
+    tap(); S.salesOpen = true; render();
+  };
   const box = document.getElementById('saleRes');
   if (box) box.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return; tap();
     if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); }
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
+      // A PIN again before any money goes back: the person's own, or the master.
+      const pin = await askPin('Your PIN to refund'); if (pin == null) return;
       b.disabled = true;
-      try { const r = await api('refund', { order_id: b.dataset.refgo }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
+      try { const r = await api('refund', { order_id: b.dataset.refgo, pin }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
       catch (err) { toast(err.message, true); }
       S.refundAsk = null; await loadSales();
       if (S.tab === 'money' && S.eventId) { try { S.money = await api('money/' + S.eventId); render(); } catch {} }
@@ -551,16 +658,16 @@ function wireCart() {
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   wireCart();
-  on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; render(); loadTab(); });
+  on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn', () => pastPicker());
   on('#pastBtn2', () => pastShowPicker());
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
-  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
-  on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); render(); });
-  on('[data-door]', (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); render(); });
+  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
+  on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
+  on('[data-door]', async (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
   on('#pingNow', () => checkNet());
   on('[data-class]', (b) => { S.classFor = b.dataset.class; S.classOpt = 'one'; render(); });
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
@@ -569,8 +676,9 @@ function wire() {
   on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
-  on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; render(); ciLoad(); });
+  on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
   on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
+  on('#ciPast', () => { S.ci.past = !S.ci.past; if (!S.ci.past) S.ci.occ = null; render(); ciLoad(); });
   on('[data-cib]', async (b) => { const out = b.classList.contains('isin'); b.classList.toggle('isin'); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
@@ -597,7 +705,7 @@ function wire() {
   }
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
-  on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); applyTheme(); render(); });
+  on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); savePrefs(); applyTheme(); render(); });
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | artist', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
@@ -614,6 +722,24 @@ function wire() {
       const sh = v.querySelector('#vlShare'); if (sh) sh.onclick = () => navigator.share({ url: j.url }).catch(() => {});
     });
   });
+  // Tips in dollars or percent, and the tab the register opens on: each tap moves to the next choice.
+  on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
+  on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
+  on('#doorAdd', doorAddSheet);
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div class="grp">Ask for a PIN after</div><div class="prow">${[[30, '30 seconds'], [120, '2 minutes'], [600, '10 minutes']].map(([n, l]) => `<button class="chip big${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>
+    <p style="color:var(--muted);margin:10px 0 0">Both take the master PIN.</p>`, (v, close) => {
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
+      tap(); close();
+      const master = await askPin('Master PIN'); if (master == null) return;
+      try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${b.dataset.an} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
+    });
+    v.querySelectorAll('[data-ls]').forEach((b) => b.onclick = async () => {
+      tap(); close();
+      const master = await askPin('Master PIN'); if (master == null) return;
+      try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), master })).lock_secs; toast('Saved'); } catch (e) { toast(e.message, true); }
+    });
+  }));
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole, b.dataset.was || ''));
   wireBookFor();
   document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
@@ -700,7 +826,7 @@ function wire() {
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#refresh', async () => { try { await loadCatalog(); toast('Items refreshed'); } catch (e) { toast(e.message, true); } });
-  on('#signout', async () => { S.token = null; await saveP('token', ''); render(); });
+  on('#lockNow', lock);
   on('#server', () => serverSheet());
 }
 
@@ -959,6 +1085,7 @@ function customerSheet(note, then, strict) {
     <label>Search people</label><input id="cq" placeholder="Name, phone or email" autocomplete="off"><div id="cres"></div>
     <div class="grp" style="margin-top:14px">Or add someone new</div>
     <label>Name</label><input id="cn"><label>Phone</label><input id="cp" inputmode="tel"><label>Email</label><input id="ce" inputmode="email">
+    <button class="chip" id="ck" style="margin-top:12px">in the know</button>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Use</button></div>`, (v, close) => {
     let t; const q = v.querySelector('#cq');
     q.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
@@ -968,8 +1095,9 @@ function customerSheet(note, then, strict) {
       v.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.pick); close(); render(); then?.(); });
     }, 250); };
     v.querySelector('[data-x]').onclick = close;
+    v.querySelector('#ck').onclick = (e) => e.currentTarget.classList.toggle('on');
     v.querySelector('[data-ok]').onclick = () => {
-      const c = { name: v.querySelector('#cn').value.trim(), phone: v.querySelector('#cp').value.trim(), email: v.querySelector('#ce').value.trim() };
+      const c = { name: v.querySelector('#cn').value.trim(), phone: v.querySelector('#cp').value.trim(), email: v.querySelector('#ce').value.trim(), news: v.querySelector('#ck').classList.contains('on') };
       if (strict && (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email))) return toast('Add their name, a 10 digit phone and an email', true);
       if (!c.name && !c.phone && !c.email) return toast('Add a name, phone or email', true);
       S.customer = c; close(); render(); then?.();
@@ -1060,15 +1188,21 @@ async function keyedCharge(tip = 0) {
   } catch (e) { st(e.message || 'Could not start the card'); }
 }
 // Tips are only for drinks: a sale with no drinks goes straight to the card.
-const hasDrinks = () => S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
 const hasTicketsInSale = () => !classMode() && S.cart.some((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'tickets');
-const startCharge = () => payScreen();
+// Charge. When free classes bring the total to nothing, the sale just finishes: no card, no reader.
+async function startCharge() {
+  const t = cartTotals();
+  if (t.intro && !t.total) {
+    try { const j = await api('order', orderBody('card')); if (j.done) return done(0, 'card'); await api('cancel', { order_id: j.order_id }).catch(() => {}); }
+    catch (e) { return toast(e.message, true); }
+  }
+  payScreen();
+}
 
 // The customer facing pay screen. Staff hit Charge and turn the iPad to the customer. Ticket sales keep the
-// dance floor etiquette up the whole time. Drinks add the tip choices on the same screen; picking one starts
-// the card. With no drinks the card starts right away. Staff controls stay small in the top corners.
+// dance floor etiquette up the whole time. Every sale shows the tip row and a Confirm; Confirm wakes the reader.
 async function payScreen() {
-  const base = cartTotals().total, tipping = hasDrinks(), etq = hasTicketsInSale();
+  const base = cartTotals().total, etq = hasTicketsInSale();
   if (etq && !S.info) { try { S.info = await api('info'); } catch {} }
   if (!NATIVE && simOk == null) simOk = await api('sim/ok').then((r) => !!r.ok).catch(() => false);
   const CHIPS = [100, 200, 500, 1000], PCTS = [10, 15, 20, 25];
@@ -1077,7 +1211,7 @@ async function payScreen() {
   const drinkLines = S.cart.filter((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
   const pctBase = drinkLines.length ? drinkLines.reduce((n, l) => n + l.unit * l.qty + (l.taxable ? Math.round((l.unit * l.qty * bp) / 1e6) : 0), 0) : base;
   let tipKey = '';
-  let tip = tipping ? null : 0, mode = 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0, busy = false;
+  let tip = 0, mode = S.tipMode === 'pct' ? 'pct' : 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0, busy = false;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader && order) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1086,20 +1220,14 @@ async function payScreen() {
   const close = async () => { if (busy) return; gone = true; await cancelOrder(); el.remove(); };
   const list = etq ? S.info?.etiquette || [] : [];
   const draw = () => {
-    const total = base + (tip || 0);
+    const total = base + tip;
     // The tip amounts for whichever side of the % and $ switch is showing. Percent is figured on the drinks only.
     const amounts = mode === 'pct' ? PCTS.map((p) => ({ k: 'p' + p, c: Math.round(pctBase * p / 100), l: p + '%' })) : CHIPS.map((c) => ({ k: 'd' + c, c, l: money(c).replace('.00', '') }));
     const flip = `<button class="tmode" data-tmode aria-label="Switch between dollars and percent">${mode === 'pct' ? '$' : '%'}</button>`;
-    const fill = `<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" inputmode="decimal" autocomplete="off" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}">`;
+    const fill = `<input class="tipfill${tipKey === 'o' ? ' on' : ''}" id="tipFill" readonly inputmode="none" placeholder="$" aria-label="Type your own tip" value="${tipKey === 'o' ? money(tip).replace('.00', '') : ''}">`;
     const back = '<button class="csmall" data-cx>Back to sale</button>';
-    const right = tip === null
-      // A sale with drinks: the customer picks a tip or No tip first, and that wakes the reader.
-      ? `<div class="ctotal">${money(base)}</div><h2>Feeling generous?</h2>${flip}
-        <div class="ctips">${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}"><b>${a.l}</b>${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}</div>
-        <div class="cbottom"><button data-tnone>No tip</button>${fill}</div>
-        <div class="csmalls">${back}</div>`
-      : !armed
-      // Tickets only: the tip is optional, and Confirm wakes the reader once the total is settled.
+    const right = !armed
+      // Every sale: the tip is optional, and Confirm wakes the reader once the total is settled.
       ? `<div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="ctiphead"><span>feeling generous?</span>${flip}</div>
         <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}" class="${mode === 'pct' ? 'two' : ''}${tipKey === a.k ? ' on' : ''}">${a.l}${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}${fill}</div>
@@ -1115,24 +1243,41 @@ async function payScreen() {
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
-    el.querySelector('[data-ck]')?.addEventListener('click', async () => { if (busy) return; const t = tip || 0; await close(); keyedCharge(t); });
-    // One tap adds a tip (tap it again to take it off). On a sale with drinks the first pick is the confirm.
-    const setTip = (c, k) => { const first = tip === null; tip = c; tipKey = c ? k : ''; if (first) { armed = true; begin(); } else draw(); };
+    el.querySelector('[data-ck]')?.addEventListener('click', async () => { if (busy) return; const t = tip; await close(); keyedCharge(t); });
     el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = () => { tap(); setTip(tipKey === b.dataset.tk ? 0 : +b.dataset.tq, b.dataset.tk); });
     el.querySelector('[data-tnone]')?.addEventListener('click', () => { tap(); setTip(0, ''); });
     el.querySelector('#confirmPay')?.addEventListener('click', () => { tap(); armed = true; begin(); });
     // Change tip: the reader stops and the tip row comes back.
     el.querySelector('[data-retip]')?.addEventListener('click', async () => { if (busy) return; run++; armed = false; status = ''; draw(); await cancelOrder(); });
-    // The blank at the end of the row: type any amount, then Done on the keyboard (or tap away) sets it.
-    const tf = el.querySelector('#tipFill');
-    if (tf) {
-      tf.onkeydown = (e) => { if (e.key === 'Enter') tf.blur(); };
-      tf.onchange = async () => { const t = Math.max(0, Math.min(100000, Math.round((parseFloat(tf.value.replace(/[^0-9.]/g, '')) || 0) * 100))); if (tip !== null && t === (tipKey === 'o' ? tip : 0)) return draw(); setTip(t, 'o'); };
-    }
+    // The blank at the end of the row opens the app's own number pad (an iPad has no number pad of its own).
+    el.querySelector('#tipFill')?.addEventListener('click', () => { tap(); tipPad(); });
     el.querySelector('[data-tmode]')?.addEventListener('click', () => { tap(); mode = mode === 'pct' ? 'usd' : 'pct'; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
     el.querySelector('#retryCard')?.addEventListener('click', async () => { run++; await cancelOrder(); begin(); });
     el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
+  };
+  // One tap adds a tip (tap it again to take it off).
+  const setTip = (c, k) => { tip = c; tipKey = c ? k : ''; draw(); };
+  // Number pad for a typed tip: digits, a point, erase, then done.
+  const tipPad = () => {
+    let v = tipKey === 'o' && tip ? String(tip / 100) : '';
+    const pad = document.createElement('div'); pad.className = 'tippad';
+    const show = () => { pad.querySelector('.tpamt').textContent = '$' + (v || '0'); };
+    pad.innerHTML = `<div class="tpbox"><div class="tpamt"></div><div class="tpkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '.', 0, '⌫'].map((k) => `<button data-n="${k}">${k}</button>`).join('')}</div><div class="tpend"><button data-tpx>Cancel</button><button data-tpok>Done</button></div></div>`;
+    pad.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => {
+      tap(); const k = b.dataset.n;
+      if (k === '⌫') v = v.slice(0, -1);
+      else if (k === '.') { if (!v.includes('.')) v = (v || '0') + '.'; }
+      else if (!/\.\d\d$/.test(v) && v.replace('.', '').length < 6) v = v === '0' ? k : v + k;
+      show();
+    });
+    pad.querySelector('[data-tpx]').onclick = () => pad.remove();
+    pad.querySelector('[data-tpok]').onclick = () => {
+      const t = Math.round((parseFloat(v) || 0) * 100); pad.remove();
+      if (t === (tipKey === 'o' ? tip : 0)) return;
+      setTip(t, 'o');
+    };
+    show(); el.appendChild(pad);
   };
   const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
   const finish = async () => {
@@ -1158,6 +1303,8 @@ async function payScreen() {
     const mine = ++run;
     try {
       order = await api('order', { ...orderBody('card'), tip_cents: tip || 0 });
+      // Nothing to pay (a sale that comes to $0): the server already finished it, so there is no card to read.
+      if (order.done) { order = null; el.remove(); return done(0, 'card'); }
       // Closed or sent back to the tip row while the order was being made: drop it before the reader wakes.
       if (gone || mine !== run) return cancelOrder();
       if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap the card or phone on the reader'); }
@@ -1186,7 +1333,7 @@ function showPicker() {
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
   sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
     ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
-      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
+      <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
     const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
     v.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pk); });
     v.querySelectorAll('[data-pkpast]').forEach((b) => b.onclick = () => { const d = v.querySelector(`[data-pkpd="${b.dataset.pkpast}"]`); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
@@ -1264,12 +1411,15 @@ async function ciSearch() {
 function checkinStage() {
   const { gs, g } = ciCur();
   if (!g) return '<div class="grid"><div class="empty">No classes coming up.</div></div>';
-  const d = g.dates.find((x) => x.occurrence_id === S.ci.occ) || g.dates[0];
+  // Past dates of this class, newest first, for looking back at who came.
+  const past = (S.catalog?.events || []).filter((e) => e.past && e.class_key && (e.class_name || e.title || '').split(' · ')[0] === g.title).map((e) => ({ occurrence_id: e.id, starts_at: e.starts_at })).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+  const shown = S.ci.past ? past.slice(0, 12) : g.dates.slice(0, 8);
+  const d = [...g.dates, ...past].find((x) => x.occurrence_id === S.ci.occ) || g.dates[0];
   const bk = S.ci.loaded === S.ci.occ ? S.ci.bookings || [] : null, here = bk ? bk.filter((b) => b.checked_in_at).length : 0;
   // Same left column of classes as the Classes page; tap one to switch.
   const tiles = gs.map((x) => `<button class="tile${x.title === g.title ? ' sel' : ''}" data-cig="${esc(x.title)}">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : ''}<span class="shade"><div class="nm">${esc(x.title)}</div></span></button>`).join('');
   return `<div class="stage"><div class="grid narrow">${tiles}</div><div class="cipage">
-    <div class="cihead"><div><h2>${esc(g.title)}</h2><div class="dates cidates">${g.dates.slice(0, 8).map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('')}</div></div>
+    <div class="cihead"><div><h2>${esc(g.title)}</h2><div class="dates cidates"><button class="datechip pastchip${S.ci.past ? ' on' : ''}" id="ciPast"><b>${S.ci.past ? 'Coming' : 'Past'}</b></button>${shown.map((x) => `<button class="datechip${x.occurrence_id === S.ci.occ ? ' on' : ''}" data-cid="${x.occurrence_id}"><b>${esc(when(x.starts_at, { month: 'numeric', day: 'numeric' }))}</b><small>${esc(when(x.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></button>`).join('') || '<span style="color:var(--muted);align-self:center">No past classes yet.</span>'}</div></div>
       <div class="cistats"><div><b>${bk ? bk.length : '…'}</b>booked</div><div><b>${bk ? here : '…'}</b>here</div><div><b>${bk ? bk.length - here : '…'}</b>to come</div></div></div>
     <div class="cicols"><div class="card"><div class="hrow"><h3>Walk in</h3><button class="btn o" id="ciNew" style="margin-left:auto">New person</button></div>
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
@@ -1282,7 +1432,7 @@ function classCheckin(occId) {
   const g = S.curClass; if (!g) return;
   const now = Date.now() - 3 * 3600e3, dates = g.dates;
   const occ = occId || (dates.find((d) => Date.parse(d.starts_at) >= now) || dates[dates.length - 1])?.occurrence_id;
-  sheet(`<h2>Check in · ${esc(g.title)}</h2><div class="dates" style="margin:4px 0 10px">${dates.map((d) => `<button class="datechip${d.occurrence_id === occ ? ' on' : ''}" data-cio="${d.occurrence_id}"><b>${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</b></button>`).join('')}</div>
+  sheet(`<h2>Check in · ${esc(g.title)}</h2><div class="dates" style="margin:4px 0 10px">${dates.map((d) => `<button class="datechip${d.occurrence_id === occ ? ' on' : ''}" data-cio="${d.occurrence_id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>
     <div id="ciroster"><p style="color:var(--muted)">Loading…</p></div>
     <label>Find someone with tokens</label><input id="ciq" placeholder="Name, phone or email" autocomplete="off"><div id="cires"></div>
     <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
@@ -1425,6 +1575,12 @@ async function search(q) {
   box.querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => { box.style.display = 'none'; showPerson(await api('door/scan', { customer_id: b.dataset.pick, occurrence_id: S.eventId })); });
 }
 
+// Tapping anywhere that isn't a text field puts the keyboard away.
+document.addEventListener('pointerdown', (e) => {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !e.target.closest('input,textarea')) a.blur();
+}, true);
+
 // ---------- reader ----------
 // The Stripe card reader library starts once per app launch and can't change modes after that.
 // Test mode there means a pretend reader (no card is ever read), so it's only turned on when someone
@@ -1446,8 +1602,12 @@ async function setupTerminal(simulated = false) {
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectSucceeded, () => { if (S.reader) { S.reader.reconnecting = false; render(); toast('Card reader back'); } });
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectFailed, () => { S.reader = null; render(); toast('Card reader lost. Tap No reader to connect it again.', true); });
   // A new M2 often has to install an update the first time it connects. It can take a few minutes; keep it close and on.
-  await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, () => { S.readerUpdate = 0; render(); toast('Updating the card reader. Keep it on and close by, this can take a few minutes.'); });
-  await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => { S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100); render(); });
+  await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, (u) => { S.readerUpdate = 0; S.readerTo = u?.update?.deviceSoftwareVersion || ''; render(); toast('Updating the card reader' + (S.readerTo ? ' to ' + S.readerTo : '') + '. Keep it on and close by, this can take a few minutes.'); });
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => {
+    // Only the pill's number changes. Redrawing the whole screen on every tick threw lists back to the top.
+    const was = S.readerUpdate; S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100);
+    const pill = document.querySelector('#readerPill .pill'); if (was == null || !pill) render(); else pill.textContent = `Updating reader ${S.readerUpdate}%`;
+  });
   await StripeTerminal.addListener(TerminalEventsEnum.FinishInstallingUpdate, () => { S.readerUpdate = null; render(); toast('Card reader updated'); });
   await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader && b && b.level != null) { S.reader.battery = b.level; if (S.tab === 'gear') render(); } });
   await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
@@ -1472,13 +1632,19 @@ async function autoConnect(loud = false) {
     const r = (readers || []).find((x) => !x.simulated && (!serial || x.serialNumber === serial)) || (loud ? (readers || []).find((x) => !x.simulated) : null);
     if (!r) return;
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
-    S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: false };
+    S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: false };
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected'); readBattery();
   } catch (e) { if (loud) toast(e.message || 'Could not connect the reader', true); }
   finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !S.server.includes('hut-test')) autoConnect(false); });
+// Coming back after the tablet slept, or sat behind another app longer than the lock time, asks for a PIN again.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > (S.lockSecs || 30) * 1000) lock();
+  if (!S.server.includes('hut-test')) autoConnect(false);
+});
 
 async function connectReader(simulated) {
   for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -1494,7 +1660,7 @@ async function connectReader(simulated) {
     const r = readers.find((x) => !!x.simulated === !!simulated) || readers[0];
     if (!!r.simulated !== !!simulated) return toast(simulated ? 'No test reader found.' : 'Only a pretend reader showed up. Close Requiem all the way, open it again and find the reader.', true);
     await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
-    S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sim: !!simulated };
+    S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: !!simulated };
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected'); readBattery();
   } catch (e) { toast(e.message || 'Could not connect the reader', true); }
@@ -1536,11 +1702,30 @@ async function loadTab() {
   } catch (e) { toast(e.message, true); }
 }
 
+// Each door person keeps their own look, sections, waiver switch, tip row and opening tab. They save as that person changes them
+// (on this tablet and on the server) and come back when that person signs in or taps their name.
+function savePrefs() {
+  if (!S.flyerBy) return;
+  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tip: S.tipMode, tab: S.openTab };
+  saveP('prefs:' + S.flyerBy, JSON.stringify(prefs)); api('prefs', { name: S.flyerBy, prefs }).catch(() => {});
+}
+async function usePrefs() {
+  let p = null; try { p = S.flyerBy && JSON.parse((await loadP('prefs:' + S.flyerBy)) || 'null'); } catch {}
+  if (!p) return;
+  if (p.theme) { S.theme = p.theme; saveP('theme2', S.theme); applyTheme(); }
+  if (Array.isArray(p.extraTabs)) { S.extraTabs = p.extraTabs; saveP('extraTabs', JSON.stringify(S.extraTabs)); }
+  if (p.mode && p.mode !== S.mode) { S.mode = p.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; }
+  if (p.tip) { S.tipMode = p.tip; saveP('tipMode', p.tip); }
+  if (p.tab) { S.openTab = p.tab; saveP('openTab', p.tab); }
+}
+// Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
+// Dark looks run in rainbow order (red to violet), light looks the other way (violet to red); gray closes each row.
+const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#1a1006', '#24180b', '#ff9a3d'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#4fbf98'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
+  ['lpurple', 'purple', 0, '#24163f', '#efe8fb', '#6a3fc0'], ['lblue', 'blue', 0, '#13213f', '#e4eefc', '#2458b8'], ['light', 'green', 0, '#18231F', '#e3f4ec', '#1f5f4f'], ['yellow', 'yellow', 0, '#3a3210', '#fdf6d8', '#8a6d00'], ['pink', 'pink', 0, '#3d1a2b', '#fde8f1', '#b03a72'], ['lgray', 'gray', 0, '#222222', '#ececec', '#444444']];
 function applyTheme() {
-  // Blue is the dark theme with navy colors laid over it.
-  document.documentElement.classList.toggle('dark', S.theme === 'dark' || S.theme === 'blue');
-  document.documentElement.classList.toggle('blue', S.theme === 'blue');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.theme === 'blue' ? '#0a1124' : S.theme === 'dark' ? '#0e1412' : '#18231F');
+  const t = THEMES.find((x) => x[0] === S.theme) || THEMES.find((x) => x[0] === 'blue'), h = document.documentElement;
+  h.className = [...h.classList].filter((c) => c !== 'dark' && !c.startsWith('t-')).concat(t[2] ? 'dark' : [], 't-' + t[0]).join(' ');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t[3]);
 }
 
 async function checkNet() {
@@ -1575,8 +1760,19 @@ async function boot() {
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
   }
-  if (!S.token) { try { const j = await api('login', { pin: '' }); if (j.token) { S.token = j.token; await saveP('token', j.token); } } catch {} }
+  S.dev = (await loadP('dev')) || '';
+  S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
+  openOnTab();
+  // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
+  // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
+  if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
   if (!S.token) return render();
+  if (S.pinOn == null) {
+    // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
+    // (Covering before asking the server means going offline can't get around the PIN.)
+    S.pinOn = (await loadP('pinOn')) !== '0'; lock();
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; S.dev = d.device; saveP('dev', d.device); if (!d.pin_on) unlock(); } catch {}
+  }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
   if (S.token && !S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {});
