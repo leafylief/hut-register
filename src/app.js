@@ -234,7 +234,7 @@ function pinPad(host, done) {
 }
 function renderLogin() { pinPad($app, boot); }
 const quickQ = {}; // the last save sent for each name
-let quickN = 0, quickT = 0; // check ins still being saved, and the timer that reloads the list after the last one
+let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
 function lock() {
@@ -519,7 +519,7 @@ const VIEWS = {
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${[['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
         const rows = k === 'crew' ? crewRows : of.filter((p) => hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div>${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div>${bar}</div></div>`}`;
+        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; }).join('')}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -935,12 +935,12 @@ function wire() {
     document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', +el.dataset.pi < (g.plus_in || 0))); };
   const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => el.classList.toggle('isin', !!x.checked_in_at));
   const quick = async (row, paint, change, call, said) => {
-    const was = { ...row }; change(); paint(row); if (said) toast(said); quickN++; clearTimeout(quickT);
+    const was = { ...row }; change(); paint(row); if (said) toast(said); quickN++; quickGen++; clearTimeout(quickT);
     // Saves for the same name go out one after another, so a quick in then out lands in that order.
     const turn = (quickQ[row.id] || Promise.resolve()).then(call, call); quickQ[row.id] = turn.catch(() => {});
     try { const j = await turn; if (j?.error) throw new Error(j.error); }
     catch (e) { Object.assign(row, was); paint(row); toast(e.message, true); }
-    if (!--quickN) quickT = setTimeout(() => loadGuests().catch(() => {}), 1200);
+    if (!--quickN) quickT = setTimeout(() => loadGuests(true).catch(() => {}), 1200);
   };
   const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
@@ -1871,7 +1871,23 @@ async function loadCatalog() {
   }
   render();
 }
-async function loadGuests() { if (!S.eventId) return; const j = await api('door/guests', { occurrence_id: S.eventId }); S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') render(); }
+// After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
+// that is still tapping names, so when the same people are still on it only the marks and the counts are brought
+// up to date in place. Anyone added or gone in the meantime means a normal redraw.
+function softList() {
+  const pg = document.querySelector('.glpage'); if (!pg || S.tab !== 'list') return render();
+  const t = document.createElement('div'); t.innerHTML = VIEWS.list();
+  const id = (el) => el.dataset.gin || el.dataset.gundo || el.dataset.bin || el.dataset.bout || el.dataset.gplus + ':' + el.dataset.pi;
+  for (const sel of ['.tapin', '.plusbtn']) {
+    const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)];
+    if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return render();
+    a.forEach((x, i) => b[i].classList.toggle('isin', x.classList.contains('isin')));
+  }
+  for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
+}
+async function loadGuests(soft) { if (!S.eventId) return; const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
+  if (soft && (g !== quickGen || quickN)) return; // someone was tapped while this was on its way, so it is already out of date; the next one follows
+  S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
 let pullY = null, pullEl = null;
