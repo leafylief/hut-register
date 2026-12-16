@@ -74,7 +74,9 @@ const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
 const CTABS = [['buy', 'Purchase classes'], ['cin', 'Check in'], ['drinks', 'Drinks'], ['sales', 'Sales'], ['cal', 'Calendar'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // The register runs either Shows (tickets) or Classes, picked in Settings, never both at once.
-const classMode = () => S.mode === 'classes';
+// Seth teaches classes and only works that side: no shows section for him.
+const classOnly = () => /^seth\b/i.test(S.flyerBy || '');
+const classMode = () => classOnly() || S.mode === 'classes';
 // The waiver tab follows the Waiver switch in both shows and classes.
 const tabsNow = () => (classMode() ? CTABS : TABS).filter(([k]) => tabOn(k));
 const catOff = (k) => (classMode() ? k === 'tickets' : k === 'classes' || k === 'checkin');
@@ -126,12 +128,13 @@ async function signedIn(j) {
     S.flyerBy = j.name; saveP('flyerBy', j.name);
     if (j.prefs) await saveP('prefs:' + j.name, JSON.stringify(j.prefs));
     await usePrefs();
+    if (classOnly()) { S.cat = 'classes'; S.cart = []; }
     if (j.name !== was) openOnTab();
   }
 }
 // Go to the tab this person opens on, when that tab exists in the section they are in.
 function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
-// First PIN, from Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
+// First PIN, from the sign in pad or Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
 async function claimPin(after) {
   let names = [];
   try { names = (await api('pin/names', {})).names; } catch (e) { return toast(e.message, true); }
@@ -164,8 +167,10 @@ function pinPad(host, done) {
       <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${wrong ? '<div class="pcirc bad">Wrong PIN</div>' : ''}
+      ${wrong ? '<div class="pcirc bad">Wrong PIN</div>' : !S.token ? '<button class="pcirc" id="firstPin">First time</button>' : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
+    // First time: pick your name from the door list and choose your own PIN, right from the sign in pad.
+    const fp = host.querySelector('#firstPin'); if (fp) fp.onclick = () => { tap(); claimPin(done); };
     host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
       tap(); const k = b.dataset.k; if (k !== '→') wrong = false;
       if (k === '⌫') pin = pin.slice(0, -1);
@@ -548,7 +553,7 @@ const VIEWS = {
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button><button class="btn o sm" id="reloadApp">Refresh app</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:12px;color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
-      <div class="card gsect"><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
+      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
       <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
       <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div>${!classMode() && S.eventId ? '<div class="gbtns"><button class="btn o" id="clearNight">Master clear</button></div>' : ''}</div>
 </div>`;
@@ -709,7 +714,7 @@ function wire() {
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
-  on('[data-mode]', (b) => { S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
+  on('[data-mode]', (b) => { if (classOnly()) return; S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
   on('[data-door]', async (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
   on('#pingNow', () => checkNet());
