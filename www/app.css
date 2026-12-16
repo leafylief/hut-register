@@ -764,3 +764,5 @@ html .fpanel.noflyer .bookfor{padding:8px 12px;margin:2px 0 0}html .fpanel.nofly
 html .cipage .cihead{gap:8px}html .cipage .cihead button{width:60px;height:60px;font-size:10.5px}html .cipage .cistats{gap:6px;flex:none}html .cipage .cistats>*{min-width:0;width:58px;padding:6px 2px}
 html .cipage .cicols .card{padding:10px 12px}html .cipage .cicols .card input{padding:8px 10px}html .cipage #ciNew{width:52px;height:52px;font-size:10.5px}
 }
+.glcols [data-fold]{flex:1;cursor:pointer}.glcols [data-fold]::after{content:'–';float:right;color:var(--muted);font-weight:400}.glcols .shut [data-fold]::after{content:'+'}.glcols .card.shut>*:not(.hrow):not(.gltop):not(.quickadd){display:none}.glcols .card.shut .hrow{margin:0}
+.glcnt{font-weight:400;color:var(--muted);margin-left:8px;font-size:13px}

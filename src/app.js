@@ -501,9 +501,10 @@ const VIEWS = {
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
-    const groups = [['crew', 'Crew'], ['friends', 'Friends'], ['guests', 'Guests']], perm = list.filter((x) => x.grp === 'permanent');
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
     const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
+    // Each column's title carries how many are in out of how many are on it (plus ones counted).
+    const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return all ? `<small class="glcnt">${here} / ${all}</small>` : ''; };
     // Search and add live at the top of the Guests column on the list view (they sit above the other two views).
     const bar = `<div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}`, listView = !S.glView || S.glView === 'list';
@@ -513,9 +514,9 @@ const VIEWS = {
         <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
         <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
-      : `<div class="glcols"><div class="card"><div class="hrow"><h3>Requiem crew</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
-      ${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card">${k === 'guests' ? bar : ''}<div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}
-      <div class="card"><div class="hrow"><h3>Tickets</h3></div>${paid.filter((p) => hit(p.name)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`}`;
+      : `<div class="glcols"><div class="card${shut('glcrew')}"><div class="hrow"><h3 data-fold="glcrew">Requiem crew${cnt(list.filter((x) => x.grp === 'permanent' || x.grp === 'crew'))}</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
+      ${[['friends', 'Friends'], ['tickets', 'Tickets'], ['guests', 'Guests']].map(([k, l]) => { const rows = k === 'tickets' ? paid.filter((p) => hit(p.name)).map(paidRow) : list.filter((x) => x.grp === k && hit(x.name)).map((x) => guestRow(x));
+        return `<div class="card${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(k === 'tickets' ? paid : list.filter((x) => x.grp === k))}</h3></div>${k === 'guests' ? bar : ''}${rows.join('') || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div></div>`}`;
   },
 
   scan() {
