@@ -147,6 +147,18 @@ async function ticketQr() {
     <p style="text-align:center;color:var(--muted);margin:10px 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.</p>
     <div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
+// Set a new master PIN: Lief only, confirmed with her own PIN, then the new one typed twice (6 to 10 digits).
+async function newMasterPin() {
+  const mine = await askPin('Your own PIN first'); if (mine == null) return;
+  for (;;) {
+    const a = await askPin('New master PIN', null, '6 to 10 digits'); if (a == null) return;
+    if (!/^\d{6,10}$/.test(a)) { toast('The master PIN is 6 to 10 digits', true); continue; }
+    const again = await askPin('Type it once more'); if (again == null) return;
+    if (again !== a) { toast('Those two didn\'t match. Try again.', true); continue; }
+    try { await api('pin/master', { pin: a, mine }); toast('The new master PIN is set'); } catch (e) { toast(e.message, true); }
+    return;
+  }
+}
 // Reset my own PIN: signed in as yourself, pick 4 new digits and type them twice.
 async function myNewPin() {
   if (!myName()) return toast('Sign in with your own PIN first', true);
@@ -830,7 +842,7 @@ function wire() {
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
-  on('#pinSheet', () => sheet(`<h2>PINs</h2><button class="pcirc" id="newPin" style="margin:0 0 6px">Reset my PIN</button>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 6px">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 6px">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
     <div class="grp">Ask for a PIN after</div><div class="prow">${[[30, '30 seconds'], [120, '2 minutes'], [600, '10 minutes']].map(([n, l]) => `<button class="chip big${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>
     <p style="color:var(--muted);margin:10px 0 0">${/^lief\b/i.test(myName()) ? 'Resetting someone and the lock time take the master PIN.' : 'The lock time takes the master PIN.'}</p>`, (v, close) => {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
@@ -839,6 +851,7 @@ function wire() {
       try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${firstOf(b.dataset.an)} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
     });
     v.querySelector('#newPin').onclick = () => { tap(); close(); myNewPin(); };
+    const nm = v.querySelector('#newMaster'); if (nm) nm.onclick = () => { tap(); close(); newMasterPin(); };
     v.querySelectorAll('[data-ls]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
