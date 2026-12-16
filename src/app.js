@@ -160,7 +160,7 @@ async function myNewPin() {
   }
 }
 // First PIN, from the sign in pad or Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
-async function claimPin(after) {
+async function claimPin(after, who = '') {
   let names = [];
   try { names = (await api('pin/names', {})).names; } catch (e) { return toast(e.message, true); }
   if (!names.length) return toast('Everyone on the door list has a PIN. The master PIN can reset one here.', true);
@@ -171,8 +171,16 @@ async function claimPin(after) {
     });
     v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
   });
+  // Tapped a name that has no PIN yet: ask just that person, and offer to set the PIN.
+  const askName = () => new Promise((ok) => {
+    const v = sheet(`<h2 style="text-align:center">Are you ${esc(firstOf(who, names))}?</h2><div class="acts"><button class="btn o" data-back>Back</button><button class="btn main" data-ok>Set PIN</button></div>`, (v, close) => {
+      v.querySelector('[data-ok]').onclick = () => { tap(); close(); ok(who); };
+      v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(null); };
+    });
+    v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
+  });
   for (;;) {
-    const name = await pickName(); if (!name) return;
+    const name = await (who && names.includes(who) ? askName() : pickName()); if (!name) return;
     for (;;) {
       const a = await askPin('Pick a 4 digit PIN', true); if (a == null) return; if (a === BACK) break;
       if (!/^\d{4}$/.test(a)) { toast('A PIN is 4 digits', true); continue; }
@@ -749,7 +757,7 @@ function wire() {
     if (!S.pinOn) { S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); return render(); }
     if (nm === S.flyerBy) return;
     let fresh = []; try { fresh = (await api('pin/names', {})).names; } catch {}
-    if (fresh.includes(nm)) return claimPin(render);
+    if (fresh.includes(nm)) return claimPin(render, nm);
     const pin = await askPin(`${firstOf(nm)}'s PIN`); if (!pin) return;
     try {
       const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({}));
