@@ -949,17 +949,24 @@ function wire() {
     if (!--quickN) quickT = setTimeout(() => loadGuests(true).catch(() => {}), 1200);
   };
   const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
+  // Check in buttons answer the moment the finger lifts instead of waiting for the browser's click, which it holds
+  // back when two taps land close together (it is deciding whether that was a double tap). The click that follows is ignored.
+  const fast = (sel, fn) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false;
+    el.onpointerdown = (e) => { down = true; x = e.clientX; y = e.clientY; };
+    el.onpointercancel = el.onpointerleave = () => { down = false; };
+    el.onpointerup = (e) => { if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+    el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
-  on('[data-gin],[data-gundo]', (b) => {
+  fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
     if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true }));
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
     quick(g, paintG, () => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
   });
-  on('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
+  fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); });
   // A +1 circle flips only itself. What is saved is how many are lit.
-  on('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
+  fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
     const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
   // check in
