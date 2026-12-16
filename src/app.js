@@ -1911,9 +1911,9 @@ document.addEventListener('touchend', async () => {
   // The circle lingers a moment after the finger lifts (through the reload when there is one), then slides away.
   const away = () => { el.classList.add('rest'); el.style.transform = ''; el.classList.remove('go'); };
   if (!go) return setTimeout(away, 250);
-  await freshCheck(); // a newer version of the app loads here, unless a sale is in the cart
-  try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
-  setTimeout(away, 450);
+  // All three go out together: is there a newer app (it loads here unless a sale is in the cart), the shows, and this tab.
+  try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
+  setTimeout(away, 200);
 });
 async function loadTab() {
   try {
