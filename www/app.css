@@ -537,7 +537,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 #assignBtn{width:98px!important;height:98px;border-radius:50%;padding:0!important;margin:14px auto 0!important;display:block;font-size:15px;line-height:1.15;white-space:normal}
 .plusbtn{width:44px;height:44px;border-radius:50%;padding:0;flex:none}
 .stat{justify-content:space-around}.stat .card.salesbtn{flex:none;width:128px;height:128px;min-width:0;border-radius:50%;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.15;box-sizing:border-box}
-#addGuest{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px}
+#addGuest{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px;background:var(--panel);border:1px solid var(--line)}
 .waiver .acts{justify-content:center;gap:18px}.waiver .acts .btn{flex:none;width:94px;height:94px;border-radius:50%;padding:0}
 #wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
 /* Pay in cash sits under the last person, centred. */
@@ -677,7 +677,7 @@ html.dark .btn.bad{background:#fbe3ea;color:#b23a5b}
 /* Ticket page: typing your own amount is a circle with a big dollar sign; once set it shows the amount */
 #famtCustom{width:84px;height:84px;border-radius:50%;padding:0;margin:14px 0 0;font-size:34px;line-height:1;color:var(--tx)}#famtCustom small{font-size:14px;font-weight:700}#famtCustom.on{background:var(--green);color:var(--on);border-color:var(--green)}
 /* Dark looks: text on a mid tone fill (the reader pill, add on the guest list) uses the lighter heading shade so it reads */
-html.dark .pill.on,html.dark #addGuest{color:var(--head)}
+html.dark .pill.on{color:var(--head)}
 /* Line up, crew: the names sit in a row and the assign circle goes to their right, not underneath */
 .rolerow .rppl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 22px}
 /* Guest list: the links circle beside add, and the spots choice in the links sheet */
