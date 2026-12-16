@@ -233,13 +233,13 @@ function pinPad(host, done) {
   draw();
 }
 function renderLogin() { pinPad($app, boot); }
-let locked = false;
+let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
 function lock() {
   if (locked || !S.token || !S.pinOn) return;
   locked = true;
   const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
-  pinPad(c, unlock);
+  pinPad(c, () => { pinPassed = true; unlock(); });
 }
 
 // ---------- crew roles ----------
@@ -514,7 +514,8 @@ const VIEWS = {
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
         <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
       : `<div class="glcols"><div class="card"><div class="hrow"><h3>Requiem crew</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
-      ${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card">${k === 'guests' ? bar : ''}<div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div>`}`;
+      ${[['friends', 'Friends'], ['guests', 'Guests']].map(([k, l]) => { const g = list.filter((x) => x.grp === k && hit(x.name)); return `<div class="card">${k === 'guests' ? bar : ''}<div class="hrow"><h3>${l}</h3></div>${g.map((x) => guestRow(x)).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No one yet.'}</p>`}</div>`; }).join('')}
+      <div class="card"><div class="hrow"><h3>Tickets</h3></div>${paid.filter((p) => hit(p.name)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`}`;
   },
 
   scan() {
@@ -1947,7 +1948,7 @@ async function boot() {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
     S.pinOn = (await loadP('pinOn')) !== '0'; lock();
-    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (d.pin_on) lock(); else unlock(); } catch {}
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
