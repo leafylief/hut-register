@@ -167,9 +167,11 @@ function pinPad(host, done) {
       <img src="img/requiem-192.png" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${wrong ? '<div class="pcirc bad">Wrong PIN</div>' : !S.token ? '<button class="pcirc" id="firstPin">First time</button>' : ''}
+      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : !S.token ? '<button class="pcirc" id="firstPin">First time</button>' : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
     // First time: pick your name from the door list and choose your own PIN, right from the sign in pad.
+    // Tapping the red circle clears it, which brings "first time" back.
+    const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
     const fp = host.querySelector('#firstPin'); if (fp) fp.onclick = () => { tap(); claimPin(done); };
     host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
       tap(); const k = b.dataset.k; if (k !== '→') wrong = false;
