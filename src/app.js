@@ -101,7 +101,7 @@ function render() {
   if (S.tab === 'buy') S.cat = 'classes';
   if (S.tab === 'drinks') S.cat = 'drinks';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
-  if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; if (simOk) render(); }).catch(() => { simOk = false; }); }
+  if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; render(); }).catch(() => { simOk = false; render(); }); }
   const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.readerUpdate != null ? `<span class="pill">Updating reader ${S.readerUpdate}%</span>` : S.reader ? `<span class="pill ${S.reader.reconnecting ? '' : 'on'}"><span class="dot"></span>${S.reader.reconnecting ? 'Reconnecting…' : esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   // A redraw of the same tab keeps the page and the transactions list where they were scrolled.
   const same = lastTab === S.tab, pg = $app.querySelector('.main .page'), keep = pg && same ? pg.scrollTop : 0, keepS = same ? document.getElementById('saleRes')?.scrollTop || 0 : 0; lastTab = S.tab;
