@@ -233,7 +233,8 @@ function pinPad(host, done) {
   draw();
 }
 function renderLogin() { pinPad($app, boot); }
-let quickN = 0; // check ins still being saved
+const quickQ = {}; // the last save sent for each name
+let quickN = 0, quickT = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
 function lock() {
@@ -928,24 +929,31 @@ function wire() {
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   on('#salesBtn2', () => { S.showSales = false; render(); });
   on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
-  // Check ins show at once: the screen changes on the tap and the save follows. If the save fails it goes back and says why.
-  const quick = async (change, call, said) => {
-    const was = JSON.stringify([S.guests, S.bookings]); change(); render(); if (said) toast(said); quickN++;
-    try { const j = await call(); if (j?.error) throw new Error(j.error); }
-    catch (e) { [S.guests, S.bookings] = JSON.parse(was); render(); toast(e.message, true); }
-    if (!--quickN) loadGuests().catch(() => {});
+  // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
+  // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
+  const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => el.classList.toggle('isin', !!g.checked_in_at));
+    document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', +el.dataset.pi < (g.plus_in || 0))); };
+  const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => el.classList.toggle('isin', !!x.checked_in_at));
+  const quick = async (row, paint, change, call, said) => {
+    const was = { ...row }; change(); paint(row); if (said) toast(said); quickN++; clearTimeout(quickT);
+    // Saves for the same name go out one after another, so a quick in then out lands in that order.
+    const turn = (quickQ[row.id] || Promise.resolve()).then(call, call); quickQ[row.id] = turn.catch(() => {});
+    try { const j = await turn; if (j?.error) throw new Error(j.error); }
+    catch (e) { Object.assign(row, was); paint(row); toast(e.message, true); }
+    if (!--quickN) quickT = setTimeout(() => loadGuests().catch(() => {}), 1200);
   };
   const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
-  on('[data-gin]', (b) => {
-    const g = G(b.dataset.gin); if (!g) return;
+  // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
+  on('[data-gin],[data-gundo]', (b) => {
+    const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
+    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true }));
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    quick(() => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
+    quick(g, paintG, () => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
   });
-  on('[data-gundo]', (b) => { const g = G(b.dataset.gundo); if (g) quick(() => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true })); });
-  on('[data-bin]', (b) => { const x = B(b.dataset.bin); if (x) quick(() => { x.checked_in_at = nowIso(); }, () => api('door/checkin', { booking_id: x.id })); });
-  on('[data-bout]', (b) => { const x = B(b.dataset.bout); if (x) quick(() => { x.checked_in_at = null; }, () => api('door/checkout', { booking_id: x.id })); });
+  on('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); });
   on('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
-    quick(() => { g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
+    quick(g, paintG, () => { g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
   // check in
   on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
@@ -1872,7 +1880,7 @@ document.addEventListener('touchstart', (e) => {
   pullY = null;
   if (locked || !S.token || e.touches.length !== 1 || e.target.closest('.veil,.sheet,.lockcover,input,textarea,.cart')) return;
   for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return;
-  pullY = e.touches[0].clientY; pullEl = pullBar();
+  pullY = e.touches[0].clientY; pullEl = pullBar(); pullEl.classList.remove('rest');
 }, { passive: true });
 document.addEventListener('touchmove', (e) => {
   if (pullY == null) return;
@@ -1883,10 +1891,13 @@ document.addEventListener('touchmove', (e) => {
 }, { passive: false });
 document.addEventListener('touchend', async () => {
   if (pullY == null) return;
-  const go = pullEl.classList.contains('go'); pullY = null; pullEl.style.transform = ''; pullEl.classList.remove('go');
-  if (!go) return;
+  const go = pullEl.classList.contains('go'), el = pullEl; pullY = null;
+  // The circle lingers a moment after the finger lifts (through the reload when there is one), then slides away.
+  const away = () => { el.classList.add('rest'); el.style.transform = ''; el.classList.remove('go'); };
+  if (!go) return setTimeout(away, 250);
   await freshCheck(); // a newer version of the app loads here, unless a sale is in the cart
   try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
+  setTimeout(away, 450);
 });
 async function loadTab() {
   try {
