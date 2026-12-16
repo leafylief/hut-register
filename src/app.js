@@ -108,7 +108,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="readerPill">${readerPill}</button></div>
+      <button id="readerPill">${readerPill}</button><button id="refreshNow" aria-label="Refresh">↻</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -760,6 +760,7 @@ function wireCart() {
 }
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
+  on('#refreshNow', refreshAll);
   wireCart();
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
@@ -1852,6 +1853,28 @@ async function loadCatalog() {
   render();
 }
 async function loadGuests() { if (!S.eventId) return; const j = await api('door/guests', { occurrence_id: S.eventId }); S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') render(); }
+// Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
+// tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
+let pullY = null, pullEl = null;
+const pullBar = () => document.getElementById('pullbar') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pullbar', textContent: 'refresh' }));
+document.addEventListener('touchstart', (e) => {
+  pullY = null;
+  if (locked || !S.token || e.touches.length !== 1 || e.target.closest('.veil,.sheet,.lockcover,input,textarea,.cart')) return;
+  for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return;
+  pullY = e.touches[0].clientY; pullEl = pullBar();
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (pullY == null) return;
+  const d = e.touches[0].clientY - pullY;
+  pullEl.style.transform = `translate(-50%,${Math.min(90, Math.max(0, d * 0.6)) - 60}px)`; pullEl.classList.toggle('go', d > 110);
+}, { passive: true });
+document.addEventListener('touchend', async () => {
+  if (pullY == null) return;
+  const go = pullEl.classList.contains('go'); pullY = null; pullEl.style.transform = ''; pullEl.classList.remove('go');
+  if (!go) return;
+  refreshAll();
+});
+async function refreshAll() { try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } }
 async function loadTab() {
   try {
     if (S.tab === 'gear') readBattery();
