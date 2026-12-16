@@ -159,7 +159,7 @@ html.dark .toggle{background:var(--tog);color:var(--muted)}html.dark .toggle.on{
 html.dark .card{box-shadow:none;border:1px solid var(--line)}
 html.dark input,html.dark textarea,html.dark select{background:var(--field);color:var(--ink);border-color:var(--line)}
 html.dark .veil{background:rgba(0,0,0,.6)}
-html.dark .login img{filter:invert(1)}
+html.dark .login img{filter:none}
 html.dark .sigpad{background:var(--panel)}
 html.dark .tile{box-shadow:none}
 html.dark .flag{background:#3a2a1c;color:#ffd7a8}
