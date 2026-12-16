@@ -3,6 +3,7 @@
 // check people in, see the night's lineup and crew, and tick off flyering spots.
 // Everything talks to the Hut system's /api/pos API, so it's the same people, tickets,
 // tokens and reports as the website and the admin.
+import qrcode from 'qrcode-generator';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -134,6 +135,18 @@ async function signedIn(j) {
 }
 // Go to the tab this person opens on, when that tab exists in the section they are in.
 function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
+// In a browser on the live site there is no card reader (the M2 only pairs with the installed app), so the charge
+// circle shows a QR code instead: the buyer scans it and pays for their ticket on their own phone, through the site.
+const qrMode = () => !NATIVE && simOk === false;
+async function ticketQr() {
+  if (!S.eventId) return toast('Pick a show at the top first', true);
+  const n = S.cart.filter((x) => x.kind === 'ticket').reduce((a, x) => a + (x.qty || 1), 0) || 1;
+  let j; try { j = await api(`ticketlink?occ=${encodeURIComponent(S.eventId)}&qty=${n}`); } catch (e) { return toast(e.message, true); }
+  const q = qrcode(0, 'M'); q.addData(j.url); q.make();
+  sheet(`<h2 style="text-align:center">Scan to buy ${j.qty > 1 ? j.qty + ' tickets' : 'a ticket'}</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
+    <p style="text-align:center;color:var(--muted);margin:10px 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.</p>
+    <div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
+}
 // Reset my own PIN: signed in as yourself, pick 4 new digits and type them twice.
 async function myNewPin() {
   if (!myName()) return toast('Sign in with your own PIN first', true);
@@ -450,7 +463,7 @@ const VIEWS = {
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
         <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${S.cart.length ? '' : 'disabled'}>${S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${qrMode() ? '' : S.cart.length ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -716,7 +729,7 @@ function wireCart() {
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
   on('#cash', () => needPerson(() => cashSheet()));
-  on('#charge', () => needPerson(startCharge));
+  on('#charge', () => (qrMode() ? ticketQr() : needPerson(startCharge)));
 }
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
