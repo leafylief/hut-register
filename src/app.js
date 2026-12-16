@@ -134,6 +134,18 @@ async function signedIn(j) {
 }
 // Go to the tab this person opens on, when that tab exists in the section they are in.
 function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
+// Reset my own PIN: signed in as yourself, pick 4 new digits and type them twice.
+async function myNewPin() {
+  if (!myName()) return toast('Sign in with your own PIN first', true);
+  for (;;) {
+    const a = await askPin('Pick a new 4 digit PIN'); if (a == null) return;
+    if (!/^\d{4}$/.test(a)) { toast('A PIN is 4 digits', true); continue; }
+    const again = await askPin('Type it once more'); if (again == null) return;
+    if (again !== a) { toast('Those two didn\'t match. Try again.', true); continue; }
+    try { await api('pin/mine', { pin: a }); toast('Your new PIN is set'); } catch (e) { toast(e.message, true); }
+    return;
+  }
+}
 // First PIN, from the sign in pad or Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
 async function claimPin(after) {
   let names = [];
@@ -718,7 +730,21 @@ function wire() {
   on('#qrGo', () => scanQR());
   on('[data-mode]', (b) => { if (classOnly()) return; S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
-  on('[data-door]', async (b) => { S.flyerBy = S.flyerBy === b.dataset.door ? '' : b.dataset.door; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
+  // Working the door: with PINs on, switching to another person takes that person's own PIN.
+  on('[data-door]', async (b) => {
+    const nm = b.dataset.door;
+    if (!S.pinOn) { S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); return render(); }
+    if (nm === S.flyerBy) return;
+    let fresh = []; try { fresh = (await api('pin/names', {})).names; } catch {}
+    if (fresh.includes(nm)) return claimPin(render);
+    const pin = await askPin(`${firstOf(nm)}'s PIN`); if (!pin) return;
+    try {
+      const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Requiem did not answer');
+      if (j.name !== nm) throw new Error(`That isn't ${firstOf(nm)}'s PIN`);
+      await signedIn(j); render();
+    } catch (e) { toast(e.message, true); }
+  });
   on('#pingNow', () => checkNet());
   on('#reloadApp', reloadApp);
   on('[data-class]', (b) => { S.classFor = b.dataset.class; S.classOpt = 'one'; render(); });
@@ -778,15 +804,15 @@ function wire() {
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
-  on('#pinSheet', () => sheet(`<h2>PINs</h2><button class="pcirc" id="newPin" style="margin:0 0 6px">Set my PIN</button><div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><button class="pcirc" id="newPin" style="margin:0 0 6px">Reset my PIN</button>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
     <div class="grp">Ask for a PIN after</div><div class="prow">${[[30, '30 seconds'], [120, '2 minutes'], [600, '10 minutes']].map(([n, l]) => `<button class="chip big${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>
-    <p style="color:var(--muted);margin:10px 0 0">Resetting and the lock time take the master PIN.</p>`, (v, close) => {
+    <p style="color:var(--muted);margin:10px 0 0">${/^lief\b/i.test(myName()) ? 'Resetting someone and the lock time take the master PIN.' : 'The lock time takes the master PIN.'}</p>`, (v, close) => {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
       try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${firstOf(b.dataset.an)} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
     });
-    v.querySelector('#newPin').onclick = () => { tap(); close(); claimPin(render); };
+    v.querySelector('#newPin').onclick = () => { tap(); close(); myNewPin(); };
     v.querySelectorAll('[data-ls]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
@@ -1827,7 +1853,7 @@ async function usePrefs() {
 }
 // Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
 // Dark looks run in rainbow order (red to violet), light looks the other way (violet to red); gray closes each row.
-const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#3b190d', '#482111', '#f5ae7c'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#5fa877'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
+const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#1a100a', '#241710', '#f5ae7c'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#5fa877'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
   ['lpurple', 'purple', 0, '#24163f', '#f1e9fb', '#24163f'], ['lblue', 'blue', 0, '#13213f', '#e4eefc', '#13213f'], ['light', 'green', 0, '#18231F', '#e4f2e6', '#263830'], ['yellow', 'orange', 0, '#a3420a', '#fde6cf', '#a3420a'], ['pink', 'pink', 0, '#3d1a2b', '#fde8f1', '#55263d'], ['lgray', 'gray', 0, '#222222', '#ececec', '#444444']];
 function applyTheme() {
   const t = THEMES.find((x) => x[0] === S.theme) || THEMES.find((x) => x[0] === 'blue'), h = document.documentElement;
