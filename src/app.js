@@ -108,7 +108,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="img/requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="readerPill">${readerPill}</button><button id="refreshNow" aria-label="Refresh">↻</button></div>
+      <button id="readerPill">${readerPill}</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -494,10 +494,11 @@ const VIEWS = {
   },
 
   list() {
+    const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     const q = S.guestQ.toLowerCase(), hit = (n) => !q || String(n || '').toLowerCase().includes(q);
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
-      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty }))];
-    const list = S.guests.filter((g) => g.grp !== 'tickets');
+      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty }))].sort(abc);
+    const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
@@ -509,14 +510,15 @@ const VIEWS = {
     const bar = `<div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
       ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}`, listView = !S.glView || S.glView === 'list';
     return `<div class="showcols"><div class="page">${listView ? '' : bar}
-      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${!S.glView || S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
+      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
-      : `<div class="glcols"><div class="card${shut('glcrew')}"><div class="hrow"><h3 data-fold="glcrew">Requiem crew${cnt(list.filter((x) => x.grp === 'permanent' || x.grp === 'crew'))}</h3></div>${crewRows || '<p style="color:var(--muted)">No crew yet.</p>'}</div>
-      ${[['friends', 'Friends'], ['tickets', 'Tickets'], ['guests', 'Guests']].map(([k, l]) => { const rows = k === 'tickets' ? paid.filter((p) => hit(p.name)).map(paidRow) : list.filter((x) => x.grp === k && hit(x.name)).map((x) => guestRow(x));
-        return `<div class="card${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(k === 'tickets' ? paid : list.filter((x) => x.grp === k))}</h3></div>${k === 'guests' ? bar : ''}${rows.join('') || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div></div>`}`;
+        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
+      : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${[['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => {
+        const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
+        const rows = k === 'crew' ? crewRows : of.filter((p) => hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
+        return `<div class="card${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div>${k === 'guests' ? bar : ''}${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div></div>`}`;
   },
 
   scan() {
@@ -760,7 +762,6 @@ function wireCart() {
 }
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
-  on('#refreshNow', refreshAll);
   wireCart();
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
@@ -923,7 +924,7 @@ function wire() {
     try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
     catch (e) { toast(e.message, true); }
   });
-  on('[data-glv]', (b) => { S.glView = b.dataset.glv; render(); });
+  on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   on('#salesBtn2', () => { S.showSales = false; render(); });
   on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
@@ -1872,9 +1873,8 @@ document.addEventListener('touchend', async () => {
   if (pullY == null) return;
   const go = pullEl.classList.contains('go'); pullY = null; pullEl.style.transform = ''; pullEl.classList.remove('go');
   if (!go) return;
-  refreshAll();
+  try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
 });
-async function refreshAll() { try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } }
 async function loadTab() {
   try {
     if (S.tab === 'gear') readBattery();
