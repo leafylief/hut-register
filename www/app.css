@@ -90,7 +90,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .sheet h2{font-size:30px;margin-bottom:8px}
 .sheet label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .sheet input,.sheet select{width:100%;padding:12px;border:1px solid var(--line);border-radius:0}
-.sheet .acts{display:flex;gap:8px;margin-top:16px}.sheet .acts .btn{flex:1}
+.sheet .acts{display:flex;margin-top:16px}
 .big-total{font-size:44px;font-weight:700;color:var(--tx);text-align:center;margin:8px 0}
 .status{text-align:center;color:var(--muted);margin:10px 0;min-height:22px}
 .ok-mark{width:80px;height:80px;border-radius:50%;background:var(--sea);color:var(--tx);display:grid;place-items:center;margin:8px auto;font-size:40px}
@@ -137,7 +137,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .money .drawer .big{font-size:44px;font-weight:800;margin:8px 0 0}.money .sub{color:var(--muted);margin:0 0 8px;font-size:14px}
 .mline{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:16px}
 .mline.count{font-weight:700}
-.acts4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.acts4 .btn{padding:12px 6px;font-size:14px}
+.acts4{grid-template-columns:repeat(4,1fr);margin-top:12px}
 .money details{margin-top:10px}.money summary{cursor:pointer;color:var(--muted);font-size:14px}
 .row.pay .amt{min-width:96px;padding:10px;border:1px solid var(--line);border-radius:0;font-weight:700;font-size:16px;background:var(--panel)}
 .row.pay.paid{opacity:1}
@@ -178,7 +178,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .row.staff .chip{text-decoration:none;color:var(--ink)}
 .grid.narrow .tile{aspect-ratio:3/4}
 
-.glcols{display:grid;gap:12px;margin-top:12px;align-items:start}.glcols .card{margin:0}
+.glcols{display:grid;gap:12px;align-items:start}.glcols .card{margin:0}
 .dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .datechip{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.datechip small{color:var(--muted)}
 .datechip.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}.datechip.on small{color:var(--tx)}
@@ -219,9 +219,9 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .glcols .row .btn{margin-left:auto;padding:8px 14px!important}
 
 .rolerow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);min-height:48px}.rolerow:last-child{border-bottom:0}
-.rolerow .rname{width:90px;flex:none;font-weight:700;font-size:15px}.rolerow .rppl{display:flex;flex-wrap:wrap;gap:6px}.rolerow .chip{padding:4px 10px;font-size:14px}.chip.big{padding:12px 16px;font-size:16px}
+.rolerow .rname{width:90px;flex:none;font-weight:700;font-size:15px}.rolerow .rppl{display:flex}.rolerow .chip{padding:4px 10px;font-size:14px}.chip.big{padding:12px 16px;font-size:16px}
 
-.rolerow .rppl{flex-direction:column;align-items:stretch;flex:1}.rsel{width:100%;padding:8px 10px;border-radius:0;font-size:15px}
+.rolerow .rppl{flex:1}.rsel{width:100%;padding:8px 10px;border-radius:0;font-size:15px}
 
 .row.tapin{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-height:52px;border-radius:0;padding-left:8px;padding-right:8px}
 .row.tapin:active{background:var(--sea2)}.row.tapin .pl{color:var(--muted);font-weight:500}
@@ -327,27 +327,21 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 
 .cardel{padding:14px;border:1px solid var(--line);border-radius:0;background:var(--panel);margin:12px 0 6px}
 
-.row.pay .pamt{font-weight:700;font-size:17px;margin-right:12px}
-
 .row.pay .paybtn{min-width:0;padding:6px 14px;font-size:14px}
 .row.pay .paybtn.open{background:var(--green);color:var(--on);border-color:var(--green)}
 .paydrawer{grid-template-columns:150px 1fr auto;padding:12px 14px;margin:2px 0 10px;border-radius:0;background:rgba(127,127,127,.08);background:color-mix(in srgb,var(--green) 8%,transparent);border:1px solid var(--line);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
-.paydrawer .pdamt{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:0;padding:0 10px;background:var(--panel)}
-.paydrawer .pdamt span{color:var(--muted);font-weight:700}
-.paydrawer .pdamt input{border:0;background:transparent;color:inherit;font-size:18px;font-weight:700;width:100%;padding:9px 0;outline:none}
+
+
+
 .paydrawer .pdhow{flex-wrap:wrap}
-.paydrawer .pdacts{white-space:nowrap}
 
 .paydrawer .pchip{border:1px solid transparent;cursor:pointer;margin:0}.paydrawer .pchip.on{background:var(--green);color:var(--on)}
 .paydrawer .btn.sm{flex:none;font-size:15px;padding:10px 16px}
 .paydrawer{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;overflow:hidden}
-.paydrawer .pdamt{width:100%;box-sizing:border-box}
-.paydrawer .pdhow{display:grid;gap:6px}
-.paydrawer .pdhow .pchip{justify-content:center;padding:8px 4px;font-size:13px}
+.paydrawer .pdhow .pchip{justify-content:center}
 .paydrawer .pdacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.paydrawer .pdacts .btn{width:100%}
 .showcols,.showcols .page{overflow-x:hidden}
-.paydrawer .pother{border:1px solid var(--line);background:transparent;color:inherit;text-align:center;font:inherit;font-size:13px;font-weight:600;min-width:0;width:100%;box-sizing:border-box;outline:none}.paydrawer .pother.on{background:var(--green);color:var(--on);border-color:var(--green)}.paydrawer .pother::placeholder{color:var(--ink);opacity:.8}
+.paydrawer .pother{border:1px solid var(--line);background:transparent;color:inherit;text-align:center;font:inherit;font-size:13px;font-weight:600;min-width:0;width:100%;box-sizing:border-box;outline:none}.paydrawer .pother.on{border-color:var(--green)}.paydrawer .pother::placeholder{color:var(--ink);opacity:.8}
 /* Cash tab fits one iPad screen: drawer and ticket sales on the left, payouts on the right. */
 .showcols>.page.money{box-sizing:border-box;padding-bottom:0;padding-top:10px}
 /* Purchase classes fits one iPad screen */
@@ -399,7 +393,6 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .custscreen.welcome .cbody{padding-bottom:40px}.custscreen.welcome h2{font-size:44px;margin:4px 0}.custscreen.welcome .ok-mark{transform:scale(1.4);margin-bottom:12px}.custscreen.welcome .btn{flex:none}
 .custscreen .csmall{font-weight:600;color:var(--muted);border:1px solid var(--line);margin-top:6px}
 .custscreen .btn.main{order:0}
-.sheet .acts .btn{white-space:nowrap}
 /* audit: sale buttons never push past the edge; discounts fit without scrolling */
 .cart .pay>*{min-width:0}
 .pextras .cdisc.big{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -412,7 +405,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .page.vibe2 .etq{font-size:24px}
 .page.vibe2 .etq li{margin:12px 0}
 .row.pay .sqtodo{background:transparent;border:1px dashed var(--green);color:var(--tx);padding:6px 12px;font-size:13px}
-.paydrawer .pdacts.sq{grid-template-columns:1fr}.paydrawer .pdacts.sq [data-pgo=pay]{display:none}
+
 .tabs button svg[viewBox="0 0 30 21"]{width:31px;height:22px}
 .tabs button svg[viewBox="0 0 22 21"]{width:23px;height:22px}
 .tabs button svg[viewBox="0 0 25 22"]{width:26px;height:22px}
@@ -447,7 +440,6 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .quickadd{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--green);border-radius:0;padding:10px 12px;margin:0 0 12px}
 .quickadd span{flex:1;font-size:16px}.quickadd .btn{flex:none;padding:10px 16px;min-width:64px}
 .gltop{display:flex;gap:8px}.gltop .search{flex:1}.gltop .btn{flex:none}
-.sllink{gap:8px}.sllink .n{flex:1}
 .quickadd .btn.main{order:-1}
 /* Headers: Lexend thin, lowercase, the same everywhere (the tab bar and the waiver text keep their own fonts) */
 @font-face{font-family:Lexend;font-weight:200;src:url(fonts/lexend-latin-200-normal.woff2) format('woff2');font-display:swap}
@@ -504,7 +496,7 @@ html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-high
 .tsl:first-child{border-top:0}.tsl>span:last-child{display:flex;gap:14px;align-items:baseline}.tsl small{color:var(--muted);font-size:14px}.tsl b{min-width:26px;text-align:right;font-size:17px}
 .tsl.key{font-weight:700}.tsl.on>span:first-child{color:var(--tx)}.tsl:active{opacity:.6}
 .tsdetail{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.page.money>.payouts{display:flex;flex-direction:column}.page.money>.payouts #addPay{flex:none}
+.page.money>.payouts{display:flex;flex-direction:column}
 /* Nothing in the sale: Charge and Cash read as off, not as buttons waiting for a tap. */
 html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!important;color:var(--muted)!important;border:1px solid var(--line);opacity:1;box-shadow:none}
 /* Tip buttons on the pay screen: one tap adds a tip, the same tap takes it off. */
@@ -540,7 +532,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .cdisc .chip i{font-size:12px}
 /* Circle buttons: payouts, line up, guest list and waiver. */
 .page.money>.payouts .toggle{border-radius:50%;padding:0;flex:none;line-height:1.1;white-space:normal}
-.page.money>.payouts #addPay{border-radius:50%;padding:0;line-height:1.15;white-space:normal;align-self:center}
+
 [data-assignrole]{width:66px;height:66px;border-radius:50%;padding:0!important;flex:none!important;font-size:13px}
 #assignBtn{width:98px!important;height:98px;border-radius:50%;padding:0!important;margin:14px auto 0!important;display:block;font-size:15px;line-height:1.15;white-space:normal}
 .plusbtn{width:44px;height:44px;border-radius:50%;padding:0;flex:none}
@@ -549,8 +541,8 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .waiver .acts{justify-content:center;gap:18px}.waiver .acts .btn{flex:none;width:94px;height:94px;border-radius:50%;padding:0}
 #wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
 /* Pay in cash sits under the last person, centred. */
-.page.money>.payouts #addPay{width:104px!important;height:104px;margin:10px auto 0!important;font-size:15px}
-.page.money>.payouts .toggle{font-size:12px}
+
+.page.money>.payouts .toggle{font-size:13px}
 /* Settings choices and class dates as circles. */
 .gear .chip,#pingNow{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
 .datechip{min-width:0;border-radius:50%;align-items:center;justify-content:center;text-align:center;padding:4px;flex:none;box-sizing:border-box}.datechip b{line-height:1.1}.datechip small{font-size:12px}
@@ -594,8 +586,8 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .cart .pay #charge:not([disabled]){color:#6fa8ff!important;border-color:#6fa8ff}
 html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 /* Pay in cash filled with the skin's accent, like Count drawer. */
-.page.money>.payouts #addPay{background:var(--green)!important;color:var(--on)!important;border-color:var(--green)!important}
-.page.money>.payouts .toggle{width:44px;height:44px}.page.money>.payouts .row.pay{padding-top:2px;padding-bottom:2px;min-height:0}
+
+.page.money>.payouts .toggle{width:58px;height:58px}.page.money>.payouts .row.pay{padding-top:4px;padding-bottom:4px;min-height:0}
 .page.money>.payouts>*{flex:none}
 /* Upright tablet fixes. Pay screen: the total and tips on top, the etiquette underneath at full width. */
 @media (orientation:portrait) and (min-width:701px){
@@ -618,7 +610,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .gear .gbtns .btn{width:94px;height:94px;border-radius:50%;padding:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.15;white-space:normal;box-sizing:border-box}
 
 /* Pay screen: confirm is its own step after the tip, a blue outline circle like charge. */
-.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--green);color:var(--tx);font-size:19px;font-weight:700}
+.paysc #confirmPay{width:132px;height:132px;border-radius:50%;margin:26px auto 10px;display:flex;align-items:center;justify-content:center;border:2px solid var(--green);font-size:19px;font-weight:700}
 .paysc .csmalls{display:flex;gap:10px;justify-content:center}
 /* Pay screen: back to sale, change tip and type card are circles. */
 .custscreen .csmall{width:88px;height:88px;border-radius:50%;padding:6px;font-size:15px;line-height:1.15;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;box-sizing:border-box;flex:none}
@@ -658,7 +650,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html .plusbtn:not(.isin),html .stat .card.salesbtn,html #addGuest,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--tx)}
 .pcirc.bad{border-color:var(--bad);background:var(--bad);color:var(--on)}
 /* Ticket page: discount circles small enough that the panel never scrolls */
-.fpanel .cdisc.big{gap:6px}.fpanel .cdisc.big .chip{width:72px;height:72px;font-size:11.5px;padding:4px}.fpanel .cdisc.big .chip i{font-size:10px}
+.fpanel .cdisc.big{gap:8px}.fpanel .cdisc.big .chip{width:84px;height:84px;font-size:12.5px;padding:4px}.fpanel .cdisc.big .chip i{font-size:11px}
 /* A paid payout that was tapped: asks before undoing */
 .page.money>.payouts .toggle.on.ask{background:var(--bad);border-color:var(--bad);font-size:10px}
 /* Dark looks: clear, cash and charge read brighter, same weight, whether or not there's a sale yet */
@@ -687,13 +679,12 @@ html.dark .pill.on,html.dark #addGuest{color:var(--head)}
 /* Line up, crew: the names sit in a row and the assign circle goes to their right, not underneath */
 .rolerow .rppl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 22px}
 /* Guest list: the links circle beside add, and the spots choice in the links sheet */
-#staffLinks{width:58px;height:58px;flex:none;border-radius:50%;padding:0;font-size:13px;color:var(--tx)}#slS{margin-bottom:10px}#slS .chip{width:76px;height:76px;border-radius:50%;padding:0;font-size:13px}
 /* Every pair of buttons at the foot of a sheet is two circles */
 .sheet .acts{justify-content:center;gap:18px}.sheet .acts .btn{flex:none;width:92px;height:92px;border-radius:50%;padding:4px;white-space:normal;font-size:14px;line-height:1.15}
 /* Pay drawer: cash, invoice and the typed one are circles, and so are % split, set amount and payout */
 .paydrawer .pdhow{display:flex;justify-content:center;gap:10px}.paydrawer .pdhow .pchip{width:70px;height:70px;border-radius:50%;padding:0;flex:none;font-size:12px;border:1px solid var(--line)}
-.paydrawer .pdacts,.paydrawer .pdacts.sq{display:flex;justify-content:center;gap:12px}.paydrawer .pdacts .btn{width:78px;height:78px;border-radius:50%;padding:4px;flex:none;font-size:13px;line-height:1.15;white-space:normal}
-.paydrawer .pdacts [data-pmode].on{background:var(--green);color:var(--on);border-color:var(--green)}.paydrawer .pdsplit{font-size:13px;color:var(--muted);text-align:center;min-height:0}.paydrawer .pdsplit:empty{display:none}
+.paydrawer .pdacts,.paydrawer .pdacts .btn{width:78px;height:78px;border-radius:50%;padding:4px;flex:none;font-size:13px;line-height:1.15;white-space:normal}
+.paydrawer .pdacts [data-pmode].on{background:var(--green);color:var(--on);border-color:var(--green)}.ashead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.ashead h2{margin:0}.ashead [data-pct]{width:52px;height:52px;border-radius:50%;padding:0;flex:none;font-size:18px;color:var(--tx)}.ashead [data-pct].on{background:var(--green);color:var(--on);border-color:var(--green)}
 /* Pay screen: confirm is green in every look */
 .paysc #confirmPay{border-color:#1b7350;color:#1b7350;background:#e3f4ea}html.dark .paysc #confirmPay{border-color:#5fd3a6;color:#8fe3bb;background:#173d2b}
 /* Light looks: the etiquette closing line is bold so it carries on a pale page */
@@ -707,4 +698,53 @@ html:not(.dark) .etqfoot{font-weight:700}
 /* The open pay toggle is filled, so its label takes the fill's text color */
 html .page.money>.payouts .toggle.paybtn.open{color:var(--on)}
 /* The outvoice toggle on a payout row: the word fits the small circle */
-.page.money>.payouts .row.pay .sqtodo{width:58px;height:58px;font-size:10px;padding:0}
+.page.money>.payouts .row.pay .sqtodo{font-size:11px;padding:0;letter-spacing:-.2px}
+/* Pay drawer: the picked method looks like its neighbors, marked by its ring and text color instead of a fill */
+.paydrawer .pdhow .pchip.on,.paydrawer .pother.on{background:transparent;color:var(--tx);border:2px solid var(--green)}
+/* The typed method keeps its height and widens into a rounded end shape only as far as the word needs */
+.paydrawer .pdhow .pother{border-radius:35px;padding:0 6px}
+/* The amount on a payout row is a plain tappable number */
+.row.pay .pamt{background:none;border:1px solid var(--line);border-radius:50%;width:58px;height:58px;padding:0;margin-right:10px;flex:none;color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.row.pay .pamt.unset{font-size:20px;color:var(--tx)}
+/* Name and role circles inside a sheet are a size down so the sheet and its buttons fit the screen */
+.sheet .prow .chip.big{width:76px;height:76px;font-size:13px}
+/* Amount sheet, percent mode: the amount the percent is taken of, and what it comes to */
+.assplit{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:16px}.assplit[hidden]{display:none}.assplit input{flex:1;min-width:0;font-size:20px;padding:10px;border:1px solid var(--line);border-radius:0;background:var(--field,var(--panel));color:inherit}.assplit b{white-space:nowrap}
+/* Payouts: the someone else line is one tappable row */
+.page.money>.payouts button.addrow{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center}.page.money>.payouts button.addrow .pamt{margin-right:0}
+/* Cash page, ticket sales: six fixed lines that share whatever height the card has, so the card never scrolls
+   while it's closed. Opening a line to see its names can still scroll, since that list grows. */
+@media (min-width:761px){.page.money>.tsales{display:flex;flex-direction:column}.page.money>.tsales .tslist{flex:1 1 auto;min-height:0}.page.money>.tsales .tslist .tsl{flex:1 1 0;min-height:24px;padding:0;align-items:center}
+.page.money>.drawer .acts4 .btn{width:68px;height:68px;font-size:11.5px}.page.money>.drawer .acts4{margin-top:8px}}
+/* Cash page: a box folds down to its title when the title is tapped; its neighbor takes the room */
+.page.money [data-fold]{cursor:pointer}.page.money [data-fold]::after{content:'–';float:right;margin-left:12px;color:var(--muted);font-weight:400}.page.money .shut [data-fold]::after{content:'+'}
+.page.money>.card.shut>*:not(h2):not(.hrow):not(.sftop),.page.money>.card.shut .sftop>*:not(h2),.page.money>.card.shut .hrow>*:not(h2){display:none}.page.money>.card.shut{align-self:start;overflow:hidden}.page.money>.card.shut h2{margin:0}
+@media (min-width:761px){.page.money>.tsales.shut{grid-row:2}.page.money:has(>.payouts.shut)>.salesfind{grid-row:1/4;margin-top:70px}.page.money>.salesfind.shut{align-self:end}.page.money:has(>.salesfind.shut)>.payouts{grid-row:1/4;margin-bottom:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.salesfind{grid-row:1;align-self:start;margin-top:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.payouts{margin-bottom:0}}
+/* A guest list link shown as a QR code, on white so any phone camera reads it in every look */
+/* Guest list: search and add sit at the top of the Guests column */
+.glcols .card .gltop{margin:0 0 10px;flex-wrap:nowrap;align-items:center}.glcols .card .gltop .search{min-width:0;font-size:15px;padding:10px 12px}.glcols .card .quickadd{margin-bottom:10px}.glcols{margin-top:0}
+/* Guest list columns: the column titles are bold, the names are regular */
+html .glcols .card .hrow h3{font-family:Montserrat,system-ui,sans-serif!important;font-weight:700!important;font-size:16px}.glcols .row .n b{font-weight:400}
+/* Settings, working the door: a name keeps the colors of the look that person picked */
+html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);border-color:var(--pc)}html .gear .gdoor .chip.on[style*='--pc']{box-shadow:0 0 0 3px var(--pc)}
+/* Shorter screens (a small tablet, a browser window): circles step down a size so the fixed pages and the sheets
+   still fit without scrolling. Lists that grow can still scroll. */
+@media (max-height:760px) and (min-width:761px){
+.gear .chip,#pingNow,.gear .gbtns .btn{padding:4px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{font-size:11px}.page.gear>.card{padding-top:10px;padding-bottom:10px}.page.gear .glook .lkrow .chip{width:44px;height:44px}
+.sheet{padding:16px}.sheet h2{font-size:24px;margin-bottom:6px}.sheet .prow .chip.big{width:62px;height:62px;font-size:12px}.sheet .acts{margin-top:10px}.sheet .acts .btn{width:74px;height:74px;font-size:13px}
+.rolerow{padding:5px 0;min-height:0}.rolerow .btn[data-assignrole]{width:56px;height:56px}#assignBtn{width:74px;height:74px}
+.gear .chip,#pingNow,.gear .gbtns .btn{width:66px;height:66px;font-size:11.5px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:60px;height:60px}.page.gear>h2{margin:0;font-size:24px}.page.gear{gap:8px}
+.page.vibe ul.etq li{margin-bottom:8px;font-size:18px}.etqfoot{margin-top:8px}
+.fpanel .cdisc.big .chip{width:70px;height:70px;font-size:11.5px}.fpanel .cdisc.big .chip i{font-size:10.5px}.fpanel>h2{font-size:24px}.fpanel .pextras h3{margin:0 0 4px}#famtCustom{width:66px;height:66px;margin-top:8px}
+.fpanel.noflyer .dates .chip,.fpanel.noflyer .datechip{transform:none}.fpanel.noflyer .bfnew>button{margin:0}#bfk,#bfAdd{width:62px;height:62px;font-size:12px}.fpanel.noflyer .card.bookfor{padding-top:8px;padding-bottom:8px}
+}
+/* Ticket panel: the flyer spans many grid rows, and a gap between each empty row was adding height nobody could
+   see, which made the panel scroll. No row gap; the pieces keep their own spacing. */
+@media (min-width:761px){.fpanel{row-gap:0}.fpanel>h2{margin-bottom:6px}.fpanel>.fwhen{margin-bottom:10px}}
+/* Class purchase, new person: name, phone and email share a row and the two circles sit side by side under them,
+   so the page fits without scrolling */
+@media (min-width:761px){.fpanel.noflyer .bfnew{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.fpanel.noflyer .bfnew>:first-child{grid-column:auto}.fpanel.noflyer .bfnew input{padding:11px 12px}
+.fpanel.noflyer .bfnew>button{grid-column:auto;justify-self:start;margin:4px 0 0}#bfk,#bfAdd{width:74px;height:74px}}
+/* Line up, crew: a long first name keeps its full width instead of being cut */
+.rolerow .rwho{width:72px;height:72px;font-size:13px;text-align:center;white-space:nowrap}
+/* Cash page: a long payout list scrolls inside its own box instead of pushing transactions off the page */
+@media (min-width:761px){.page.money>.payouts{max-height:calc(100dvh - 212px)}.page.money>.payouts .row.pay{padding-top:2px;padding-bottom:2px}}
