@@ -754,3 +754,13 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 html #firstPin{background:#cfe6ff;border-color:#cfe6ff;color:#13213f;cursor:pointer}
 /* The ticket QR code: black on white so any phone camera reads it */
 .qrbox{background:#fff;padding:10px;width:min(300px,60vh,70vw);margin:0 auto}.qrbox svg{display:block;width:100%;height:auto}
+/* Ticket tiles with a flyer: the ticket and price on a solid strip, nothing printed over the flyer's own words */
+html .tile .shade.onflyer{background:rgba(0,0,0,.86);padding:5px 6px;text-align:center}html .tile .shade.onflyer .pr{margin:0;color:#fff;opacity:1}
+/* Small tablets (1024 wide or short screens): the class purchase and check in pages fit without scrolling */
+@media (min-width:761px) and (max-width:1100px),(min-width:761px) and (max-height:760px){
+html .fpanel.noflyer .dates{gap:6px;margin:2px 0 4px}html .fpanel.noflyer .dates .optchip{width:86px;height:86px;font-size:11px}
+html .fpanel.noflyer .dates .datechip{width:60px;height:60px;font-size:10.5px}html .fpanel.noflyer .fwhen{margin-bottom:2px}
+html .fpanel.noflyer .bookfor{padding:8px 12px;margin:2px 0 0}html .fpanel.noflyer .bookfor input{padding:8px 10px}html .fpanel.noflyer .bfnew{gap:6px;margin-top:6px}html .fpanel.noflyer .bfnew button,html .fpanel.noflyer .bfnew .btn{width:50px;height:50px;font-size:10.5px}
+html .cipage .cihead{gap:8px}html .cipage .cihead button{width:60px;height:60px;font-size:10.5px}html .cipage .cistats{gap:6px;flex:none}html .cipage .cistats>*{min-width:0;width:58px;padding:6px 2px}
+html .cipage .cicols .card{padding:10px 12px}html .cipage .cicols .card input{padding:8px 10px}html .cipage #ciNew{width:52px;height:52px;font-size:10.5px}
+}

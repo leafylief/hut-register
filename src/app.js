@@ -381,6 +381,8 @@ function tile(it) {
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
     ${it.kind === 'pack' && it.token_qty ? `<span class="shade"><div class="nm packn">${it.token_qty}</div><div class="pr">${price} · ${short(Math.round(it.price_cents / it.token_qty))} each</div></span>`
+      // A ticket tile with a flyer lets the flyer say the show's name; only the ticket and price sit on a solid strip.
+      : pic && it.event && it.kind === 'ticket' ? `<span class="shade onflyer"><div class="pr">${esc(label)} · ${price}</div></span>`
       : `<span class="shade"><div class="nm">${esc(it.event && it.kind === 'ticket' ? it.event : label)}</div><div class="pr">${it.event && it.kind === 'ticket' ? esc(label) + ' · ' : ''}${price}</div></span>`}</button>`;
 }
 // Classes: one flyer per class (all its days together). Options: 1 class, then 5, 10 or 20 pack.
@@ -1039,7 +1041,7 @@ function addFromPanel() {
 function discChips() {
   const list = S.catalog?.discounts || [], cur = S.discount?.id;
   return list.map((d) => `<button class="chip${cur === d.id ? ' on' : ''}" data-dchip="${esc(d.id)}">${esc(d.name)}<i>${discLabel(d)}</i></button>`).join('')
-    + `<button class="chip${cur === 'custom' ? ' on' : ''}" data-dchip="custom">Custom${cur === 'custom' ? `<i>${discLabel(S.discount)}</i>` : ''}</button>`;
+    + `<button class="chip${cur === 'custom' ? ' on' : ''}" data-dchip="custom">Set${cur === 'custom' ? `<i>${discLabel(S.discount)}</i>` : ''}</button>`;
 }
 function pickDiscount(id) {
   if (S.discount?.id === id) { S.discount = null; return render(); }
@@ -1058,7 +1060,7 @@ function customDiscount(after) {
     v.querySelector('[data-ok]').onclick = () => {
       const n = parseFloat(v.querySelector('#cdv').value);
       if (!(n > 0) || (type === 'pct' && n > 100)) return toast(type === 'pct' ? 'Pick 1 to 100' : 'Pick an amount', true);
-      S.discount = { id: 'custom', name: 'Custom', type, value: type === 'pct' ? n : Math.round(n * 100) };
+      S.discount = { id: 'custom', name: 'Discount', type, value: type === 'pct' ? n : Math.round(n * 100) };
       close(); after?.(); render();
     };
     setTimeout(() => v.querySelector('#cdv').focus(), 50);
