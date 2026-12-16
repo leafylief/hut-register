@@ -69,7 +69,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .mini-cart{display:none}
 
 /* lists (guest list, check in, show, flyering) */
-.page{flex:1;overflow-y:auto;padding:16px 16px 30px;max-width:1400px;margin:0 auto;width:100%}
+.page{flex:1;overflow-y:auto;overscroll-behavior-y:none;padding:16px 16px 30px;max-width:1400px;margin:0 auto;width:100%}
 .page h2{font-size:30px;margin-bottom:6px}
 .card{background:var(--panel);border-radius:0;padding:14px 16px;box-shadow:0 4px 18px rgba(31,95,79,.07);margin-bottom:12px}
 .search{width:100%;padding:13px 14px;border-radius:0;border:1px solid var(--line);background:var(--panel);margin:8px 0 12px}
@@ -196,7 +196,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .salesbtn{cursor:pointer;color:var(--ink);text-align:inherit;font:inherit;border:1px solid var(--green)!important}.salesbtn.on{background:var(--sea2)}
 
 /* Columns everywhere: use the iPad's width, less scrolling */
-.glcols{grid-template-columns:repeat(4,minmax(0,1fr))}
+.glcols{grid-template-columns:repeat(3,minmax(0,1fr))}
 .page.money{display:grid;align-content:start}.page.money>.card{margin:0}
 .page.waiver{display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.page.waiver>h2,.page.waiver>.flag{grid-column:1/-1}.page.waiver>.card{margin:0}.page.waiver .wtext{max-height:70vh;overflow-y:auto}
 .page.gear{display:grid;align-content:start;gap:14px}.page.gear>h2{grid-column:1/-1}.page.gear>.card{margin:0}
@@ -206,9 +206,6 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .page.vibe ul.etq{list-style:none;padding:0}.page.vibe ul.etq li{break-inside:avoid}
 @media (max-width:900px){.glcols{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.glcols,.page.money,.page.waiver{grid-template-columns:1fr}.page.vibe ul.etq{columns:1}}
-
-.gltop{align-items:stretch;flex-wrap:wrap;margin-bottom:12px}
-.gltop .search{margin:0;font-size:18px;padding:14px 16px}
 
 .page.lineup3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-content:start;align-items:start}.lineup3 .lcol>.card{margin:0}.lineup3 h2{font-size:26px}
 .lineup3 .row.staff{flex-direction:column;align-items:flex-start;gap:0;padding:6px 2px}.lineup3 .row.staff .n{width:100%}.lineup3 .row.staff .tel{font-size:14px}
@@ -437,10 +434,6 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 @font-face{font-family:Jost;font-weight:600;src:url(fonts/jost-latin-600-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Space Mono';font-weight:400;src:url(fonts/space-mono-latin-400-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Space Mono';font-weight:700;src:url(fonts/space-mono-latin-700-normal.woff2) format('woff2');font-display:swap}
-.quickadd{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--green);border-radius:0;padding:10px 12px;margin:0 0 12px}
-.quickadd span{flex:1;font-size:16px}.quickadd .btn{flex:none;padding:10px 16px;min-width:64px}
-.gltop{display:flex;gap:8px}.gltop .search{flex:1}.gltop .btn{flex:none}
-.quickadd .btn.main{order:-1}
 /* Headers: Lexend thin, lowercase, the same everywhere (the tab bar and the waiver text keep their own fonts) */
 @font-face{font-family:Lexend;font-weight:200;src:url(fonts/lexend-latin-200-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Lexend;font-weight:300;src:url(fonts/lexend-latin-300-normal.woff2) format('woff2');font-display:swap}
@@ -537,7 +530,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 #assignBtn{width:98px!important;height:98px;border-radius:50%;padding:0!important;margin:14px auto 0!important;display:block;font-size:15px;line-height:1.15;white-space:normal}
 .plusbtn{width:44px;height:44px;border-radius:50%;padding:0;flex:none}
 .stat{justify-content:space-around}.stat .card.salesbtn{flex:none;width:128px;height:128px;min-width:0;border-radius:50%;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.15;box-sizing:border-box}
-#addGuest{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px;background:var(--panel);border:1px solid var(--line)}
+.glbar .btn{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:14px}
 .waiver .acts{justify-content:center;gap:18px}.waiver .acts .btn{flex:none;width:94px;height:94px;border-radius:50%;padding:0}
 #wa{-webkit-appearance:none;appearance:none;border-radius:50%;border:2px solid var(--muted);background:transparent;margin:0}#wa:checked{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 5px var(--panel)}
 /* Pay in cash sits under the last person, centred. */
@@ -649,7 +642,7 @@ html .page .salesfind.open #saleRes{flex:none;max-height:none;height:auto;overfl
 .prow .chip.big{width:96px;height:96px;border-radius:50%;padding:6px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;white-space:normal;font-size:14px;box-sizing:border-box}
 /* Text inside every circle takes the theme's accent color: green on green, blue on blue and so on. A filled
    (chosen) circle keeps its contrast text, and names over photos stay as they are so they can be read. */
-html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html .plusbtn:not(.isin),html .stat .card.salesbtn,html #addGuest,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--tx)}
+html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on),html .page.money>.payouts .toggle:not(.on),html [data-assignrole],html .plusbtn:not(.isin),html .stat .card.salesbtn,html .waiver .acts .btn:not(.main),html #wa,html .gear .chip:not(.on),html #pingNow,html .datechip,html .datechip small,html .optchip,html .optchip small,html .cald,html .cats button:not(.on),html .pastbtn2,html #pkPast,html #ppBack,html .gear .gbtns .btn,html .custscreen .csmall,html .tippad button,html .salesfind.open #sfClose,html .pcirc,html .prow .chip.big:not(.on),html .tmode,html #pastBtn2,html.dark .rolerow .btn[data-assignrole],html .rolerow .btn[data-assignrole],html .cald b,html .cald span{color:var(--tx)}
 .pcirc.bad{border-color:var(--bad);background:var(--bad);color:var(--on)}
 /* Ticket page: discount circles small enough that the panel never scrolls */
 .fpanel .cdisc.big{gap:8px}.fpanel .cdisc.big .chip{width:84px;height:84px;font-size:12.5px;padding:4px}.fpanel .cdisc.big .chip i{font-size:11px}
@@ -722,8 +715,7 @@ html .page.money>.payouts .toggle.paybtn.open{color:var(--on)}
 .page.money>.card.shut>*:not(h2):not(.hrow):not(.sftop),.page.money>.card.shut .sftop>*:not(h2),.page.money>.card.shut .hrow>*:not(h2){display:none}.page.money>.card.shut{align-self:start;overflow:hidden}.page.money>.card.shut h2{margin:0}
 @media (min-width:761px){.page.money>.tsales.shut{grid-row:2}.page.money:has(>.payouts.shut)>.salesfind{grid-row:1/4;margin-top:70px}.page.money>.salesfind.shut{align-self:end}.page.money:has(>.salesfind.shut)>.payouts{grid-row:1/4;margin-bottom:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.salesfind{grid-row:1;align-self:start;margin-top:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.payouts{margin-bottom:0}}
 /* A guest list link shown as a QR code, on white so any phone camera reads it in every look */
-/* Guest list: search and add sit at the top of the Guests column */
-.glcols .card .gltop{margin:0 0 10px;flex-wrap:nowrap;align-items:center}.glcols .card .gltop .search{min-width:0;font-size:15px;padding:10px 12px}.glcols .card .quickadd{margin-bottom:10px}.glcols{margin-top:0}
+/* Guest list: search and add sit at the top of the Guests column */.glcols{margin-top:0}
 /* Guest list columns: the column titles are bold, the names are regular */
 html .glcols .card .hrow h3{font-family:Montserrat,system-ui,sans-serif!important;font-weight:700!important;font-size:16px}.glcols .row .n b{font-weight:400}
 /* Settings, working the door: a name keeps the colors of the look that person picked */
@@ -766,5 +758,6 @@ html .cipage .cicols .card{padding:10px 12px}html .cipage .cicols .card input{pa
 }
 .glcols [data-fold]{flex:1;cursor:pointer}.glcols [data-fold]::after{content:'–';float:right;color:var(--muted);font-weight:400}.glcols .shut [data-fold]::after{content:'+'}.glcols .card.shut>*:not(.hrow):not(.gltop):not(.quickadd){display:none}.glcols .card.shut .hrow{margin:0}
 .glcnt{font-weight:400;color:var(--muted);margin-left:8px;font-size:13px}
-#pullbar{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:40;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:var(--panel);border:1px solid var(--line);color:var(--muted);pointer-events:none}#pullbar.go{background:var(--green);color:var(--on);border-color:var(--green)}
-@media (min-width:901px){.glcols.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#pullbar{position:fixed;top:0;left:50%;transform:translate(-50%,-140px);z-index:40;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:var(--panel);border:1px solid var(--line);color:var(--muted);pointer-events:none}#pullbar.go{background:var(--green);color:var(--on);border-color:var(--green)}
+@media (min-width:901px){.glcols:not(.three)>.gl-tickets{grid-column:1;grid-row:1/3}.glcols:not(.three)>.gl-guests{grid-column:2;grid-row:1/3}.glcols:not(.three)>.gl-crew{grid-column:3;grid-row:1}.glcols:not(.three)>.gl-friends{grid-column:3;grid-row:2}}
+.glpage{display:flex;flex-direction:column}.glbar{position:sticky;bottom:-30px;margin:auto -16px -30px;padding:10px 16px;display:flex;gap:10px;align-items:center;background:var(--bg);border-top:1px solid var(--line);z-index:3}.glbar .search{flex:1;margin:0;font-size:18px;padding:14px 16px;min-width:0}.glpage>.glcols,.glpage>.card{margin-bottom:16px}

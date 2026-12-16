@@ -233,6 +233,7 @@ function pinPad(host, done) {
   draw();
 }
 function renderLogin() { pinPad($app, boot); }
+let quickN = 0; // check ins still being saved
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
 function lock() {
@@ -506,19 +507,18 @@ const VIEWS = {
     const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
     const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return all ? `<small class="glcnt">${here} / ${all}</small>` : ''; };
-    // Search and add live at the top of the Guests column on the list view (they sit above the other two views).
-    const bar = `<div class="gltop"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn" id="addGuest">Add</button></div>
-      ${S.guestQ.trim().length > 1 && !S.guests.some((g) => g.name.toLowerCase() === S.guestQ.trim().toLowerCase()) ? `<div class="quickadd"><span>Add <b>${esc(S.guestQ.trim())}</b> to the list</span>${[0, 1, 2, 3].map((n) => `<button class="btn ${n ? 'o' : 'main'}" data-qa="${n}">${n ? '+' + n : 'Add'}</button>`).join('')}</div>` : ''}`, listView = !S.glView || S.glView === 'list';
-    return `<div class="showcols"><div class="page">${listView ? '' : bar}
+    // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
+    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button></div>`;
+    return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
-        <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div></div></div>`
+        <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div></div></div>`
+        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${[['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
         const rows = k === 'crew' ? crewRows : of.filter((p) => hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div>${k === 'guests' ? bar : ''}${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div></div></div></div>`}`;
+        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div>${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div>`; }).join('')}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -917,10 +917,10 @@ function wire() {
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
-  on('#addGuest', () => addGuestSheet());
-  // Quick add: type a name in the search box, tap Add (or +1, +2, +3 for plus ones). Goes on Guests.
+  // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). With nothing typed, add opens the full form.
   on('[data-qa]', async (b) => {
-    const name = S.guestQ.trim(); if (!name || !S.eventId) return;
+    const name = S.guestQ.trim(); if (!S.eventId) return toast('Pick a night at the top first', true);
+    if (!name) return b.dataset.qa === '0' ? addGuestSheet() : toast('Type a name first', true);
     try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
     catch (e) { toast(e.message, true); }
   });
@@ -928,20 +928,24 @@ function wire() {
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   on('#salesBtn2', () => { S.showSales = false; render(); });
   on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
-  on('[data-gp]', (b) => { const el = document.getElementById('pi_' + b.dataset.gp); const g = S.guests.find((x) => x.id === b.dataset.gp); el.textContent = Math.min(g.plus, +el.textContent + 1); });
-  on('[data-gm]', (b) => { const el = document.getElementById('pi_' + b.dataset.gm); el.textContent = Math.max(0, +el.textContent - 1); });
-  on('[data-gin]', async (b) => {
-    const g = S.guests.find((x) => x.id === b.dataset.gin);
+  // Check ins show at once: the screen changes on the tap and the save follows. If the save fails it goes back and says why.
+  const quick = async (change, call, said) => {
+    const was = JSON.stringify([S.guests, S.bookings]); change(); render(); if (said) toast(said); quickN++;
+    try { const j = await call(); if (j?.error) throw new Error(j.error); }
+    catch (e) { [S.guests, S.bookings] = JSON.parse(was); render(); toast(e.message, true); }
+    if (!--quickN) loadGuests().catch(() => {});
+  };
+  const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
+  on('[data-gin]', (b) => {
+    const g = G(b.dataset.gin); if (!g) return;
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    try { await api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }); toast(`${g.name} is in`); await loadGuests(); } catch (e) { toast(e.message, true); }
+    quick(() => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
   });
-  on('[data-bin]', async (b) => { try { await api('door/checkin', { booking_id: b.dataset.bin }); await loadGuests(); } catch (e) { toast(e.message, true); } });
-  on('[data-bout]', async (b) => { try { await api('door/checkout', { booking_id: b.dataset.bout }); await loadGuests(); } catch (e) { toast(e.message, true); } });
-  on('[data-gplus]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
-    try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
-  on('[data-gplusn]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gplusn); if (!g) return; const n = ((g.plus_in || 0) + 1) % (g.plus + 1);
-    try { await api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
-  on('[data-gundo]', async (b) => { const g = S.guests.find((x) => x.id === b.dataset.gundo); try { await api('door/guestin', { guest_id: b.dataset.gundo, undo: true }); await loadGuests(); } catch (e) { toast(e.message, true); } });
+  on('[data-gundo]', (b) => { const g = G(b.dataset.gundo); if (g) quick(() => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true })); });
+  on('[data-bin]', (b) => { const x = B(b.dataset.bin); if (x) quick(() => { x.checked_in_at = nowIso(); }, () => api('door/checkin', { booking_id: x.id })); });
+  on('[data-bout]', (b) => { const x = B(b.dataset.bout); if (x) quick(() => { x.checked_in_at = null; }, () => api('door/checkout', { booking_id: x.id })); });
+  on('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
+    quick(() => { g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
   // check in
   on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
@@ -1767,9 +1771,15 @@ function reloadApp() {
   if (NATIVE) location.reload(); else location.replace(location.pathname + '?fresh=' + Date.now());
 }
 // The installed app picks up new screens by itself when it comes back from the background, as long as no sale is under way.
+// In a browser the page remembers the version it opened with, so a pull down can tell when a newer one is out.
+let webV = null;
 async function freshCheck() {
-  if (!NATIVE || !window.__remote || S.cart.length) return;
-  try { const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json(); if (j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp(); } catch {}
+  if (S.cart.length) return;
+  try {
+    const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
+    if (!NATIVE) { if (webV == null) webV = j?.v; else if (j?.v > webV) location.reload(); return; }
+    if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
+  } catch {}
 }
 // Keyboard: Enter does what the main button on screen does (save, set, add, apply, confirm), and a PIN pad takes
 // typed digits, backspace and Enter. A field that already handles Enter itself is left alone.
@@ -1788,7 +1798,7 @@ document.addEventListener('keydown', (e) => {
   const go = veil ? veil.querySelector('.acts [data-ok], .acts .btn.main')
     : document.querySelector('.paysc') ? document.querySelector('#confirmPay')
     : document.querySelector('.paydrawer') ? document.querySelector('.paydrawer [data-pgo]')
-    : t?.id === 'gq' ? document.querySelector('.quickadd [data-qa="0"]') : null;
+    : t?.id === 'gq' ? document.getElementById('addGuest') : null;
   if (go && !go.disabled) { e.preventDefault(); go.click(); }
 });
 // Anything that opens in place (the pay drawer, a refund question, "unpay?", a ticket sales list) closes when you
@@ -1867,12 +1877,15 @@ document.addEventListener('touchstart', (e) => {
 document.addEventListener('touchmove', (e) => {
   if (pullY == null) return;
   const d = e.touches[0].clientY - pullY;
-  pullEl.style.transform = `translate(-50%,${Math.min(90, Math.max(0, d * 0.6)) - 60}px)`; pullEl.classList.toggle('go', d > 110);
-}, { passive: true });
+  // Only the circle comes down: the page itself stays put instead of stretching with the finger.
+  if (d > 0 && e.cancelable) e.preventDefault();
+  pullEl.style.transform = `translate(-50%,${Math.min(90, Math.max(0, d * 0.6)) - 72}px)`; pullEl.classList.toggle('go', d > 110);
+}, { passive: false });
 document.addEventListener('touchend', async () => {
   if (pullY == null) return;
   const go = pullEl.classList.contains('go'); pullY = null; pullEl.style.transform = ''; pullEl.classList.remove('go');
   if (!go) return;
+  await freshCheck(); // a newer version of the app loads here, unless a sale is in the cart
   try { await loadCatalog(); await loadTab(); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
 });
 async function loadTab() {
@@ -1967,6 +1980,7 @@ async function boot() {
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
   // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
   if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
+  if (!NATIVE) freshCheck();
   if (!S.token) return render();
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
