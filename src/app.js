@@ -1866,7 +1866,7 @@ async function usePrefs() {
 }
 // Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
 // Dark looks run in rainbow order (red to violet), light looks the other way (violet to red); gray closes each row.
-const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#1a100a', '#241710', '#f5ae7c'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#5fa877'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
+const THEMES = [['red', 'red', 1, '#1a0a0c', '#241013', '#ff6b6b'], ['orange', 'orange', 1, '#1c0c08', '#27120d', '#f2855c'], ['dark', 'green', 1, '#0e1412', '#161d1a', '#5fa877'], ['blue', 'blue', 1, '#0a1124', '#111a33', '#6fa8ff'], ['purple', 'purple', 1, '#120c22', '#1c1430', '#b48cff'], ['gray', 'gray', 1, '#141414', '#1e1e1e', '#c9c9c9'],
   ['lpurple', 'purple', 0, '#24163f', '#f1e9fb', '#24163f'], ['lblue', 'blue', 0, '#13213f', '#e4eefc', '#13213f'], ['light', 'green', 0, '#18231F', '#e4f2e6', '#263830'], ['yellow', 'orange', 0, '#a3420a', '#fde6cf', '#a3420a'], ['pink', 'pink', 0, '#3d1a2b', '#fde8f1', '#55263d'], ['lgray', 'gray', 0, '#222222', '#ececec', '#444444']];
 function applyTheme() {
   const t = THEMES.find((x) => x[0] === S.theme) || THEMES.find((x) => x[0] === 'blue'), h = document.documentElement;
