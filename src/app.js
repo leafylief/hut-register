@@ -276,7 +276,10 @@ function addRoleSheet() {
 // Opened from a name, the pick replaces that person; "no one" clears them.
 // Settings: add a name to the people who work the door.
 function doorAddSheet() {
-  const have = peopleFor('Door').map((n) => n.toLowerCase()), names = offered().filter((n) => n && !have.includes(n.toLowerCase()));
+  // Only the people who work the door are offered here (Nina, Sheldon, Mitch); anyone else is typed in.
+  const have = peopleFor('Door').map((n) => n.toLowerCase()), first = (n) => String(n).toLowerCase().split(' ')[0];
+  const pool = [...offered(), 'Nina', 'Sheldon McClenton', 'Mitch Gustin'];
+  const names = ['nina', 'sheldon', 'mitch'].map((f) => pool.find((n) => n && first(n) === f)).filter((n) => n && !have.some((h) => first(h) === first(n)));
   sheet(`<h2>Add to the door</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
     const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); } catch (e) { toast(e.message, true); } };
