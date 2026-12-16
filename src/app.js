@@ -534,7 +534,6 @@ const VIEWS = {
     const sh = S.show;
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
-    const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2>${canBook() ? '<button class="btn o sm" id="addSet">+ Add artist</button>' : ''}</div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
@@ -561,7 +560,6 @@ const VIEWS = {
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    const ce = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     return `<div class="showcols"><div class="page money">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
@@ -738,13 +736,21 @@ function paidRow(p) {
   if (p.kind === 'g') return guestRow(p, tag);
   return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`}><div class="n"><b>${esc(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
-// Tap a name to check them in (with their plus ones). Tap again to undo.
+// The list only keeps how many of someone's plus ones came, not which circles. So that each +1 circle works as its
+// own switch, this tablet remembers which ones were tapped; when the count from the list doesn't match (another
+// tablet changed it), it falls back to lighting that many from the left.
+const plusMask = {};
+function plusLit(g) {
+  const n = Math.min(g.plus || 0, g.plus_in || 0); let m = plusMask[g.id];
+  if (!m || m.size !== n || [...m].some((i) => i >= (g.plus || 0))) m = plusMask[g.id] = new Set(Array.from({ length: n }, (_, i) => i));
+  return m;
+}
 // Tap the name to check them in. Each plus one has its own button next to the name.
 function guestRow(g, tag = '') {
   // Guests show just the name. A paid ticket keeps how it was paid.
   const sub = tag;
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
-  const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${i < (g.plus_in || 0) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
+  const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
   return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
@@ -932,7 +938,7 @@ function wire() {
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
   const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => el.classList.toggle('isin', !!g.checked_in_at));
-    document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', +el.dataset.pi < (g.plus_in || 0))); };
+    document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', plusLit(g).has(+el.dataset.pi))); };
   const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => el.classList.toggle('isin', !!x.checked_in_at));
   const quick = async (row, paint, change, call, said) => {
     const was = { ...row }; change(); paint(row); if (said) toast(said); quickN++; quickGen++; clearTimeout(quickT);
@@ -952,8 +958,10 @@ function wire() {
   });
   on('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); });
-  on('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const i = +b.dataset.pi, n = i < (g.plus_in || 0) ? i : i + 1;
-    quick(g, paintG, () => { g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
+  // A +1 circle flips only itself. What is saved is how many are lit.
+  on('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
+    if (lit.has(i)) lit.delete(i); else lit.add(i);
+    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
   // check in
   on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
@@ -1885,22 +1893,23 @@ function softList() {
   }
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
 }
-async function loadGuests(soft) { if (!S.eventId) return; const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
+async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
   if (soft && (g !== quickGen || quickN)) return; // someone was tapped while this was on its way, so it is already out of date; the next one follows
   S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
-let pullY = null, pullEl = null;
+let pullY = null, pullX = 0, pullEl = null;
 const pullBar = () => document.getElementById('pullbar') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pullbar', textContent: 'refresh' }));
 document.addEventListener('touchstart', (e) => {
   pullY = null;
   if (locked || !S.token || e.touches.length !== 1 || e.target.closest('.veil,.sheet,.lockcover,input,textarea,.cart')) return;
   for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return;
-  pullY = e.touches[0].clientY; pullEl = pullBar(); pullEl.classList.remove('rest');
+  pullY = e.touches[0].clientY; pullX = e.touches[0].clientX; pullEl = pullBar(); pullEl.classList.remove('rest');
 }, { passive: true });
 document.addEventListener('touchmove', (e) => {
   if (pullY == null) return;
   const d = e.touches[0].clientY - pullY;
+  if (Math.abs(e.touches[0].clientX - pullX) > Math.max(12, d)) { pullY = null; pullEl.style.transform = ''; pullEl.classList.remove('go'); return; } // a sideways swipe
   // Only the circle comes down: the page itself stays put instead of stretching with the finger.
   if (d > 0 && e.cancelable) e.preventDefault();
   pullEl.style.transform = `translate(-50%,${Math.min(90, Math.max(0, d * 0.6)) - 72}px)`; pullEl.classList.toggle('go', d > 110);
