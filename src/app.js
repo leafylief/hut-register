@@ -307,7 +307,7 @@ function assignCrew(role) {
   const chip = (n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-an="${esc(n)}">${esc(firstOf(n))}</button>`;
   const v = sheet(`<h2>${esc(role)}</h2><div class="prow" id="arP">${names.map(chip).join('')}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
-    <div class="acts"><button class="btn main" data-ok>Done</button></div>`, (v, close) => {
+    <div class="acts"><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
     let saved = false;
     const finish = async () => {
       if (saved) return; saved = true; close();
