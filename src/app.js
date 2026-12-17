@@ -522,7 +522,7 @@ const VIEWS = {
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
     const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return `<small class="glcnt">${all ? here + ' / ' + all : 0}</small>`; };
     // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
-    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button></div>`;
+    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button>${canBook() ? '<button class="btn" data-qa="0" data-qg="friends">friend</button><button class="btn" data-qa="0" data-qg="crew">crew</button>' : ''}</div>`;
     return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
@@ -970,11 +970,12 @@ function wire() {
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
-  // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). With nothing typed, add opens the full form.
+  // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). Lief also gets friend and crew circles
+  // that put the typed name on Friends or on tonight's crew. With nothing typed, add opens the full form.
   on('[data-qa]', async (b) => {
     const name = S.guestQ.trim(); if (!S.eventId) return toast('Pick a night at the top first', true);
-    if (!name) return b.dataset.qa === '0' ? addGuestSheet() : toast('Type a name first', true);
-    try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
+    if (!name) return b.id === 'addGuest' ? addGuestSheet() : toast('Type a name first', true);
+    try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: b.dataset.qg || 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
     catch (e) { toast(e.message, true); }
   });
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
@@ -2029,6 +2030,13 @@ document.addEventListener('keydown', (e) => {
 });
 // Anything that opens in place (the pay drawer, a refund question, "unpay?", a ticket sales list) closes when you
 // tap somewhere else. It runs after the tapped thing's own handler, so a tap on another button still does its job.
+// While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
+let delSwallow = 0;
+document.addEventListener('pointerdown', (e) => {
+  if (!S.delAsk || (e.target instanceof Element && e.target.closest('[data-gdel]'))) return;
+  e.stopPropagation(); e.preventDefault(); S.delAsk = null; delSwallow = Date.now() + 800; render();
+}, true);
+['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') delSwallow = 0; } }, true));
 document.addEventListener('click', (e) => {
   const t = e.target; if (!(t instanceof Element) || t.closest('.veil,.keys,.lockcover')) return;
   let ch = false;
@@ -2036,7 +2044,6 @@ document.addEventListener('click', (e) => {
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
   if (S.tsOpen && !t.closest('.tsales')) { S.tsOpen = null; ch = true; }
-  if (S.delAsk && !t.closest('[data-gdel]')) { S.delAsk = null; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
 document.addEventListener('visibilitychange', () => {
