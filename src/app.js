@@ -509,7 +509,6 @@ const VIEWS = {
 
   list() {
     const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
-    const q = S.guestQ.toLowerCase(), hit = (n) => !q || String(n || '').toLowerCase().includes(q);
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
       ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty }))].sort(abc);
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
@@ -522,18 +521,18 @@ const VIEWS = {
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
     const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return `<small class="glcnt">${all ? here + ' / ' + all : 0}</small>`; };
     // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
-    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button>${canBook() ? '<button class="btn" data-qa="0" data-qg="friends">friend</button><button class="btn" data-qa="0" data-qg="crew">crew</button>' : ''}</div>`;
+    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button>${canBook() ? '<button class="btn" data-qa="0" data-qg="friends">friend</button><button class="btn" data-qa="0" data-qg="crew">crew</button>' : ''}</div>`;
     return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
-        <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${paid.filter((p) => (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">No tickets sold yet.</p>`}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
         <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
       // Two stacks: tickets with crew under it, and guests with friends. Wide screens spread the second stack over two columns.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `<div class="glc a">${c.tickets || ''}${c.crew || ''}</div><div class="glc b">${c.guests || ''}${c.friends || ''}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
-        const rows = k === 'crew' ? crewRows : of.filter((p) => k !== 'guests' || hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q && k === 'guests' ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
+        const rows = k === 'crew' ? crewRows : of.map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
+        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -969,7 +968,7 @@ function wire() {
   if (document.getElementById('wsig')) wireWaiver();
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   // guest list
-  const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; const c = gq.selectionStart; render(); const n = document.getElementById('gq'); n.focus(); n.setSelectionRange(c, c); };
+  const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; }; // the bar only adds names; typing doesn't filter the lists
   // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). Lief also gets friend and crew circles
   // that put the typed name on Friends or on tonight's crew. With nothing typed, add opens the full form.
   on('[data-qa]', async (b) => {
