@@ -1562,12 +1562,20 @@ window.addEventListener('resize', fitDrinks);
 async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
   const only = (l) => l.filter((p) => (p.category === 'snacks') === (cat === 'snacks'));
   let list; try { list = only((await api('items')).items); } catch (e) { return toast(e.message, true); }
-  sheet(`<div class="ashead"><h2>${cat === 'snacks' ? 'Snacks' : 'Drinks'}</h2><button class="btn main" data-new>New</button></div><div class="itlist"></div>
+  sheet(`<div class="ashead"><h2>${cat === 'snacks' ? 'Snacks' : 'Drinks'}</h2><span><button class="btn o" data-qr>Photos from phone</button><button class="btn main" data-new>New</button></span></div><div class="itlist"></div>
     <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
     const done = async () => { close(); await loadCatalog(); render(); };
     v.onclick = (e) => { if (e.target === v) done(); };
     v.querySelector('[data-x]').onclick = done;
     v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null, cat); };
+    // A QR code for a phone: it opens a page of every drink and snack where a photo can be taken or picked for each.
+    v.querySelector('[data-qr]').onclick = async () => {
+      let j; try { j = await api('photolink'); } catch (e) { return toast(e.message, true); }
+      const q = qrcode(0, 'M'); q.addData(j.url); q.make();
+      sheet(`<h2 style="text-align:center">Scan with your phone</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
+        <p style="text-align:center;color:var(--muted);margin:10px 0 0">Tap a drink or snack on your phone and send it a photo. The link works for 3 hours.</p>
+        <div class="acts"><button class="btn main" data-x>Done</button></div>`, (w, shut) => { w.querySelector('[data-x]').onclick = () => { shut(); close(); itemsSheet(cat); }; });
+    };
     const draw = () => {
       v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b></span></button><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
       v.querySelectorAll('[data-it]').forEach((b) => b.onclick = async () => {
