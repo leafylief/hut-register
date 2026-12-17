@@ -88,7 +88,7 @@ const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes
 let simOk;
 async function readBattery() {
   if (!NATIVE || !S.reader || S.reader.sim) return;
-  try { const { reader } = await StripeTerminal.getConnectedReader(); if (S.reader && reader?.batteryLevel > 0) { S.reader.battery = reader.batteryLevel; if (S.tab === 'gear') render(); } } catch {}
+  try { const { reader } = await StripeTerminal.getConnectedReader(); if (S.reader && reader?.batteryLevel > 0 && reader.batteryLevel !== S.reader.battery) { S.reader.battery = reader.batteryLevel; if (S.tab === 'gear' && !document.querySelector('.veil') && Date.now() - lastTouch > 700) render(); } } catch {}
 }
 setInterval(readBattery, 60000);
 // Each device gets its own practice reader, so two people testing at once don't share one.
@@ -607,7 +607,7 @@ const VIEWS = {
         ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
         <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div>
-        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
+        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
@@ -905,7 +905,7 @@ function wire() {
   // Paid is easy to tap by accident: the first tap only asks (the button reads "unpay?" for a few seconds), the second undoes it.
   on('[data-punpay]', async (b) => {
     const pid = b.dataset.punpay;
-    if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); return setTimeout(() => { if (S.unpayAsk === pid) { S.unpayAsk = null; if (S.tab === 'money') render(); } }, 4000); }
+    if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); const back = () => { if (S.unpayAsk !== pid) return; if (Date.now() - lastTouch < 700) return setTimeout(back, 700); S.unpayAsk = null; if (S.tab === 'money' && !document.querySelector('.veil')) render(); }; return setTimeout(back, 4000); }
     S.unpayAsk = null; S.money = await api('payout/' + pid, { paid: false }); render();
   });
   on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, async (c, v) => { if (!v.querySelector('#as').value.trim()) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }, '', true); });
@@ -1715,11 +1715,14 @@ async function search(q) {
   box.querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => { box.style.display = 'none'; showPerson(await api('door/scan', { customer_id: b.dataset.pick, occurrence_id: S.eventId })); });
 }
 
-// Tapping anywhere that isn't a text field puts the keyboard away.
-document.addEventListener('pointerdown', (e) => {
-  const a = document.activeElement;
-  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !e.target.closest('input,textarea')) a.blur();
-}, true);
+// Tapping anywhere that isn't a text field puts the keyboard away. It waits for the tap to finish: putting it away
+// as the finger lands moves the page under the finger, and the button being tapped never gets its tap.
+let typingIn = null;
+document.addEventListener('pointerdown', () => { const a = document.activeElement; typingIn = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a : null; }, true);
+document.addEventListener('click', (e) => {
+  const a = typingIn; typingIn = null;
+  if (a && a === document.activeElement && e.target instanceof Element && !e.target.closest('input,textarea,.numpad')) a.blur();
+});
 
 // ---------- reader ----------
 // The Stripe card reader library starts once per app launch and can't change modes after that.
@@ -1821,9 +1824,11 @@ numPad.addEventListener('click', (e) => {
   else if (mode === 'decimal' ? !/\.\d\d$/.test(v) && v.replace('.', '').length < 7 : v.length < (mode === 'tel' ? 15 : Number(i.maxLength) > 0 ? i.maxLength : 4)) v = mode !== 'tel' && v === '0' ? k : v + k;
   i.value = v; i.dispatchEvent(new Event('input', { bubbles: true }));
 });
-document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (!numPad.contains(e.target)) numClose(); });
-document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); }); // a tap on a field that already has the cursor
-document.addEventListener('pointerdown', (e) => { if (numFor && e.target !== numFor && !numPad.contains(e.target)) numClose(); }, true);
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (e.target.matches?.('input,textarea,select')) numClose(); });
+// A tap on a field that already has the cursor opens the pad too. A tap anywhere else puts the pad away, but only once
+// that tap has done its job: the pad sits above the sheet's buttons, so taking it away as the finger lands would slide
+// Set out from under the finger.
+document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (numFor && !numPad.contains(e.target)) numClose(); });
 // Keyboard: Enter does what the main button on screen does (save, set, add, apply, confirm), and a PIN pad takes
 // typed digits, backspace and Enter. A field that already handles Enter itself is left alone.
 document.addEventListener('keydown', (e) => {
