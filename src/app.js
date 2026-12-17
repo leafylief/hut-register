@@ -316,18 +316,28 @@ async function saveLineup(list) {
   const text = list.map((r) => [r.stage || 'Inside', r.time_label || '', r.dj].join(' | ')).join('\n');
   S.show = await api('show/' + S.eventId, { lineup: text || ' ' }); S.money = null; render();
 }
+// A set's time is picked on the tablet's own clock wheel, not typed. It is kept as a short label ("9p to 10:30p").
+// setTimes reads a label back into the two clock fields; a label typed some other way reads as blank and is kept until a time is picked.
+const setLabel = (hm) => { const [h, m] = hm.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'a' : 'p'); };
+function setTimes(label) {
+  const m = [...String(label || '').matchAll(/(\d{1,2})(?::(\d\d))?\s*([ap])m?\b/gi)].slice(0, 2);
+  const one = (x) => (x ? String((Number(x[1]) % 12) + (x[3].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0') + ':' + (x[2] || '00') : '');
+  return [one(m[0]), one(m[1])];
+}
 function setSheet(i) {
   const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Inside', time_label: '', dj: '' } : list[i];
   let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
-  sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><input id="st" value="${esc(cur.time_label)}" placeholder="optional" style="${inp}">
+  const tm = setTimes(cur.time_label);
+  sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><div class="trow"><input id="st1" type="time" step="300" value="${tm[0]}" style="${inp}"><span>to</span><input id="st2" type="time" step="300" value="${tm[1]}" style="${inp}"></div>${cur.time_label && !tm[0] ? `<p class="sub" style="margin:6px 0 0">Now: ${esc(cur.time_label)}. Pick a time to change it.</p>` : ''}
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
     drawSt();
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-rm]')?.addEventListener('click', async () => { list.splice(i, 1); close(); await saveLineup(list); });
     v.querySelector('[data-ok]').onclick = async () => {
-      const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage, time_label: v.querySelector('#st').value.trim().replace(/[|,]/g, ' ') };
+      const t1 = v.querySelector('#st1').value, t2 = v.querySelector('#st2').value;
+      const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage, time_label: t1 ? setLabel(t1) + (t2 ? ' to ' + setLabel(t2) : '') : cur.time_label && !tm[0] ? cur.time_label : '' };
       if (!r.dj) return toast('Add a name', true);
       if (i == null) list.push(r); else list[i] = r; close(); try { await saveLineup(list); } catch (e) { toast(e.message, true); }
     };
@@ -499,7 +509,7 @@ const VIEWS = {
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
     const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
-    const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return all ? `<small class="glcnt">${here} / ${all}</small>` : ''; };
+    const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return `<small class="glcnt">${all ? here + ' / ' + all : 0}</small>`; };
     // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
     const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Search or type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button></div>`;
     return `<div class="showcols"><div class="page glpage">
@@ -553,14 +563,14 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     return `<div class="showcols"><div class="page money">
-      <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(money(d.expected) + ' in the box')}</h2>
+      <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay')}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
+      <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
         <button class="row pay addrow" id="addPay"><div class="n"><b>Someone else</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
@@ -692,7 +702,7 @@ const shut = (k) => (S.fold?.[k] ? ' shut' : '');
 // A folded box keeps one line beside its title: the number that box is for.
 const sum1 = (t) => `<small class="foldsum">${t}</small>`;
 // For transactions: how many sales the list holds and what they add up to (refunds left out). Not shown while a search narrows the list.
-const txSum = () => { if ((S.saleQ || '').trim() || !S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0))); };
+const txSum = () => { if ((S.saleQ || '').trim() || !S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0)) : 0); };
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -724,7 +734,7 @@ function ticketTotals() {
   if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
-  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : ''))}</h2>
+  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
     <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total dancers', { n: all.n + guests, c: 0 }, true)}${box('all', 'All ticket sales', all, true)}</div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
@@ -1145,8 +1155,10 @@ function textSheet(title, hint, value, placeholder, save, locked) {
 // split: also offer the amount as a percent of the show's ticket sales (payout amounts only).
 function amountSheet(title, cents, save, extra = '', split = false) {
   sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" inputmode="decimal" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${split ? `<div class="assplit" hidden><span>% of $</span><input id="asb" inputmode="decimal" placeholder="0.00"><b id="asn"></b></div>` : ''}${extra}
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
+    <div class="acts">${split ? '<button class="btn bad" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
+    // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
+    const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v); close(); } catch (e) { toast(e.message, true); } };
     // Percent mode: a percent of whatever amount is typed beside it. That amount starts at the show's ticket sales
     // and is hers to change, since a split usually comes after expenses the register doesn't know about.
     let pct = false; const base = v.querySelector('#asb'), row = v.querySelector('.assplit');
