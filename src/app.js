@@ -1502,8 +1502,8 @@ function showPicker() {
 }
 // Drinks in three rows: waters, then coconut water, jun and cacao, then the TRIP cans and Suja shots.
 const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao/i, /trip|suja/i];
-// Hold a drink for half a second and it lifts; drag it onto another drink to put it before or after that one (in any
-// row), or below the last row to start a new row. Letting go saves the layout for every tablet.
+// Hold a drink for half a second and it lifts. As it is dragged the other drinks make room under it, in any row or
+// below the last row for a new one, and it lands in that gap when let go. Letting go saves the layout for every tablet.
 let dragIt = null, dragDone = 0;
 function dragDrinks() {
   document.querySelectorAll('.grid.drows .itile[data-add]').forEach((el) => {
@@ -1513,7 +1513,7 @@ function dragDrinks() {
       const lift = () => {
         off(); tap(); const r = el.getBoundingClientRect(), ghost = el.cloneNode(true);
         ghost.className = 'itile ghost'; ghost.style.width = r.width + 'px'; document.body.appendChild(ghost); el.classList.add('lift');
-        dragIt = { el, ghost, w: r.width, over: null, after: false, y: y0 }; dragMove(x0, y0);
+        dragIt = { el, ghost, w: r.width, was: JSON.stringify([...document.querySelectorAll('.grid.drows .drow')].map((q) => [...q.querySelectorAll('.itile[data-add]')].map((n) => n.dataset.add)).filter((q) => q.length)) }; dragMove(x0, y0);
       };
       const timer = setTimeout(lift, 500), off = () => { clearTimeout(timer); window.removeEventListener('pointermove', far); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); };
       const far = (m) => { if (Math.hypot(m.clientX - x0, m.clientY - y0) > 10) off(); };
@@ -1522,20 +1522,26 @@ function dragDrinks() {
   });
 }
 function dragMove(x, y) {
-  const d = dragIt; d.y = y; d.ghost.style.transform = `translate(${x - d.w / 2}px,${y - d.w / 2}px)`;
-  document.querySelectorAll('.itile.dropa,.itile.dropb').forEach((n) => n.classList.remove('dropa', 'dropb'));
-  const t = document.elementFromPoint(x, y)?.closest?.('.drow .itile[data-add]'); d.over = t && t !== d.el ? t : null;
-  if (d.over) { const r = t.getBoundingClientRect(); d.after = x > r.left + r.width / 2; t.classList.add(d.after ? 'dropa' : 'dropb'); }
+  const d = dragIt, el = d.el, grid = el.closest('.grid.drows'); d.ghost.style.transform = `translate(${x - d.w / 2}px,${y - d.w / 2}px)`;
+  const under = document.elementFromPoint(x, y), t = under?.closest?.('.drow .itile[data-add]'), row = under?.closest?.('.grid.drows .drow');
+  const rows = [...grid.querySelectorAll('.drow')], last = rows[rows.length - 1].getBoundingClientRect();
+  const tiles = [...grid.querySelectorAll('.itile')].filter((n) => n !== el), was = tiles.map((n) => n.getBoundingClientRect()), spot = el.previousElementSibling, home = el.parentNode;
+  // Over another drink: take the spot before or after it, by which half the finger is on. The others slide over.
+  if (t && t !== el) { const r = t.getBoundingClientRect(); t.insertAdjacentElement(x > r.left + r.width / 2 ? 'afterend' : 'beforebegin', el); }
+  // Over the open end of a row: go on the end of that row. Below the last row: a new row.
+  else if (!t && row && !row.contains(el)) row.insertBefore(el, row.querySelector('#editItems'));
+  else if (!under?.closest?.('.drow') && y > last.bottom + 8 && rows[rows.length - 1].querySelectorAll('.itile[data-add]').length > (rows[rows.length - 1].contains(el) ? 1 : 0)) { const nr = document.createElement('div'); nr.className = 'drow'; grid.appendChild(nr); nr.appendChild(el); }
+  grid.querySelectorAll('.drow').forEach((r) => { if (!r.children.length) r.remove(); });
+  if (el.previousElementSibling === spot && el.parentNode === home) return;
+  // The drinks that had to move slide to their new places instead of jumping.
+  tiles.forEach((n, i) => { const r = n.getBoundingClientRect(), dx = was[i].left - r.left, dy = was[i].top - r.top; if (!dx && !dy) return;
+    n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect(); n.style.transition = 'transform .16s ease-out'; n.style.transform = ''; });
 }
 async function dragEnd() {
   const d = dragIt; if (!d) return; dragIt = null; dragDone = Date.now(); d.ghost.remove(); d.el.classList.remove('lift');
-  document.querySelectorAll('.itile.dropa,.itile.dropb').forEach((n) => n.classList.remove('dropa', 'dropb'));
-  const drows = [...document.querySelectorAll('.grid.drows .drow')], id = d.el.dataset.add, last = drows[drows.length - 1]?.getBoundingClientRect();
-  const under = !d.over && last && d.y > last.bottom + 8; if (!d.over && !under) return;
-  const rows = drows.map((r) => [...r.querySelectorAll('.itile[data-add]')].map((n) => n.dataset.add).filter((k) => k !== id));
-  if (under) rows.push([id]); else { const k = d.over.dataset.add, r = rows.find((x) => x.includes(k)); r.splice(r.indexOf(k) + (d.after ? 1 : 0), 0, id); }
-  S.catalog.drink_rows = rows.filter((r) => r.length); render();
-  try { await api('drinkrows', { rows: S.catalog.drink_rows }); } catch (e) { toast(e.message, true); }
+  const rows = [...document.querySelectorAll('.grid.drows .drow')].map((r) => [...r.querySelectorAll('.itile[data-add]')].map((n) => n.dataset.add)).filter((r) => r.length);
+  const same = JSON.stringify(rows) === d.was; S.catalog.drink_rows = same ? S.catalog.drink_rows : rows; render(); if (same) return;
+  try { await api('drinkrows', { rows }); } catch (e) { toast(e.message, true); }
 }
 // While a drink is lifted the page must not scroll or pull to refresh under the finger.
 window.addEventListener('touchmove', (e) => { if (!dragIt) return; e.preventDefault(); e.stopImmediatePropagation(); const t = e.touches[0]; dragMove(t.clientX, t.clientY); }, { passive: false, capture: true });
