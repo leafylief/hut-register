@@ -809,3 +809,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 /* While a demo plays the tooltips step aside: only the finger and the real screen show */body.demoing .tiplayer{display:none}#tipfingers{position:fixed;inset:0;z-index:80;pointer-events:none}
 @media (min-width:761px){.page.money:has(>.salesfind.shut)>.tsales:not(.shut){grid-row:2/4}}
 @media (min-width:761px) and (orientation:landscape){.page.money:has(>.salesfind.shut)>.payouts:not(.shut){max-height:calc(100dvh - 212px - 80px)}}
+/* The tooltip and demo circles stay above the darkened screen */#tipsBtn,#demoBtn{position:relative;z-index:75}
