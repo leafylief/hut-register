@@ -789,3 +789,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 html .tile .shade.onflyer .pr b{display:block;font-weight:700}
 @media (min-width:761px){.fpanel>h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:22px;line-height:1.15}.fpanel .cdisc.big .chip{width:60px;height:60px;font-size:10.5px;padding:3px}.fpanel .cdisc.big .chip i{font-size:9.5px}.fpanel .cdisc.big{gap:6px}.fpanel .pextras{padding-top:12px;margin-top:10px}}
 @media (min-width:761px) and (orientation:portrait){.page.money>.tsales{align-self:start}.page.money>.tsales .tslist{flex:0 0 auto}.page.money>.tsales .tslist .tsl{flex:0 0 auto;padding:9px 0}}
+.page.money{scrollbar-gutter:stable}.page.money:has(>.salesfind.open)>.tsales{align-self:start}.page.money:has(>.salesfind.open)>.tsales .tslist{flex:0 0 auto}.page.money:has(>.salesfind.open)>.tsales .tslist .tsl{flex:0 0 auto;padding:6px 0}
