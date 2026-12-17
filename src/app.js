@@ -548,7 +548,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div>${canBook() ? '<button class="btn main" id="addSet">Add artist</button>' : ''}</div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
         <button class="btn main" id="assignBtn">Add role</button>
         
 </div>
@@ -832,8 +832,6 @@ function wire() {
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
-  on('#classIn', () => classCheckin());
-  on('#evPick2', () => showPicker());
   on('#qrGo', () => scanQR());
   on('[data-mode]', (b) => { if (classOnly()) return; S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
@@ -859,10 +857,6 @@ function wire() {
   on('[data-add]', (b) => { if (Date.now() - dragDone > 600) addItem(b.dataset.add); });
   on('#editItems', () => itemsSheet());
   fitDrinks(); dragDrinks();
-  on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
-  on('#addWho', () => customerSheet());
-  on('#addDisc', () => discountSheet());
-  on('#fClose', () => { S.flyerFor = null; render(); });
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
@@ -884,7 +878,6 @@ function wire() {
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); savePrefs(); if (S.info && myName()) S.info.looks = { ...(S.info.looks || {}), [myName().toLowerCase()]: S.theme }; applyTheme(); render(); });
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
-  on('#editLineup', () => textSheet('Edit lineup', 'One set per line: stage | time | artist', (S.show?.lineup || []).map((r) => [r.stage, r.time_label, r.dj].join(' | ')).join('\n'), 'Main | 9:00 to 10:30 | DJ name', async (t) => { S.show = await api('show/' + S.eventId, { lineup: t }); S.money = null; render(); }));
   on('#assignBtn', () => addRoleSheet());
   on('[data-vlink]', async (b) => {
     // A link to text to a volunteer (flyer, show info, flyering checklist) or a producer (that plus editing the show and the flyer).
@@ -921,7 +914,6 @@ function wire() {
     r.people = [...new Set(r.people.filter(Boolean))];
     try { await saveRoles(list); } catch (e) { toast(e.message, true); }
   });
-  on('#editCrew', () => textSheet('Edit roles', 'One role per line: role: names. Add a new role on its own line, like "Merch:".', (S.show?.roles || []).map((r) => `${r.role}: ${r.people}`).join('\n'), 'Door: Mitch\nSound: Lief, Forrest', async (t) => { S.show = await api('show/' + S.eventId, { roles: t }); S.money = null; render(); }));
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   wireSales();
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
@@ -973,7 +965,6 @@ function wire() {
     paySave('payout/' + S.eventId + '/djs', cleared ? { clear: true } : { amount_cents: c }, () => artistsNow((p) => { p.amount_cents = cleared ? 0 : c; p.amount_set = cleared ? 0 : 1; }));
   }, '', true));
   on('#payDjs', (b, e) => { e.stopPropagation(); tog('all'); });
-  on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; }; // the bar only adds names; typing doesn't filter the lists
@@ -987,8 +978,6 @@ function wire() {
   });
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
-  on('#salesBtn2', () => { S.showSales = false; render(); });
-  on('#editPerm', () => textSheet('Permanent guests', 'On the list for every night. One per line: name | plus ones', (S.permanent || []).map((p) => p.plus ? `${p.name} | ${p.plus}` : p.name).join('\n'), 'Jane Doe | 1', async (t) => { const j = await api('door/permanent', { text: t, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; render(); }));
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
   const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => el.classList.toggle('isin', !!g.checked_in_at));
@@ -1059,7 +1048,6 @@ function wire() {
     const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); },
   (b) => { const g = G(b.dataset.gplus); if (g) setPlus(g, (g.plus || 0) - 1); });
   // check in
-  on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
   // flyering
   const fb = document.getElementById('flyBy'); if (fb) fb.onchange = () => { S.flyerBy = fb.value; saveP('flyerBy', fb.value); };
@@ -1071,14 +1059,12 @@ function wire() {
   on('#findReader', () => connectReader(false));
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
-  on('#refresh', async () => { try { await loadCatalog(); toast('Items refreshed'); } catch (e) { toast(e.message, true); } });
   on('#lockNow', lock);
-  // How long the tablet can sit in the background before it asks for a PIN again. One setting for every tablet, so it takes the master PIN.
+  // How long the tablet can sit in the background before it asks for a PIN again. One setting for every tablet; anyone changes it with their own PIN.
   on('[data-ls]', async (b) => {
     const pin = await askPin('Your PIN'); if (pin == null) return;
     try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), pin })).lock_secs; toast('Saved'); render(); } catch (e) { toast(e.message, true); }
   });
-  on('#server', () => serverSheet());
 }
 
 function sheet(html, bind) {
@@ -1197,15 +1183,6 @@ function customDiscount(after) {
     setTimeout(() => v.querySelector('#cdv').focus(), 50);
   });
 }
-function discountSheet() {
-  const list = S.catalog?.discounts || [];
-  sheet(`<h2>Discount</h2>${list.length ? list.map((d) => `<button class="row disc" data-d="${esc(d.id)}"><div class="n"><b>${esc(d.name)}</b></div><span class="tag">${discLabel(d)}</span></button>`).join('') : '<p style="color:var(--muted)">No discounts set up yet.</p>'}<button class="row disc" data-custom><div class="n"><b>Custom</b></div><span class="tag">type it in</span></button>
-    <div class="acts"><button class="btn o" data-x>Cancel</button></div>`, (v, close) => {
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { S.discount = list.find((d) => d.id === b.dataset.d); close(); render(); });
-    v.querySelector('[data-custom]').onclick = () => { close(); customDiscount(); };
-  });
-}
 
 function wireWaiver() {
   const c = document.getElementById('wsig'), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -1241,15 +1218,6 @@ const lookOf = (nm) => { const t = THEMES.find((x) => x[0] === (S.info?.looks ||
 // Only Lief (or whoever signed in with the master PIN) adds artists to a line up.
 const canBook = () => !!S.master || /^lief\b/i.test(myName());
 
-function textSheet(title, hint, value, placeholder, save, locked) {
-  sheet(`<h2>${esc(title)}</h2><p style="color:var(--muted);margin:0 0 8px">${esc(hint)}</p>
-    <textarea id="ts" rows="9" placeholder="${esc(placeholder)}" ${locked ? 'readonly' : ''} style="width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:0${locked ? ';opacity:.8' : ''}">${esc(value)}</textarea>
-    <div class="acts"><button class="btn o" data-x>${locked ? 'Close' : 'Cancel'}</button>${locked ? '<button class="btn o" data-unlock>Edit</button>' : ''}<button class="btn main" data-ok style="${locked ? 'display:none' : ''}">Save</button></div>`, (v, close) => {
-    v.querySelector('[data-x]').onclick = close;
-    const ul = v.querySelector('[data-unlock]'); if (ul) ul.onclick = () => { const t = v.querySelector('#ts'); t.readOnly = false; t.style.opacity = 1; t.focus(); ul.remove(); v.querySelector('[data-ok]').style.display = ''; v.querySelector('[data-x]').textContent = 'Cancel'; };
-    v.querySelector('[data-ok]').onclick = async () => { try { await save(v.querySelector('#ts').value); close(); } catch (e) { toast(e.message, true); } };
-  });
-}
 // split: also offer the amount as a percent of the show's ticket sales (payout amounts only).
 function amountSheet(title, cents, save, extra = '', split = false) {
   sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${split ? `<div class="assplit" hidden><span>% of $</span><input id="asb" data-num="decimal" inputmode="none" placeholder="0.00"><b id="asn"></b></div>` : ''}${extra}
@@ -1358,7 +1326,7 @@ function orderBody(method) {
     ...(S.customer?.id ? { customer_id: S.customer.id } : S.customer ? { customer: S.customer } : {}) };
 }
 
-function done(total, method, change) {
+function done(total, method) {
   S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render();
   if (method === 'cash') sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Cash sale done</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
@@ -1804,38 +1772,6 @@ function checkinStage() {
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
       <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
-// Class check in: pick the date, tap a booked name, or find someone and use one of their tokens.
-function classCheckin(occId) {
-  const g = S.curClass; if (!g) return;
-  const now = Date.now() - 3 * 3600e3, dates = g.dates;
-  const occ = occId || (dates.find((d) => Date.parse(d.starts_at) >= now) || dates[dates.length - 1])?.occurrence_id;
-  sheet(`<h2>Check in · ${esc(g.title)}</h2><div class="dates" style="margin:4px 0 10px">${dates.map((d) => `<button class="datechip${d.occurrence_id === occ ? ' on' : ''}" data-cio="${d.occurrence_id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>
-    <div id="ciroster"><p style="color:var(--muted)">Loading…</p></div>
-    <label>Find someone with tokens</label><input id="ciq" placeholder="Name, phone or email" autocomplete="off"><div id="cires"></div>
-    <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelectorAll('[data-cio]').forEach((b) => b.onclick = () => { close(); classCheckin(b.dataset.cio); });
-    const roster = async () => {
-      const j = await api('door/guests', { occurrence_id: occ }).catch(() => ({ bookings: [] }));
-      const bk = j.bookings || [];
-      v.querySelector('#ciroster').innerHTML = `<div class="grp">${bk.length} booked · ${bk.filter((b) => b.checked_in_at).length} here</div>` + (bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}" style="width:100%;text-align:left"><div class="n"><b>${esc(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet.</p>');
-      v.querySelectorAll('[data-cib]').forEach((b) => b.onclick = async () => { if (b.classList.contains('isin')) return; try { await api('door/checkin', { booking_id: b.dataset.cib }); roster(); } catch (e) { toast(e.message, true); } });
-    };
-    roster();
-    let t; const q = v.querySelector('#ciq');
-    q.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
-      if (q.value.trim().length < 2) return (v.querySelector('#cires').innerHTML = '');
-      const j = await api('door/search', { q: q.value }).catch(() => ({ results: [] }));
-      v.querySelector('#cires').innerHTML = j.results.map((c) => `<button class="row tapin" data-cic="${c.id}" style="width:100%;text-align:left"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')} · ${c.balance} token${c.balance === 1 ? '' : 's'}</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div></button>`).join('') || '<p style="color:var(--muted)">No one found.</p>';
-      v.querySelectorAll('[data-cic]').forEach((b) => b.onclick = async () => {
-        const j2 = await api('door/checkin', { customer_id: b.dataset.cic, occurrence_id: occ, idem: 'ci_' + b.dataset.cic + '_' + occ }).catch((e) => ({ error: e.message }));
-        if (j2.error) return toast(j2.error, true);
-        toast(`${j2.customer?.name || 'Checked in'}${j2.balance != null ? ' · ' + j2.balance + ' tokens left' : ''}`);
-        q.value = ''; v.querySelector('#cires').innerHTML = ''; roster();
-      });
-    }, 250); };
-  });
-}
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pastpick="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
@@ -1863,18 +1799,6 @@ function addGuestSheet() {
   });
 }
 
-function serverSheet() {
-  sheet(`<h2>System address</h2><p style="color:var(--muted);margin:0">The test site while we try things out, the live site once it's launched.</p>
-    <label>Address</label><input id="srv" value="${esc(S.server)}">
-    <div class="keys" style="grid-template-columns:1fr 1fr"><button data-s="https://requiem-test.lief-darling.workers.dev">Test site</button><button data-s="${LIVE_SITE}">Live site</button></div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
-    v.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => (v.querySelector('#srv').value = b.dataset.s));
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = async () => { const was = S.server; S.server = v.querySelector('#srv').value.replace(/\/+$/, ''); await saveP('server', S.server); S.token = null; await saveP('token', ''); close();
-      if (NATIVE && terminalReady && was !== S.server) { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; toast('Close Requiem all the way and open it again before using the card reader.', true); }
-      render(); };
-  });
-}
 
 // ---------- check in ----------
 function showPerson(j) {
