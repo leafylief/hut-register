@@ -705,6 +705,16 @@ const shut = (k) => (S.fold?.[k] ? ' shut' : '');
 const sum1 = (t) => `<small class="foldsum">${t}</small>`;
 // For transactions: how many sales the list holds and what they add up to (refunds left out). Not shown while a search narrows the list.
 const txSum = () => { if ((S.saleQ || '').trim() || !S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0)) : 0); };
+// A payout change shows on the row at once and saves behind it. Saves go out one at a time in the order they were
+// tapped, and the list from the server is taken once the last one is back. A row still being added has no id yet,
+// so it can't be tapped until then.
+let payQ = Promise.resolve(), payN = 0;
+function paySave(path, body, paint) {
+  paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
+  m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); payN++;
+  const back = (j) => { if (--payN || !j) return; S.money = j; if (S.tab === 'money') render(); };
+  payQ = payQ.then(() => api(path, body)).then(back, (e) => { toast(e.message, true); return api('money/' + S.eventId).then(back, () => back()); });
+}
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -875,14 +885,14 @@ function wire() {
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   wireSales();
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
-  on('[data-pamt]', (b) => amountSheet('Amount to pay', (S.money.payouts.find((p) => p.id === b.dataset.pamt) || {}).amount_cents || null, async (c, v) => { S.money = await api('payout/' + b.dataset.pamt, { amount_cents: c }); render(); }, '', true));
+  on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', p.amount_cents || null, (c) => paySave('payout/' + p.id, { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) q.amount_cents = c; }), '', true); });
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
   // or Save amount (owed, pay later). No pop up.
   const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; render(); };
-  on('[data-pp]', (b) => tog('p:' + b.dataset.pp));
+  on('[data-pp]', (b) => { if (b.dataset.pp) tog('p:' + b.dataset.pp); });
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
-  on('[data-psq]', async (b) => { try { S.money = await api('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }); render(); } catch (e) { toast(e.message, true); } });
+  on('[data-psq]', (b) => paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = new Date().toISOString(); }));
   on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
   // The typed method: tapping it lights it up right away, it grows with what's typed (10 letters at most), and leaving
   // it empty hands the highlight back to cash.
@@ -899,16 +909,16 @@ function wire() {
     const pid = S.payOpen.split(':')[1];
     // An outvoice with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return toast('Set the amount first', true);
-    try { S.money = await api('payout/' + pid, { paid: true, method: S.payHow || 'cash', by: myName() }); S.payOpen = null; render(); } catch (e) { toast(e.message, true); }
+    const how = S.payHow || 'cash'; S.payOpen = null;
+    paySave('payout/' + pid, { paid: true, method: how, by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = new Date().toISOString(); });
   });
   // Paid is easy to tap by accident: the first tap only asks (the button reads "unpay?" for a few seconds), the second undoes it.
   on('[data-punpay]', async (b) => {
     const pid = b.dataset.punpay;
     if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); const back = () => { if (S.unpayAsk !== pid) return; if (Date.now() - lastTouch < 700) return setTimeout(back, 700); S.unpayAsk = null; if (S.tab === 'money' && !document.querySelector('.veil')) render(); }; return setTimeout(back, 4000); }
-    S.unpayAsk = null; S.money = await api('payout/' + pid, { paid: false }); render();
+    S.unpayAsk = null; paySave('payout/' + pid, { paid: false }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (p) p.paid_at = p.method = null; });
   });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, async (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }, '', true); });
-  on('[data-psug]', async (b) => { const x = S.money.suggest[+b.dataset.psug]; try { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role }); render(); } catch (e) { toast(e.message, true); } });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, sort: 1e6 }); }); }, '', true); });
   on('#addPay', () => personPaySheet());
   on('[data-fold]', (b) => { S.fold = { ...(S.fold || {}), [b.dataset.fold]: !S.fold?.[b.dataset.fold] }; render(); });
   on('#clearDisc', () => { S.discount = null; render(); });
