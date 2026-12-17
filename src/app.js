@@ -496,7 +496,7 @@ const VIEWS = {
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
-          <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
+          <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
