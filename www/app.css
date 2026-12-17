@@ -782,3 +782,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .itile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.itile img{-webkit-user-drag:none;pointer-events:none}
 .itile.lift{opacity:.18}.itile.ghost{position:fixed;top:0;left:0;z-index:9999;pointer-events:none;opacity:.92}.itile.ghost .tile{box-shadow:0 10px 28px rgba(0,0,0,.5);transform:scale(1.08)}
 
+.itile .tile.nopic{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--ink)}.itile .tile.nopic i{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;text-align:center;padding:12%;font-style:normal;font-weight:700;font-size:14px;line-height:1.15}.itile .tile.nopic+small{margin-top:6px}

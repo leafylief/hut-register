@@ -395,7 +395,8 @@ function tile(it) {
   const label = it.event && it.kind !== 'pack' ? it.name.replace(it.event + ' · ', '') : it.name;
   const pic = it.image || it.flyer;
   // A drink or snack: the photo in a circle with its name and price under it, where they can be read.
-  if (it.kind === 'item' || it.kind === 'snack') return `<button class="itile" data-add="${it.product_id}"><span class="tile"${pic ? '' : ` style="background:${color(it.name)}"`}>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}${inCart ? `<span class="qty">${inCart}</span>` : ''}</span><b>${esc(label)}</b><small>${price}</small></button>`;
+  // With no photo yet the circle says the name instead.
+  if (it.kind === 'item' || it.kind === 'snack') return `<button class="itile" data-add="${it.product_id}"><span class="tile${pic ? '' : ' nopic'}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<i>${esc(label)}</i>`}${inCart ? `<span class="qty">${inCart}</span>` : ''}</span>${pic ? `<b>${esc(label)}</b>` : ''}<small>${price}</small></button>`;
   return `<button class="tile${S.flyerFor === it.product_id ? ' sel' : ''}" data-add="${it.product_id}" ${pic ? '' : ` style="background:${color(it.name)}"`}>
     ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
@@ -1501,7 +1502,7 @@ function showPicker() {
   });
 }
 // Drinks in three rows: waters, then coconut water, jun and cacao, then the TRIP cans and Suja shots.
-const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao/i, /trip|suja/i];
+const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao|cider/i, /trip|suja/i];
 // Hold a drink for half a second and it lifts. As it is dragged the other drinks make room under it, in any row or
 // below the last row for a new one, and it lands in that gap when let go. Letting go saves the layout for every tablet.
 let dragIt = null, dragDone = 0;
