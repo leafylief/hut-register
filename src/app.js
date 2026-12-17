@@ -576,12 +576,12 @@ const VIEWS = {
     return `<div class="showcols"><div class="page money">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
-        ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
+        ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><p class="sub paytot">${money(m.owed)} to pay · ${money(m.paid)} paid</p>
+      <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
@@ -680,13 +680,13 @@ async function loadSales() {
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
-// Every panel folds from a tap anywhere across its top (the title row and any total line under it), not only on the
+// Every panel folds from a tap anywhere across its top (the title row), not only on the
 // title's words. Buttons up there keep their own jobs. Transactions, when it's spread open, closes back down first.
 function foldHead(e) {
   const t = e.target; if (!(t instanceof Element)) return null;
   const card = t.closest('.card'), f = card?.querySelector('[data-fold]'); if (!f) return null;
   if (t.closest('button,input,select,textarea,a') && !t.closest('[data-fold]')) return null;
-  const bottom = Math.max(f.getBoundingClientRect().bottom, card.querySelector('.paytot')?.getBoundingClientRect().bottom || 0);
+  const bottom = f.getBoundingClientRect().bottom;
   return e.clientY <= bottom + 6 ? f : null;
 }
 document.addEventListener('click', (e) => {
@@ -775,26 +775,18 @@ function payRows(m) {
   return rows.sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.h).join('');
 }
 function ticketTotals() {
-  // One row of big buttons: ticket sales, cash, online, door sales, guests who came in, total dancers. Tap one for the names.
+  // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], b = S.bookings || [];
-  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ name: x.name, via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0, in: !!x.checked_in_at })),
-    ...b.map((x) => ({ name: x.name || 'Walk up', via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0, in: !!x.checked_in_at }))];
+  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })),
+    ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
   const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', door: (r) => !['Cash', 'Online'].includes(payLabel(r.via)) };
   const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
-  const came = g.filter((x) => x.grp !== 'tickets' && (x.checked_in_at || x.plus_in));
-  const guests = came.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
-  const all = sum('all'), open = S.tsOpen;
-  // One plain line per count, like the drawer: label on the left, how many and how much on the right. Tap a line for the names.
-  const box = (k, label, o, key) => `<button class="tsl${key ? ' key' : ''}${open === k ? ' on' : ''}" data-ts="${k}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>`;
-  const nameRow = (r) => `<div class="tsn"><span>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</span><span>${payLabel(r.via)}${r.cents ? ' · ' + money(r.cents) : ''}${r.in ? ' · in' : ''}</span></div>`;
-  const guestRow_ = (x) => `<div class="tsn"><span>${esc(x.name)}${x.plus_in ? ' +' + x.plus_in : ''}</span><span>${esc({ permanent: 'Requiem crew', crew: 'Crew', friends: 'Friends', guests: 'Guests' }[x.grp] || x.grp)}</span></div>`;
-  let detail = '';
-  if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
-  if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
-  if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
+  const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
+  const all = sum('all');
+  // One plain line per count, like the drawer: label on the left, how many and how much on the right.
+  const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total dancers', { n: all.n + guests, c: 0 }, true)}${box('all', 'All ticket sales', all, true)}</div>
-    ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
+    <div class="tslist">${box('Cash', sum('cash'))}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}${box('All ticket sales', all, true)}</div></div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 function paidRow(p) {
@@ -983,7 +975,6 @@ function wire() {
   on('#payDjs', (b, e) => { e.stopPropagation(); tog('all'); });
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
-  on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; }; // the bar only adds names; typing doesn't filter the lists
   // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). Lief also gets friend and crew circles
@@ -2073,7 +2064,6 @@ document.addEventListener('click', (e) => {
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
-  if (S.tsOpen && !t.closest('.tsales')) { S.tsOpen = null; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
 document.addEventListener('visibilitychange', () => {
