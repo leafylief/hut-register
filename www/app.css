@@ -472,7 +472,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 .page.money>.payouts{grid-column:2;grid-row:1/3;overflow-y:auto;min-height:0;max-height:none;padding:14px 18px}
 .page.money>.salesfind{grid-column:2;grid-row:3;margin:0}
 .page.money>.tsales h2{margin-bottom:8px}
-.salesfind .search{margin:0;font-size:17px;padding:13px 14px}html.dark .salesfind .search{background:var(--sea2);color:var(--ink);border-color:var(--line)}
+
 #saleRes:not(:empty){margin-top:8px;max-height:38vh;overflow-y:auto}
 .salesfind .refrow{gap:10px;align-items:center}.salesfind .refrow.gone .n{opacity:.5}.salesfind .refrow .btn.sm{flex:none}.salesfind .refq{font-weight:600;white-space:nowrap}
 .page.sales .salesfind{margin:10px 0}
@@ -496,9 +496,9 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 /* Transactions: its own box under payouts with a header, the search bar, and room for the matches. */
 .page.money>.salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
 .page.money>.salesfind #saleRes{min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
-.sfhint{margin:6px 2px}
+
 @media (max-width:760px){.page.money>.salesfind #saleRes{max-height:50vh}}
-.sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}.sftop .search{flex:1;min-width:0;font-size:16px;padding:11px 14px}
+.sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:none}
 .salesfind .refrow{padding:7px 0}
 @media (max-width:760px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
 .ctipline button.two{line-height:1.15}.ctipline button.two small{display:block;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}
@@ -784,6 +784,5 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 .itile .tile.nopic{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--ink)}.itile .tile.nopic i{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;text-align:center;padding:12%;font-style:normal;font-weight:700;font-size:14px;line-height:1.15}.itile .tile.nopic+small{margin-top:6px}
 .ashead>span{display:flex;gap:8px}.ashead [data-qr]{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:11px;line-height:1.1;white-space:normal}
-.djnames{color:var(--muted);font-size:13px;margin:10px 0 0}.djhow{margin-top:10px;justify-content:center}
-html .sheet .acts .djpay{background:#cdeedd!important;color:#1b7350!important;border:1px solid #1b7350!important}html.dark .sheet .acts .djpay{background:#8fe3bb!important;color:#173d2b!important;border-color:#8fe3bb!important}
 .cart .cdisc.cartdisc{padding:8px 10px;gap:6px;justify-content:center}.cart .cdisc.cartdisc .chip{width:54px;height:54px;padding:3px;font-size:10px;line-height:1.05}.cart .cdisc.cartdisc .chip i{font-size:9px}
+.sheet .prow .newrole{width:62px;height:62px;border-radius:31px;padding:0 6px;box-sizing:border-box;text-align:center;font:inherit;font-size:12px;font-weight:600;background:transparent;color:var(--ink);border:1px dashed var(--line);outline:none;flex:none}.sheet .prow .newrole::placeholder{color:var(--ink);opacity:.75}.sheet .prow .newrole.on{border:2px solid var(--green)}

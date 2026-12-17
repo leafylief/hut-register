@@ -581,7 +581,7 @@ const VIEWS = {
       </div>
       <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
-        ${djsToPay(m).length > 1 ? `<button class="row pay addrow" id="payDjs"><div class="n"><b>All artists</b><small>one amount for each of the ${djsToPay(m).length} artists still to pay</small></div><span class="pamt unset">$</span></button>` : ''}
+        ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>Someone else</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
@@ -637,16 +637,13 @@ const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 
 function saleRows() {
   const rows = S.sales;
   if (rows == null) return '<p class="sub">Looking…</p>';
-  if (!rows.length) return `<p class="sub">${(S.saleQ || '').trim() ? 'No sale matches that.' : 'No sales yet.'}</p>`;
-  // A phone tap carries the phone's own number, not the card's, so a last four search lists the day's phone payments too.
-  const note = S.salesHint ? `<p class="sub sfhint">${S.salesHint === 'wallet' ? `No card ends in ${esc((S.saleQ || '').trim())}. ` : ''}A phone tap uses the phone's own number, so the last day's phone payments are listed${S.salesHint === 'wallet' ? '' : ' too'}.</p>` : '';
-  return note + rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
+  if (!rows.length) return '<p class="sub">No sales yet.</p>';
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
     ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
-// One search bar. Nothing shows until something is typed, then only the sales that match.
+// Tap the card to open it over the whole page and read down the list.
 function salesCard() {
-  // Tap the card to open it over the whole page and read down the list; search is still there for a busy night.
-  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
+  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}</div><div id="saleRes">${saleRows()}</div></div>`;
 }
 // A PIN pad in a sheet. Gives back the digits typed, null if it was closed, or BACK when its back button was tapped.
 // Every pad starts at four dots, so nothing hints at a longer PIN; a fifth and sixth dot appear only as they are typed.
@@ -670,21 +667,19 @@ function askPin(title, back, note = '') {
     veil.onclick = (e) => { if (e.target === veil) { veil.remove(); ok(null); } };
   });
 }
-let saleSeq = 0, saleTimer = null;
+let saleSeq = 0;
 // Which side a sale belongs to: the classes side, or the show picked at the top.
 const saleScope = () => (classMode() ? 'class' : S.eventId ? 'show:' + S.eventId : '');
 async function loadSales() {
-  const q = (S.saleQ || '').trim(), seq = ++saleSeq, box = () => document.getElementById('saleRes');
-  // The classes side lists class sales only; a show lists its own tickets and the drinks sold at it. Search stays inside the same set.
+  const seq = ++saleSeq, box = () => document.getElementById('saleRes');
+  // The classes side lists class sales only; a show lists its own tickets and the drinks sold at it.
   const scope = saleScope();
-  try { const j = await api('sales?' + (q ? 'q=' + encodeURIComponent(q) : classMode() ? 'all=1' : '') + (scope ? '&scope=' + encodeURIComponent(scope) : '')); if (seq !== saleSeq) return; S.sales = j.sales; S.salesHint = j.hint || ''; }
+  try { const j = await api('sales?' + (classMode() ? 'all=1' : '') + (scope ? '&scope=' + encodeURIComponent(scope) : '')); if (seq !== saleSeq) return; S.sales = j.sales; }
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
-// Typing and the refund buttons only redraw the results, so the search box keeps its place.
+// The refund buttons only redraw the list.
 function wireSales() {
-  const q = document.getElementById('saleQ');
-  if (q) q.oninput = () => { S.saleQ = q.value; S.refundAsk = null; clearTimeout(saleTimer); saleTimer = setTimeout(loadSales, 250); };
   const card = document.querySelector('.salesfind');
   if (card) card.onclick = (e) => {
     if (e.target.closest('#sfClose')) { tap(); S.salesOpen = false; return render(); }
@@ -711,8 +706,8 @@ function wireSales() {
 const shut = (k) => (S.fold?.[k] ? ' shut' : '');
 // A folded box keeps one line beside its title: the number that box is for.
 const sum1 = (t) => `<small class="foldsum">${t}</small>`;
-// For transactions: how many sales the list holds and what they add up to (refunds left out). Not shown while a search narrows the list.
-const txSum = () => { if ((S.saleQ || '').trim() || !S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0)) : 0); };
+// For transactions: how many sales the list holds and what they add up to (refunds left out).
+const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0)) : 0); };
 // A payout change shows on the row at once and saves behind it. Saves go out one at a time in the order they were
 // tapped, and the list from the server is taken once the last one is back. A row still being added has no id yet,
 // so it can't be tapped until then.
@@ -728,6 +723,16 @@ function djsToPay(m) {
   const dj = (r) => /^(dj|artist)/i.test(r || '');
   return [...m.payouts.filter((p) => dj(p.role) && !p.paid_at && p.method !== 'square').map((p) => p.name), ...m.suggest.filter((x) => dj(x.role) && !x.open).map((x) => x.name)];
 }
+// The amount every artist still to pay shares, if they all have the same one (null when any is unset or they differ).
+function allAmt(m) {
+  if (m.suggest.some((x) => /^(dj|artist)/i.test(x.role || '') && !x.open)) return null;
+  const l = m.payouts.filter((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && p.method !== 'square');
+  if (l.some(unsetAmt)) return null;
+  const a = [...new Set(l.map((p) => p.amount_cents || 0))];
+  return a.length === 1 ? a[0] : null;
+}
+// A payout nobody has given an amount yet shows the bare $. An amount someone set, $0 included, shows as money.
+const unsetAmt = (p) => !p.paid_at && !p.amount_cents && !p.amount_set;
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -735,7 +740,7 @@ function payRows(m) {
   const at = (name, fallback) => { const k = order.indexOf(String(name).toLowerCase()); return k < 0 ? fallback : k; };
   const rows = [
     ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
-          <button class="pamt${!p.amount_cents && !p.paid_at ? ' unset' : ''}" data-pamt="${p.id}">${!p.amount_cents && !p.paid_at ? '$' : money(p.amount_cents)}</button>
+          <button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : money(p.amount_cents)}</button>
           ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
     ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button></div>` })),
   ];
@@ -899,7 +904,7 @@ function wire() {
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   wireSales();
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
-  on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', p.amount_cents || null, (c) => paySave('payout/' + p.id, { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) q.amount_cents = c; }), '', true); });
+  on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', unsetAmt(p) ? null : p.amount_cents, (c, v, cleared) => !cleared && !v.querySelector('#as').value.trim() ? null : paySave('payout/' + p.id, cleared ? { clear: true } : { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) { q.amount_cents = c; q.amount_set = cleared ? 0 : 1; } }), '', true); });
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
   // or Save amount (owed, pay later). No pop up.
   const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; render(); };
@@ -920,6 +925,12 @@ function wire() {
   // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Outvoice can't be
   // paid at the door, so picking it puts the payout on the outvoice list instead.
   on('[data-pgo]', async () => {
+    if (S.payOpen === 'all') {
+      // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
+      if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) return toast('Set the amount first', true);
+      try { S.money = await api('payout/' + S.eventId + '/djs', { pay: true, method: S.payHow || 'cash', by: myName() }); S.payOpen = null; render(); } catch (e) { toast(e.message, true); }
+      return;
+    }
     const pid = S.payOpen.split(':')[1];
     // An outvoice with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return toast('Set the amount first', true);
@@ -932,19 +943,14 @@ function wire() {
     if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); const back = () => { if (S.unpayAsk !== pid) return; if (Date.now() - lastTouch < 700) return setTimeout(back, 700); S.unpayAsk = null; if (S.tab === 'money' && !document.querySelector('.veil')) render(); }; return setTimeout(back, 4000); }
     S.unpayAsk = null; paySave('payout/' + pid, { paid: false }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (p) p.paid_at = p.method = null; });
   });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, sort: 1e6 }); }); }, '', true); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, amount_set: 1, sort: 1e6 }); }); }, '', true); });
   on('#addPay', () => personPaySheet());
-  // All artists: one amount each and one way of paying, for every artist on the night who isn't paid yet.
-  on('#payDjs', () => {
-    const names = djsToPay(S.money).join(', ');
-    amountSheet('Pay each artist', null, async (c, v) => {
-      if (!(c > 0)) throw new Error('Type the amount each artist gets');
-      S.money = await api('payout/' + S.eventId + '/djs', { amount_cents: c, method: v.querySelector('[data-djm].on').dataset.djm, by: myName() }); render();
-    }, `<p class="djnames">${esc(names)}</p><div class="prow djhow"><button class="chip big on" data-djm="cash">Cash</button><button class="chip big" data-djm="square">Outvoice</button></div>`);
-    const v = [...document.querySelectorAll('.veil')].pop(), ok = v.querySelector('[data-ok]');
-    ok.textContent = 'Pay'; ok.classList.add('djpay');
-    v.querySelectorAll('[data-djm]').forEach((b) => b.onclick = () => { tap(); v.querySelectorAll('[data-djm]').forEach((x) => x.classList.toggle('on', x === b)); ok.textContent = b.dataset.djm === 'square' ? 'Outvoice' : 'Pay'; });
-  });
+  // All artists: the $ sets one amount for each artist still to pay; Pay opens the same drawer as a row and pays them all.
+  on('#setDjs', () => amountSheet('Amount for each artist', allAmt(S.money), async (c, v, cleared) => {
+    if (!cleared && !v.querySelector('#as').value.trim()) return;
+    S.money = await api('payout/' + S.eventId + '/djs', cleared ? { clear: true } : { amount_cents: c }); render();
+  }, '', true));
+  on('#payDjs', (b, e) => { e.stopPropagation(); tog('all'); });
   on('[data-fold]', (b) => { S.fold = { ...(S.fold || {}), [b.dataset.fold]: !S.fold?.[b.dataset.fold] }; render(); });
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
@@ -1234,7 +1240,7 @@ async function personPaySheet(preRole) {
   let role = preRole || 'Artists', name = '';
   const namesFor = (r) => peopleFor(r);
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
-  sheet(`<h2>Someone else</h2><label>Role</label><div class="prow" id="rRow"></div>
+  sheet(`<h2>Who and why</h2><label>Role</label><div class="prow"><span id="rRow" style="display:contents"></span><input id="newRole" class="chip big newrole" maxlength="16" placeholder="new role" autocomplete="off"></div>
     <label>Who</label><div class="prow" id="nRow"></div>
     <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
@@ -1242,17 +1248,20 @@ async function personPaySheet(preRole) {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
       v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(firstOf(n))}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
-      v.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { role = b.dataset.r; name = ''; draw(); });
+      v.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { role = b.dataset.r; name = ''; const nr = v.querySelector('#newRole'); nr.value = ''; nr.classList.remove('on'); draw(); });
       v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { name = b.dataset.n; v.querySelector('#pn').value = ''; draw(); });
     };
     draw();
+    // New role: the last circle takes a typed role (16 letters at most) and lights up while it has one.
+    const nr = v.querySelector('#newRole');
+    nr.oninput = () => { nr.style.width = Math.max(62, 24 + nr.value.length * 8) + 'px'; const t = nr.value.trim(); nr.classList.toggle('on', !!t); role = t || preRole || 'Artists'; name = ''; draw(); if (t) v.querySelectorAll('#rRow .chip.on').forEach((b) => b.classList.remove('on')); };
     v.querySelector('#pn').oninput = () => { if (v.querySelector('#pn').value) { name = ''; v.querySelectorAll('#nRow .chip.on').forEach((b) => b.classList.remove('on')); } };
     v.querySelector('[data-x]').onclick = close;
     // Add: puts them on the payout list with no amount yet. Their $ circle on the row sets it, and pay marks it paid.
     v.querySelector('[data-ok]').onclick = async () => {
       const who = v.querySelector('#pn').value.trim() || name;
       if (!who) return toast('Pick or type a name', true);
-      try { S.money = await api('payout/' + S.eventId, { name: who, role: role === 'Artists' ? 'Artist' : role, amount_cents: 0 }); close(); render(); }
+      try { S.money = await api('payout/' + S.eventId, { name: who, role: role === 'Artists' ? 'Artist' : role }); close(); render(); }
       catch (e) { toast(e.message, true); }
     };
   });
@@ -1989,7 +1998,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   const t = e.target; if (!(t instanceof Element) || t.closest('.veil,.keys,.lockcover')) return;
   let ch = false;
-  if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp]')) { S.payOpen = null; ch = true; }
+  if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
   if (S.tsOpen && !t.closest('.tsales')) { S.tsOpen = null; ch = true; }
