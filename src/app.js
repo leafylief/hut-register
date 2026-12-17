@@ -819,9 +819,9 @@ function wire() {
   on('[data-cib]', async (b) => { const out = b.classList.contains('isin'); b.classList.toggle('isin'); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
-  on('[data-add]', (b) => addItem(b.dataset.add));
+  on('[data-add]', (b) => { if (Date.now() - dragDone > 600) addItem(b.dataset.add); });
   on('#editItems', () => itemsSheet());
-  fitDrinks();
+  fitDrinks(); dragDrinks();
   on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
   on('#addDisc', () => discountSheet());
@@ -1502,6 +1502,46 @@ function showPicker() {
 }
 // Drinks in three rows: waters, then coconut water, jun and cacao, then the TRIP cans and Suja shots.
 const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao/i, /trip|suja/i];
+// Hold a drink for half a second and it lifts; drag it onto another drink to put it before or after that one (in any
+// row), or below the last row to start a new row. Letting go saves the layout for every tablet.
+let dragIt = null, dragDone = 0;
+function dragDrinks() {
+  document.querySelectorAll('.grid.drows .itile[data-add]').forEach((el) => {
+    el.addEventListener('pointerdown', (e) => {
+      if (dragIt) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      const lift = () => {
+        off(); tap(); const r = el.getBoundingClientRect(), ghost = el.cloneNode(true);
+        ghost.className = 'itile ghost'; ghost.style.width = r.width + 'px'; document.body.appendChild(ghost); el.classList.add('lift');
+        dragIt = { el, ghost, w: r.width, over: null, after: false, y: y0 }; dragMove(x0, y0);
+      };
+      const timer = setTimeout(lift, 500), off = () => { clearTimeout(timer); window.removeEventListener('pointermove', far); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); };
+      const far = (m) => { if (Math.hypot(m.clientX - x0, m.clientY - y0) > 10) off(); };
+      window.addEventListener('pointermove', far); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+    });
+  });
+}
+function dragMove(x, y) {
+  const d = dragIt; d.y = y; d.ghost.style.transform = `translate(${x - d.w / 2}px,${y - d.w / 2}px)`;
+  document.querySelectorAll('.itile.dropa,.itile.dropb').forEach((n) => n.classList.remove('dropa', 'dropb'));
+  const t = document.elementFromPoint(x, y)?.closest?.('.drow .itile[data-add]'); d.over = t && t !== d.el ? t : null;
+  if (d.over) { const r = t.getBoundingClientRect(); d.after = x > r.left + r.width / 2; t.classList.add(d.after ? 'dropa' : 'dropb'); }
+}
+async function dragEnd() {
+  const d = dragIt; if (!d) return; dragIt = null; dragDone = Date.now(); d.ghost.remove(); d.el.classList.remove('lift');
+  document.querySelectorAll('.itile.dropa,.itile.dropb').forEach((n) => n.classList.remove('dropa', 'dropb'));
+  const drows = [...document.querySelectorAll('.grid.drows .drow')], id = d.el.dataset.add, last = drows[drows.length - 1]?.getBoundingClientRect();
+  const under = !d.over && last && d.y > last.bottom + 8; if (!d.over && !under) return;
+  const rows = drows.map((r) => [...r.querySelectorAll('.itile[data-add]')].map((n) => n.dataset.add).filter((k) => k !== id));
+  if (under) rows.push([id]); else { const k = d.over.dataset.add, r = rows.find((x) => x.includes(k)); r.splice(r.indexOf(k) + (d.after ? 1 : 0), 0, id); }
+  S.catalog.drink_rows = rows.filter((r) => r.length); render();
+  try { await api('drinkrows', { rows: S.catalog.drink_rows }); } catch (e) { toast(e.message, true); }
+}
+// While a drink is lifted the page must not scroll or pull to refresh under the finger.
+window.addEventListener('touchmove', (e) => { if (!dragIt) return; e.preventDefault(); e.stopImmediatePropagation(); const t = e.touches[0]; dragMove(t.clientX, t.clientY); }, { passive: false, capture: true });
+window.addEventListener('pointermove', (e) => { if (dragIt && e.pointerType !== 'touch') dragMove(e.clientX, e.clientY); });
+for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) window.addEventListener(ev, () => dragEnd(), true);
+window.addEventListener('contextmenu', (e) => { if (dragIt || e.target.closest?.('.itile')) e.preventDefault(); });
 // Drinks page: the circles shrink just enough for every row to fit without scrolling (never under 84px).
 function fitDrinks() {
   const g = document.querySelector('.grid.drows'); if (!g) return;
@@ -1510,39 +1550,40 @@ function fitDrinks() {
   g.style.setProperty('--dt', Math.max(84, fit) + 'px');
 }
 window.addEventListener('resize', fitDrinks);
-// Every drink and snack, hidden ones too. The circle on the right shows or hides one on the register; tapping its
+// Every drink (or, from the snacks page, every snack), hidden ones too. The circle on the right shows or hides one on the register; tapping its
 // name opens it to change the name, price or photo.
-async function itemsSheet() {
-  let list; try { list = (await api('items')).items; } catch (e) { return toast(e.message, true); }
-  sheet(`<div class="ashead"><h2>Drinks and snacks</h2><button class="btn main" data-new>New</button></div><div class="itlist"></div>
+async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
+  const only = (l) => l.filter((p) => (p.category === 'snacks') === (cat === 'snacks'));
+  let list; try { list = only((await api('items')).items); } catch (e) { return toast(e.message, true); }
+  sheet(`<div class="ashead"><h2>${cat === 'snacks' ? 'Snacks' : 'Drinks'}</h2><button class="btn main" data-new>New</button></div><div class="itlist"></div>
     <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
     const done = async () => { close(); await loadCatalog(); render(); };
     v.onclick = (e) => { if (e.target === v) done(); };
     v.querySelector('[data-x]').onclick = done;
-    v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null); };
+    v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null, cat); };
     const draw = () => {
-      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${p.category === 'snacks' ? 'snack' : 'drink'}</small></span></button><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
+      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b></span></button><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
       v.querySelectorAll('[data-it]').forEach((b) => b.onclick = async () => {
         tap(); const p = list.find((x) => x.id === b.dataset.it); p.active = !p.active; draw();
         try { await api('item', { id: p.id, active: p.active }); } catch (e) { p.active = !p.active; draw(); toast(e.message, true); }
       });
       // The price circle sets a new price right there.
-      v.querySelectorAll('[data-ipr]').forEach((b) => b.onclick = () => { tap(); const p = list.find((x) => x.id === b.dataset.ipr); amountSheet('Price of ' + p.name, p.price_cents, async (c, s) => { if (!s.querySelector('#as').value.trim()) return; list = (await api('item', { id: p.id, price_cents: c })).items; draw(); }); });
-      v.querySelectorAll('[data-ie]').forEach((b) => b.onclick = () => { close(); itemSheet(list.find((x) => x.id === b.dataset.ie)); });
+      v.querySelectorAll('[data-ipr]').forEach((b) => b.onclick = () => { tap(); const p = list.find((x) => x.id === b.dataset.ipr); amountSheet('Price of ' + p.name, p.price_cents, async (c, s) => { if (!s.querySelector('#as').value.trim()) return; list = only((await api('item', { id: p.id, price_cents: c })).items); draw(); }); });
+      v.querySelectorAll('[data-ie]').forEach((b) => b.onclick = () => { close(); itemSheet(list.find((x) => x.id === b.dataset.ie), cat); });
     };
     draw();
   });
 }
 // One drink or snack: name, price, drink or snack, and a photo taken or picked on the tablet (cut square, 800px).
-function itemSheet(p) {
-  let cat = p?.category === 'snacks' ? 'snacks' : 'drinks', photo = null;
+function itemSheet(p, from) {
+  let cat = p ? (p.category === 'snacks' ? 'snacks' : 'drinks') : from, photo = null;
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
-  sheet(`<h2>${p ? 'Change ' + esc(p.name) : 'New drink or snack'}</h2>
+  sheet(`<h2>${p ? 'Change ' + esc(p.name) : from === 'snacks' ? 'New snack' : 'New drink'}</h2>
     <div class="itedit"><button class="itpic" data-pic>${p?.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span>${p?.image ? 'New photo' : 'Photo'}</span></button><input type="file" accept="image/*" hidden>
     <div><label>Name</label><input id="in" maxlength="40" value="${esc(p?.name || '')}" style="${inp}"><label>Price</label><input id="ip" data-num="decimal" inputmode="none" placeholder="0.00" value="${p ? (p.price_cents / 100).toFixed(2) : ''}" style="${inp}">
     <div class="prow" style="margin-top:12px"><button class="chip big" data-c="drinks">Drink</button><button class="chip big" data-c="snacks">Snack</button></div></div></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
-    const back = () => { close(); itemsSheet(); };
+    const back = () => { close(); itemsSheet(from); };
     v.onclick = (e) => { if (e.target === v) back(); };
     v.querySelector('[data-x]').onclick = back;
     const chips = () => v.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === cat)); chips();
@@ -1569,6 +1610,14 @@ function itemSheet(p) {
 const EDIT_ITEMS = '<button class="itile" id="editItems"><span class="tile edit"><i>edit</i></span></button>';
 function drinkRows(items) {
   const row = (it) => { const n = it.name; if (/coconut/i.test(n)) return 1; for (let i = 0; i < DRINK_ROWS.length; i++) if (DRINK_ROWS[i].test(n)) return i; return 3; };
+  // Once a drink has been dragged somewhere, the rows are hers: each drink sits where it was put, and a drink added
+  // since then goes on the end of the last row.
+  const mine = S.catalog?.drink_rows;
+  if (mine?.length) {
+    const by = new Map(items.map((it) => [it.product_id, it])), rows = mine.map((r) => r.map((k) => by.get(k)).filter(Boolean)).filter((r) => r.length), placed = new Set(mine.flat());
+    const rest = items.filter((it) => !placed.has(it.product_id)); if (rest.length) { if (rows.length) rows[rows.length - 1].push(...rest); else rows.push(rest); }
+    return `<div class="grid drows">${rows.map((r, i) => `<div class="drow">${r.map(tile).join('')}${i === rows.length - 1 ? EDIT_ITEMS : ''}</div>`).join('') || `<div class="drow">${EDIT_ITEMS}</div>`}</div>`;
+  }
   const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
   // Short rows next to each other share a line (five across at most), so the page stays to three rows when it can.
   const live = []; rows.filter((r) => r.length).forEach((r) => { const last = live[live.length - 1]; if (last && last.length + r.length <= 4) last.push(...r); else live.push([...r]); });
