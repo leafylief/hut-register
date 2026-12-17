@@ -2142,7 +2142,7 @@ async function loadTab() {
     if (S.tab === 'gear') {
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
-      const j = await api('summary'); const el = document.getElementById('summary');
+      const sc = saleScope(), j = await api('summary' + (sc ? '?scope=' + encodeURIComponent(sc) : '')); const el = document.getElementById('summary');
       // Reader and typed card sales are both card: one line each for Card and Cash, and free first classes on their own.
       const by = {}; j.by_method.forEach((m) => { const k = m.method === 'free' ? 'Free' : m.method === 'cash' ? 'Cash' : 'Card'; by[k] = by[k] || { n: 0, total: 0, tax: 0 }; by[k].n += m.n; by[k].total += m.total; by[k].tax += m.tax; });
       S.summary = Object.keys(by).length ? Object.entries(by).map(([k, m]) => `<div class="set"><span class="t">${k}</span><span>${k === 'Free' ? `${m.n} free class${m.n === 1 ? '' : 'es'}` : `${m.n} sale${m.n === 1 ? '' : 's'} · ${money(m.total)}`}${k === 'Card' ? ` (GRT ${money(m.tax)})` : ''}</span></div>`).join('') : 'No sales yet today.';
