@@ -423,9 +423,8 @@ function tile(it) {
     ${it.starts_at && !(pic && it.event && it.kind === 'ticket') ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
     ${inCart ? `<span class="qty">${inCart}</span>` : ''}
     ${it.kind === 'pack' && it.token_qty ? `<span class="shade"><div class="nm packn">${it.token_qty}</div><div class="pr">${price} · ${short(Math.round(it.price_cents / it.token_qty))} each</div></span>`
-      // A ticket tile with a flyer lets the flyer say the show's name; only the ticket and price sit on a solid strip.
-      // The date goes in the strip too, so nothing sits on top of the flyer.
-      : pic && it.event && it.kind === 'ticket' ? `<span class="shade onflyer"><div class="pr">${it.starts_at ? `<b>${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</b>` : ''}${esc(label)} · ${price}</div></span>`
+      // A ticket tile with a flyer is just the flyer: no date or price on it.
+      : pic && it.event && it.kind === 'ticket' ? ''
       : `<span class="shade"><div class="nm">${esc(it.event && it.kind === 'ticket' ? it.event : label)}</div><div class="pr">${it.event && it.kind === 'ticket' ? esc(label) + ' · ' : ''}${price}</div></span>`}</button>`;
 }
 // Classes: one flyer per class (all its days together). Options: 1 class, then 5, 10 or 20 pack.
@@ -566,7 +565,7 @@ const VIEWS = {
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div>${canBook() ? '<button class="btn main" id="addSet">Add artist</button>' : ''}</div>
-      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
+      <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r) => `<div class="rolerow"><div class="rleft"><span class="rname">${esc(r.role)}</span>${r.people.length ? `<span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}">${esc(firstOf(n))}</button>`).join('')}</span>` : ''}</div><button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></div>`).join('')}</div>
         <button class="btn main" id="assignBtn">Add role</button>
         
 </div>
