@@ -901,14 +901,13 @@ function wire() {
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return toast('Set the amount first', true);
     try { S.money = await api('payout/' + pid, { paid: true, method: S.payHow || 'cash', by: myName() }); S.payOpen = null; render(); } catch (e) { toast(e.message, true); }
   });
-  on('[data-ppay]', (b) => paySheet(S.money.payouts.find((p) => p.id === b.dataset.ppay)));
   // Paid is easy to tap by accident: the first tap only asks (the button reads "unpay?" for a few seconds), the second undoes it.
   on('[data-punpay]', async (b) => {
     const pid = b.dataset.punpay;
     if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); const back = () => { if (S.unpayAsk !== pid) return; if (Date.now() - lastTouch < 700) return setTimeout(back, 700); S.unpayAsk = null; if (S.tab === 'money' && !document.querySelector('.veil')) render(); }; return setTimeout(back, 4000); }
     S.unpayAsk = null; S.money = await api('payout/' + pid, { paid: false }); render();
   });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, async (c, v) => { if (!v.querySelector('#as').value.trim()) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }, '', true); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, async (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }); render(); }, '', true); });
   on('[data-psug]', async (b) => { const x = S.money.suggest[+b.dataset.psug]; try { S.money = await api('payout/' + S.eventId, { name: x.name, role: x.role }); render(); } catch (e) { toast(e.message, true); } });
   on('#addPay', () => personPaySheet());
   on('[data-fold]', (b) => { S.fold = { ...(S.fold || {}), [b.dataset.fold]: !S.fold?.[b.dataset.fold] }; render(); });
@@ -979,8 +978,8 @@ function wire() {
   on('#lockNow', lock);
   // How long the tablet can sit in the background before it asks for a PIN again. One setting for every tablet, so it takes the master PIN.
   on('[data-ls]', async (b) => {
-    const master = await askPin('Master PIN'); if (master == null) return;
-    try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), master })).lock_secs; toast('Saved'); render(); } catch (e) { toast(e.message, true); }
+    const pin = await askPin('Your PIN'); if (pin == null) return;
+    try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), pin })).lock_secs; toast('Saved'); render(); } catch (e) { toast(e.message, true); }
   });
   on('#server', () => serverSheet());
 }
@@ -1160,7 +1159,7 @@ function amountSheet(title, cents, save, extra = '', split = false) {
     <div class="acts">${split ? '<button class="btn o redclear" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
-    const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v); close(); } catch (e) { toast(e.message, true); } };
+    const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v, true); close(); } catch (e) { toast(e.message, true); } };
     // Percent mode: a percent of whatever amount is typed beside it. That amount starts at the show's ticket sales
     // and is hers to change, since a split usually comes after expenses the register doesn't know about.
     let pct = false; const base = v.querySelector('#asb'), row = v.querySelector('.assplit');
@@ -1188,18 +1187,6 @@ function payDrawer() {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
   return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
     <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
-}
-function paySheet(p) {
-  const methods = S.money?.methods || ['cash', 'square', 'other'];
-  sheet(`<h2>Pay ${esc(p.name)}</h2><p style="font-size:30px;font-weight:700;margin:4px 0 10px">${money(p.amount_cents)}</p>
-    <div class="methods">${methods.map((m, i) => `<button class="chip ${i ? '' : 'on'}" data-m="${m}">${payName(m)}</button>`).join('')}</div>
-    <p style="color:var(--muted);font-size:13px">Cash comes out of the drawer total.</p>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Mark paid</button></div>`, (v, close) => {
-    let m = methods[0];
-    v.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { m = b.dataset.m; v.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); });
-    v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-ok]').onclick = async () => { try { S.money = await api('payout/' + p.id, { paid: true, method: m, by: myName() }); close(); render(); } catch (e) { toast(e.message, true); } };
-  });
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
 // everyone else from the staff list. Anyone else can be typed in.
@@ -1806,6 +1793,8 @@ async function freshCheck() {
 // Number pad. Any field that takes a number (an amount, a count, a phone number) is marked data-num and never brings
 // up the tablet's keyboard. Tapping it drops this pad in right under the field; tapping anywhere else puts it away.
 // It types at the end of the field and tells the field it changed, so everything that listens to typing still works.
+// Each field remembers (in typed) what it held the last time someone typed in it. A number that got there another way
+// (it was already set, or a quick amount was tapped) is replaced by the first digit, not added to.
 let numFor = null;
 const numPad = document.createElement('div'); numPad.className = 'numpad';
 function numOpen(i) {
@@ -1819,16 +1808,18 @@ numPad.addEventListener('pointerdown', (e) => e.preventDefault()); // the field 
 numPad.addEventListener('click', (e) => {
   const k = e.target.dataset?.nk, i = numFor; if (k == null || !i) return;
   tap(); let v = i.value; const mode = i.dataset.num;
+  if (k !== '⌫' && mode !== 'tel' && v !== (i.typed || '')) v = '';
   if (k === '⌫') v = v.slice(0, -1);
   else if (k === '.') { if (!v.includes('.')) v = (v || '0') + '.'; }
   else if (mode === 'decimal' ? !/\.\d\d$/.test(v) && v.replace('.', '').length < 7 : v.length < (mode === 'tel' ? 15 : Number(i.maxLength) > 0 ? i.maxLength : 4)) v = mode !== 'tel' && v === '0' ? k : v + k;
-  i.value = v; i.dispatchEvent(new Event('input', { bubbles: true }));
+  i.value = i.typed = v; i.dispatchEvent(new Event('input', { bubbles: true }));
 });
+document.addEventListener('input', (e) => { if (e.isTrusted && e.target.matches?.('input[data-num]')) e.target.typed = e.target.value; });
 document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (e.target.matches?.('input,textarea,select')) numClose(); });
 // A tap on a field that already has the cursor opens the pad too. A tap anywhere else puts the pad away, but only once
 // that tap has done its job: the pad sits above the sheet's buttons, so taking it away as the finger lands would slide
 // Set out from under the finger.
-document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (numFor && !numPad.contains(e.target)) numClose(); });
+document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (numFor && !numPad.contains(e.target) && !e.target.closest?.('.veil .acts')) numClose(); });
 // Keyboard: Enter does what the main button on screen does (save, set, add, apply, confirm), and a PIN pad takes
 // typed digits, backspace and Enter. A field that already handles Enter itself is left alone.
 document.addEventListener('keydown', (e) => {
