@@ -553,14 +553,14 @@ const VIEWS = {
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     return `<div class="showcols"><div class="page money">
-      <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer</h2>
+      <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(money(d.expected) + ' in the box')}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
+      <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay')}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
         <button class="row pay addrow" id="addPay"><div class="n"><b>Someone else</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
@@ -604,7 +604,7 @@ const VIEWS = {
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
       <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
-      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div>${!classMode() && S.eventId && /^lief\b/i.test(myName()) ? '<div class="gbtns"><button class="btn o" id="clearNight">Master clear</button></div>' : ''}</div>
+      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
 };
@@ -626,7 +626,7 @@ function saleRows() {
 // One search bar. Nothing shows until something is typed, then only the sales that match.
 function salesCard() {
   // Tap the card to open it over the whole page and read down the list; search is still there for a busy night.
-  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
+  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}<input class="search" id="saleQ" placeholder="Last 4 of the card, amount, name or item" value="${esc(S.saleQ || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="saleRes">${saleRows()}</div></div>`;
 }
 // A PIN pad in a sheet. Gives back the digits typed, null if it was closed, or BACK when its back button was tapped.
 // Every pad starts at four dots, so nothing hints at a longer PIN; a fifth and sixth dot appear only as they are typed.
@@ -689,6 +689,10 @@ function wireSales() {
 }
 // Cash page boxes fold down to their title: tap the title to close or open one.
 const shut = (k) => (S.fold?.[k] ? ' shut' : '');
+// A folded box keeps one line beside its title: the number that box is for.
+const sum1 = (t) => `<small class="foldsum">${t}</small>`;
+// For transactions: how many sales the list holds and what they add up to (refunds left out). Not shown while a search narrows the list.
+const txSum = () => { if ((S.saleQ || '').trim() || !S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0))); };
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -720,7 +724,7 @@ function ticketTotals() {
   if (open && sets[open]) detail = rows.filter(sets[open]).map(nameRow).join('') || '<p style="color:var(--muted)">None.</p>';
   if (open === 'guests') detail = came.map(guestRow_).join('') || '<p style="color:var(--muted)">No guests checked in.</p>';
   if (open === 'dancers') detail = [...rows.map(nameRow), ...came.map(guestRow_)].join('') || '<p style="color:var(--muted)">No one yet.</p>';
-  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales</h2>
+  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : ''))}</h2>
     <div class="tslist">${box('cash', 'Cash', sum('cash'))}${box('online', 'Online sales', sum('online'))}${box('door', 'Door sales', sum('door'))}${box('guests', 'Guests', { n: guests, c: 0 })}${box('dancers', 'Total dancers', { n: all.n + guests, c: 0 }, true)}${box('all', 'All ticket sales', all, true)}</div>
     ${open ? `<div class="tsdetail">${detail}</div>` : ''}</div>`;
 }
@@ -965,14 +969,6 @@ function wire() {
   on('[data-ls]', async (b) => {
     const master = await askPin('Master PIN'); if (master == null) return;
     try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), master })).lock_secs; toast('Saved'); render(); } catch (e) { toast(e.message, true); }
-  });
-  // Master clear: Lief only (the button shows only for her and the back end checks it), one step, no pop up before it.
-  // The PIN pad itself says what goes and for which show, and only the master PIN does it.
-  on('#clearNight', async () => {
-    const ev = (S.catalog?.events || []).find((e) => e.id === S.eventId);
-    const master = await askPin('Master clear', null, `<b>${esc(ev?.title || 'This show')}</b><br>Wipes check ins, payouts and the cash drawer. Sales, refunds and the guest list names stay. Enter the master PIN.`);
-    if (master == null) return;
-    try { const r = await api('night/clear', { occurrence_id: S.eventId, master }); S.money = null; toast(`Cleared: ${r.guests + r.tickets} check ins, ${r.payouts} payouts, ${r.drawer} drawer entries`); render(); } catch (e) { toast(e.message, true); }
   });
   on('#server', () => serverSheet());
 }
