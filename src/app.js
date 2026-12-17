@@ -24,6 +24,9 @@ const S = {
   cartOpen: false, theme: 'dark', discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null, money: null,
 };
 const money = (c) => (c < 0 ? '−$' : '$') + (Math.abs(c) / 100).toFixed(2);
+// Pictures that ship with the app load from wherever this script came from. On a tablet the screens come from the
+// site while the page itself is the installed copy, so a plain img/ path would look in the install, which may be older.
+const IMG = new URL('img/', import.meta.url).href;
 const short = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = (iso, o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }) => (iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', ...o }).format(new Date(iso)) : '');
@@ -106,7 +109,7 @@ function render() {
   // A redraw of the same tab keeps the page and the transactions list where they were scrolled.
   const same = lastTab === S.tab, pg = $app.querySelector('.main .page'), keep = pg && same ? pg.scrollTop : 0, keepS = same ? document.getElementById('saleRes')?.scrollTop || 0 : 0; lastTab = S.tab;
   $app.innerHTML = `
-    <div class="top"><img src="img/requiem-mark.svg" alt="Requiem" class="rqlogo">
+    <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
       <button id="readerPill">${readerPill}</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
@@ -201,7 +204,7 @@ function pinPad(host, done) {
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="img/requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
+      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : '<button class="pcirc" id="firstPin">First time</button>'}
