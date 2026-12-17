@@ -72,7 +72,7 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['show', 'Line up'], ['list', 'Guest list'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
+const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
 // Classes only (tickets off, classes on): the app becomes a class studio register.
@@ -243,7 +243,8 @@ function lock() {
 // The usual jobs on a show night. Roles added with Edit roles show up too.
 const ROLES = ['Producer', 'Door', 'Security', 'Promotion'];
 // Base roles plus any role someone added from the Line up tab.
-const allRoles = () => [...ROLES, ...Object.keys(S.info?.role_people || {}).filter((r) => !ROLES.some((x) => x.toLowerCase() === r.toLowerCase()))];
+// Every role on the list: the usual four plus any added, less any Lief took off in Settings. An added role stays.
+const allRoles = () => { const off = (S.info?.roles_hidden || []).map((x) => x.toLowerCase()); return [...ROLES, ...Object.keys(S.info?.role_people || {}).filter((r) => !ROLES.some((x) => x.toLowerCase() === r.toLowerCase()))].filter((r) => !off.includes(r.toLowerCase())); };
 // Names for a role: DJs from tonight's lineup (from the flyer), the rest from the role lists.
 function lineupDJs() { return [...new Set((S.show?.lineup || []).flatMap((x) => String(x.dj || '').split(/\s+b2b\s+/i)).map((n) => n.replace(/\s*·.*$/, '').trim()).filter((n) => n && !/birthday|hang|doors/i.test(n)))]; }
 // Wherever a staff member is picked they show by first name; two who share one get a last initial. Artists and
@@ -593,14 +594,14 @@ const VIEWS = {
     return `<div class="showcols"><div class="page money">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
-        ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
+        ${line('To pay', m.owed)}${line('Paid', m.paid)}${(m.splits || []).length ? line('Ticket money for splits', m.split_base || 0) + m.splits.map((x) => line(`${esc(firstOf(x.name))} · ${+x.pct}%${x.paid ? ' · paid' : ''}`, x.cents)).join('') : ''}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><button class="x" data-drx="${e.id}">×</button></div>`).join('')}</details>` : ''}
       </div>
       <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
-        ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
+        ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
@@ -642,7 +643,7 @@ const VIEWS = {
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:12px;color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
-      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
+      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:6px">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}</div>` : ''}</div>
       <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
@@ -765,6 +766,12 @@ function djsToPay(m) {
   return [...m.payouts.filter((p) => dj(p.role) && !p.paid_at && p.method !== 'square').map((p) => p.name), ...m.suggest.filter((x) => dj(x.role) && !x.open).map((x) => x.name)];
 }
 // The amount every artist still to pay shares, if they all have the same one (null when any is unset or they differ).
+// The percent every artist still to pay shares, if they're all on the same split (null otherwise).
+function allPct(m) {
+  if (m.suggest.some((x) => /^(dj|artist)/i.test(x.role || '') && !x.open)) return null;
+  const l = m.payouts.filter((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && p.method !== 'square');
+  const a = [...new Set(l.map((p) => p.pct))]; return l.length && a.length === 1 && a[0] != null ? a[0] : null;
+}
 function allAmt(m) {
   if (m.suggest.some((x) => /^(dj|artist)/i.test(x.role || '') && !x.open)) return null;
   const l = m.payouts.filter((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && p.method !== 'square');
@@ -774,6 +781,10 @@ function allAmt(m) {
 }
 // A payout nobody has given an amount yet shows the bare $. An amount someone set, $0 included, shows as money.
 const unsetAmt = (p) => !p.paid_at && !p.amount_cents && !p.amount_set;
+// A percentage split is worth its percent of the show's ticket money (the server's figure, or the guest list's).
+const splitWorth = (pc) => Math.round((S.money?.split_base ?? ticketCents()) * pc / 100);
+// What a payout's $ circle reads: a split still to pay shows its percent; anything else its dollars.
+const amtLabel = (p) => (p.pct != null && !p.paid_at && p.method !== 'square' ? `${+p.pct}%` : money(p.amount_cents));
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -781,7 +792,7 @@ function payRows(m) {
   const at = (name, fallback) => { const k = order.indexOf(String(name).toLowerCase()); return k < 0 ? fallback : k; };
   // Lief swiped this row left: a red delete circle stands in for its $ and pay circles until it's tapped or she taps away.
   const del = (key) => `<button class="btn delgo" data-pdel="${key}">Delete</button>`;
-  const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : money(p.amount_cents)}</button>
+  const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : amtLabel(p)}</button>
           ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
     ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
@@ -896,18 +907,6 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#assignBtn', () => addRoleSheet());
-  on('[data-vlink]', async (b) => {
-    // A link to text to a volunteer (flyer, show info, flyering checklist) or a producer (that plus editing the show and the flyer).
-    let j; try { j = await api('vlink', { occurrence_id: S.eventId, role: b.dataset.vlink }); } catch (e) { return toast(e.message, true); }
-    const prod = b.dataset.vlink === 'producer';
-    sheet(`<h2>${prod ? 'Producer link' : 'Volunteer link'}</h2><p style="color:var(--muted);margin:0 0 10px">${prod ? 'They can see everything volunteers see, and change the show details, artists and flyer.' : 'They get the flyer to download, the show info and the flyering checklist. What they tick shows up here right away.'}</p>
-      <input id="vlU" readonly value="${esc(j.url)}" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:15px">
-      <div class="acts"><button class="btn o" data-x>Close</button><button class="btn o" id="vlCopy">Copy</button>${navigator.share ? '<button class="btn main" id="vlShare">Share</button>' : ''}</div>`, (v, close) => {
-      v.querySelector('[data-x]').onclick = close;
-      v.querySelector('#vlCopy').onclick = async () => { try { await navigator.clipboard.writeText(j.url); toast('Copied'); } catch { v.querySelector('#vlU').select(); } };
-      const sh = v.querySelector('#vlShare'); if (sh) sh.onclick = () => navigator.share({ url: j.url }).catch(() => {});
-    });
-  });
   // Tips in dollars or percent, and the tab the register opens on: each tap moves to the next choice.
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
@@ -934,7 +933,7 @@ function wire() {
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
   wireSales();
   on('[data-drx]', async (b) => { try { S.money = await api('drawer/' + b.dataset.drx, null, 'DELETE'); render(); } catch (e) { toast(e.message, true); } });
-  on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', unsetAmt(p) ? null : p.amount_cents, (c, v, cleared) => !cleared && !v.querySelector('#as').value.trim() ? null : paySave('payout/' + p.id, cleared ? { clear: true } : { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) { q.amount_cents = c; q.amount_set = cleared ? 0 : 1; } }), '', true); });
+  on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', unsetAmt(p) || p.pct != null ? null : p.amount_cents, (c, v, cleared, pc) => !cleared && !v.querySelector('#as').value.trim() ? null : paySave('payout/' + p.id, cleared ? { clear: true } : pc != null ? { pct: pc } : { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) { q.pct = pc ?? null; q.amount_cents = pc != null ? splitWorth(pc) : c; q.amount_set = cleared ? 0 : 1; } }), '', true); });
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
   // or Save amount (owed, pay later). No pop up.
   const tog = (k) => { S.payOpen = S.payOpen === k ? null : k; S.payHow = 'cash'; render(); };
@@ -974,12 +973,12 @@ function wire() {
     if (S.unpayAsk !== pid) { S.unpayAsk = pid; render(); const back = () => { if (S.unpayAsk !== pid) return; if (Date.now() - lastTouch < 700) return setTimeout(back, 700); S.unpayAsk = null; if (S.tab === 'money' && !document.querySelector('.veil')) render(); }; return setTimeout(back, 4000); }
     S.unpayAsk = null; paySave('payout/' + pid, { paid: false }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (p) p.paid_at = p.method = null; });
   });
-  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, amount_set: 1, sort: 1e6 }); }); }, '', true); });
+  on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared, pc) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, ...(pc != null ? { pct: pc } : { amount_cents: c }) }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, pct: pc ?? null, amount_cents: pc != null ? splitWorth(pc) : c, amount_set: 1, sort: 1e6 }); }); }, '', true); });
   on('#addPay', () => personPaySheet());
   // All artists: the $ sets one amount for each artist still to pay; Pay opens the same drawer as a row and pays them all.
-  on('#setDjs', () => amountSheet('Amount for each artist', allAmt(S.money), (c, v, cleared) => {
+  on('#setDjs', () => amountSheet('Amount for each artist', allAmt(S.money), (c, v, cleared, pc) => {
     if (!cleared && !v.querySelector('#as').value.trim()) return;
-    paySave('payout/' + S.eventId + '/djs', cleared ? { clear: true } : { amount_cents: c }, () => artistsNow((p) => { p.amount_cents = cleared ? 0 : c; p.amount_set = cleared ? 0 : 1; }));
+    paySave('payout/' + S.eventId + '/djs', cleared ? { clear: true } : pc != null ? { pct: pc } : { amount_cents: c }, () => artistsNow((p) => { p.pct = cleared ? null : pc ?? null; p.amount_cents = cleared ? 0 : pc != null ? splitWorth(pc) : c; p.amount_set = cleared ? 0 : 1; }));
   }, '', true));
   on('#payDjs', (b, e) => { e.stopPropagation(); tog('all'); });
   if (document.getElementById('wsig')) wireWaiver();
@@ -1077,6 +1076,13 @@ function wire() {
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#lockNow', lock);
+  // Roles (Lief only): tap a role and it asks "remove?"; tap again to take it off the line up's crew list.
+  on('[data-rmrole]', async (b, e) => {
+    e.stopPropagation(); const r = b.dataset.rmrole;
+    if (S.roleAsk !== r) { S.roleAsk = r; return render(); }
+    S.roleAsk = null; S.info = { ...S.info, roles_hidden: [...(S.info?.roles_hidden || []), r] }; render();
+    try { S.info = await api('roles', { role: r, remove: true }); render(); toast(r + ' is off the roles'); } catch (err) { toast(err.message, true); }
+  });
   // How long the tablet can sit in the background before it asks for a PIN again. One setting for every tablet; anyone changes it with their own PIN.
   on('[data-ls]', async (b) => {
     const pin = await askPin('Your PIN'); if (pin == null) return;
@@ -1237,19 +1243,18 @@ const canBook = () => !!S.master || /^lief\b/i.test(myName());
 
 // split: also offer the amount as a percent of the show's ticket sales (payout amounts only).
 function amountSheet(title, cents, save, extra = '', split = false) {
-  sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${split ? `<div class="assplit" hidden><span>% of $</span><input id="asb" data-num="decimal" inputmode="none" placeholder="0.00"><b id="asn"></b></div>` : ''}${extra}
+  sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${extra}
     <div class="acts">${split ? '<button class="btn o redclear" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
     const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v, true); close(); } catch (e) { toast(e.message, true); } };
-    // Percent mode: a percent of whatever amount is typed beside it. That amount starts at the show's ticket sales
-    // and is hers to change, since a split usually comes after expenses the register doesn't know about.
-    let pct = false; const base = v.querySelector('#asb'), row = v.querySelector('.assplit');
-    const share = () => Math.round(dollars(base.value || '0') * Math.min(100, parseFloat(i.value || '0') || 0) / 100);
-    const note = () => { if (pct) v.querySelector('#asn').textContent = parseFloat(i.value) > 0 ? '= ' + money(share()) : ''; };
-    const pb = v.querySelector('[data-pct]'); if (pb) pb.onclick = () => { pct = !pct; pb.classList.toggle('on', pct); row.hidden = !pct; i.value = ''; i.placeholder = pct ? '0' : '0.00'; if (pct && !base.value) base.value = (ticketCents() / 100).toFixed(2); note(); i.focus(); };
-    i.addEventListener('input', note); base?.addEventListener('input', note);
-    v.querySelector('[data-ok]').onclick = async () => { const c = pct ? share() : i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); } };
+    // Percent mode: one number, the artist's percent of the show's ticket money. Its dollar worth shows when paying.
+    let pct = false;
+    const pb = v.querySelector('[data-pct]'); if (pb) pb.onclick = () => { pct = !pct; pb.classList.toggle('on', pct); i.value = ''; i.placeholder = pct ? '0 %' : '0.00'; i.focus(); };
+    v.querySelector('[data-ok]').onclick = async () => {
+      if (pct) { const n = parseFloat(i.value); if (!(n >= 0 && n <= 100)) return toast('Type a percent, 0 to 100', true); try { await save(null, v, false, n); close(); } catch (e) { toast(e.message, true); } return; }
+      const c = i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); }
+    };
   });
 }
 function drawerSheet(kind) {
@@ -1267,7 +1272,11 @@ function ticketCents() {
 }
 function payDrawer() {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
+  // A split being paid shows what it's worth right now: its percent of tonight's ticket money.
+  const k = S.payOpen || '', m = S.money || {}, list = k === 'all' ? (m.payouts || []).filter((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && p.method !== 'square') : (m.payouts || []).filter((p) => 'p:' + p.id === k);
+  const sp = list.filter((p) => p.pct != null);
+  const worth = sp.length ? `<p class="pdworth">${sp.length > 1 && new Set(sp.map((p) => p.pct)).size === 1 ? `${+sp[0].pct}% each of ${money(m.split_base || 0)} in tickets = ${money(sp[0].amount_cents)} each` : sp.map((p) => `${+p.pct}% of ${money(m.split_base || 0)} in tickets = ${money(p.amount_cents)}`).join(' · ')}</p>` : '';
+  return `<div class="paydrawer">${worth}<div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
     <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
@@ -2005,6 +2014,7 @@ document.addEventListener('click', (e) => {
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
+  if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
 document.addEventListener('visibilitychange', () => {

@@ -213,10 +213,10 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .glcols .row{flex-wrap:wrap;gap:6px 8px}.glcols .row .n{flex:1 1 100%;min-width:0}.glcols .row .n b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .glcols .row .btn{margin-left:auto;padding:8px 14px!important}
 
-.rolerow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);min-height:48px}.rolerow:last-child{border-bottom:0}
-.rolerow .rname{flex:none;font-weight:700;font-size:15px}.rolerow .rppl{display:flex}.rolerow .chip{padding:4px 10px;font-size:14px}.chip.big{padding:12px 16px;font-size:16px}
+.rolerow:last-child{border-bottom:0}
+.rolerow .chip{padding:4px 10px;font-size:14px}.chip.big{padding:12px 16px;font-size:16px}
 
-.rolerow .rppl{flex:1}.rsel{width:100%;padding:8px 10px;border-radius:0;font-size:15px}
+.rsel{width:100%;padding:8px 10px;border-radius:0;font-size:15px}
 
 .row.tapin{width:100%;text-align:left;color:var(--ink);cursor:pointer;min-height:52px;border-radius:0;padding-left:8px;padding-right:8px}
 .row.tapin:active{background:var(--sea2)}.row.tapin .pl{color:var(--muted);font-weight:500}
@@ -669,7 +669,7 @@ html.dark .btn.bad{background:#fbe3ea;color:#b23a5b}
 /* Dark looks: text on a mid tone fill (the reader pill, add on the guest list) uses the lighter heading shade so it reads */
 html.dark .pill.on{color:var(--head)}
 /* Line up, crew: the names sit in a row and the assign circle goes to their right, not underneath */
-.rolerow .rppl{flex-direction:row;align-items:center}
+
 /* Guest list: the links circle beside add, and the spots choice in the links sheet */
 /* Every pair of buttons at the foot of a sheet is two circles */
 .sheet .acts{justify-content:center;gap:18px}.sheet .acts .btn{flex:none;width:92px;height:92px;border-radius:50%;padding:4px;white-space:normal;font-size:14px;line-height:1.15}
@@ -722,7 +722,7 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 @media (max-height:760px) and (min-width:761px){
 .gear .chip,#pingNow,.gear .gbtns .btn{padding:4px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{font-size:11px}.page.gear>.card{padding-top:10px;padding-bottom:10px}.page.gear .glook .lkrow .chip{width:44px;height:44px}
 .sheet{padding:16px}.sheet h2{font-size:24px;margin-bottom:6px}.sheet .prow .chip.big{width:62px;height:62px;font-size:12px}.sheet .acts{margin-top:10px}.sheet .acts .btn{width:74px;height:74px;font-size:13px}
-.rolerow{padding:5px 0;min-height:0}.rolerow .btn[data-assignrole]{width:56px;height:56px}
+
 .gear .chip,#pingNow,.gear .gbtns .btn{width:66px;height:66px;font-size:11.5px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:60px;height:60px}.page.gear>h2{margin:0;font-size:24px}.page.gear{gap:8px}
 .page.vibe ul.etq li{margin-bottom:8px;font-size:18px}.etqfoot{margin-top:8px}
 .fpanel .cdisc.big .chip{width:70px;height:70px;font-size:11.5px}.fpanel .cdisc.big .chip i{font-size:10.5px}.fpanel>h2{font-size:24px}.fpanel .pextras h3{margin:0 0 4px}#famtCustom{width:66px;height:66px;margin-top:8px}
@@ -736,7 +736,7 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 @media (min-width:761px){.fpanel.noflyer .bfnew{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.fpanel.noflyer .bfnew>:first-child{grid-column:auto}.fpanel.noflyer .bfnew input{padding:11px 12px}
 .fpanel.noflyer .bfnew>button{grid-column:auto;justify-self:start;margin:4px 0 0}#bfk,#bfAdd{width:74px;height:74px}}
 /* Line up, crew: a long first name keeps its full width instead of being cut */
-.rolerow .rwho{text-align:center;white-space:nowrap}
+
 /* Cash page: a long payout list scrolls inside its own box instead of pushing transactions off the page */
 @media (min-width:761px){.page.money>.payouts{max-height:calc(100dvh - 212px)}.page.money>.payouts .row.pay{padding-top:2px;padding-bottom:2px}}
 /* Sign in pad: "first time" is a light blue circle in every look */
@@ -792,11 +792,11 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .glrow,.glrow *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
 /* Add artist and Add role: the same filled circle, centered under their panels */.lineup3 #addSet,.lineup3 #assignBtn{width:72px!important;height:72px;border-radius:50%;padding:0!important;margin:12px auto 0!important;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1.15;white-space:normal;flex:none}
-/* Two (or more) people on a role: Assign stays on the same line, to the right. The crew column is a little wider for it. */@media (min-width:901px){.page.lineup3{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}.rolerow .rname{width:auto;min-width:84px;max-width:45%;overflow-wrap:anywhere;line-height:1.15}.rolerow .rppl{flex-wrap:nowrap;gap:6px;min-width:0}.rolerow .rwho{width:62px;height:62px;flex:none;font-size:12px}.rolerow .btn[data-assignrole]{flex:none;margin-left:auto}
+/* The crew column is a little wider than artists and staff */@media (min-width:901px){.page.lineup3{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}
 .glrow .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important}html:not(.dark) .glrow .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
 .glrow{touch-action:pan-y}
 .row.pay .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important;margin-left:auto}html:not(.dark) .row.pay .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}.row.pay[data-pdk]{touch-action:pan-y}[data-vopen]{cursor:pointer}
 
-/* Line up crew rows: slim, with small name and assign circles */.rolerow{padding:5px 0;min-height:0}.rolerow .btn[data-assignrole]{width:48px;height:48px;font-size:12px}.page .rolerow .rwho{width:44px;height:44px;padding:0;font-size:12px}
-/* Each role reads as its name, with the people on it underneath; assign sits on the right */.rolerow .rleft{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.rolerow .rleft .rname{width:auto;max-width:100%;min-width:0}.rolerow .rleft .rppl{flex-wrap:wrap;gap:6px}.rolerow>[data-assignrole]{margin-left:auto}
-.page .rolerow .rleft .rwho{width:auto;height:auto;border-radius:0;padding:2px 0;font-size:14px;white-space:nowrap}.rolerow .rleft .rppl{column-gap:14px;row-gap:2px}
+
+/* Line up crew rows: the role name with its people underneath, assign on the right */.rolerow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:5px 0;border-bottom:1px solid var(--line);color:var(--ink)}.rolerow .rleft{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.rolerow .rname{font-weight:700;font-size:15px;line-height:1.15;overflow-wrap:anywhere;max-width:100%}.rolerow .rppl{display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;row-gap:2px;min-width:0}.rolerow .rwho{padding:2px 0;font-size:14px;white-space:nowrap}.rolerow .btn[data-assignrole]{width:48px;height:48px;font-size:12px;flex:none;margin-left:auto}.paydrawer .pdworth{flex-basis:100%;margin:0 0 6px;font-size:14px;color:var(--muted)}
+.glook .rolechips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.page.gear .glook .rolechips .chip{width:56px;height:56px;min-width:0;padding:0;font-size:11px}.glook .rolechips .chip.ask{background:#4a1820!important;color:#ffb3b3!important;border-color:#ff8a8a!important}html:not(.dark) .glook .rolechips .chip.ask{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
