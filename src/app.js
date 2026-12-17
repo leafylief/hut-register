@@ -486,7 +486,7 @@ const VIEWS = {
     const t = cartTotals();
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
-      ${S.tab === 'buy' || S.tab === 'drinks' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+      ${S.tab === 'buy' || S.tab === 'drinks' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'snacks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
       ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? ticketStage(items)
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
