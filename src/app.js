@@ -528,10 +528,11 @@ const VIEWS = {
         <div class="rowgrid">${paid.filter((p) => hit(p.name) && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">${q ? 'No match.' : 'No tickets sold yet.'}</p>`}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
         <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
-      : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${[['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => {
+      // Two stacks: tickets with crew under it, and guests with friends. Wide screens spread the second stack over two columns.
+      : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `<div class="glc a">${c.tickets || ''}${c.crew || ''}</div><div class="glc b">${c.guests || ''}${c.friends || ''}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
         const rows = k === 'crew' ? crewRows : of.filter((p) => hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; }).join('')}</div>${bar}</div></div>`}`;
+        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -546,9 +547,9 @@ const VIEWS = {
     const sh = S.show;
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
     const stages = [...new Set(sh.lineup.map((s) => s.stage))];
-    return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2>${canBook() ? '<button class="btn o sm" id="addSet">+ Add artist</button>' : ''}</div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div></div>
+    return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div>${canBook() ? '<button class="btn main" id="addSet">Add artist</button>' : ''}</div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r, i) => `<div class="rolerow"><span class="rname">${esc(r.role)}</span><span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}" data-was="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}<button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></span></div>`).join('')}</div>
-        <button class="btn main" id="assignBtn" style="width:100%;margin-top:12px;padding:16px">Add role</button>
+        <button class="btn main" id="assignBtn">Add role</button>
         
 </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2></div>
@@ -583,7 +584,7 @@ const VIEWS = {
       <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
-        <button class="row pay addrow" id="addPay"><div class="n"><b>Who and why</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
+        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
   vibe() {
@@ -994,24 +995,31 @@ function wire() {
   const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
   // Check in buttons answer the moment the finger lifts instead of waiting for the browser's click, which it holds
   // back when two taps land close together (it is deciding whether that was a double tap). The click that follows is ignored.
-  const fast = (sel, fn) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false;
-    el.onpointerdown = (e) => { down = true; x = e.clientX; y = e.clientY; };
-    el.onpointercancel = el.onpointerleave = () => { down = false; };
-    el.onpointerup = (e) => { if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+  // A hold (half a second without moving) does hold() instead, when one is given, and the tap is skipped.
+  const fast = (sel, fn, hold) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false, timer = 0;
+    el.onpointerdown = (e) => { down = true; x = e.clientX; y = e.clientY; clearTimeout(timer);
+      if (hold) timer = setTimeout(() => { if (!down) return; down = false; at = Date.now(); tap(); hold(el); }, 500); };
+    el.onpointermove = (e) => { if (down && Math.hypot(e.clientX - x, e.clientY - y) > 14) { down = false; clearTimeout(timer); } };
+    el.onpointercancel = el.onpointerleave = () => { down = false; clearTimeout(timer); };
+    el.onpointerup = (e) => { clearTimeout(timer); if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
     el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
+  // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
+  const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
+    api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
     if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true }));
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
     quick(g, paintG, () => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
-  });
+  }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
-    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); });
+    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true })); },
+  (b) => { const g = G(b.dataset.gplus); if (g) setPlus(g, (g.plus || 0) - 1); });
   // check in
   on('#scanBtn', () => scanQR());
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
