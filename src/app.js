@@ -517,7 +517,8 @@ const VIEWS = {
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
     const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
-    const crewRows = list.filter((x) => (x.grp === 'permanent' || x.grp === 'crew') && hit(x.name)).sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
+    // The bar at the bottom only narrows the Guests column; the other lists stay whole.
+    const crewRows = list.filter((x) => x.grp === 'permanent' || x.grp === 'crew').sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
     const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return `<small class="glcnt">${all ? here + ' / ' + all : 0}</small>`; };
     // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
@@ -531,8 +532,8 @@ const VIEWS = {
       // Two stacks: tickets with crew under it, and guests with friends. Wide screens spread the second stack over two columns.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `<div class="glc a">${c.tickets || ''}${c.crew || ''}</div><div class="glc b">${c.guests || ''}${c.friends || ''}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
-        const rows = k === 'crew' ? crewRows : of.filter((p) => hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
+        const rows = k === 'crew' ? crewRows : of.filter((p) => k !== 'guests' || hit(p.name)).map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
+        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${q && k === 'guests' ? 'No match.' : k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -798,7 +799,8 @@ function guestRow(g, tag = '') {
   // Guests show just the name. A paid ticket keeps how it was paid.
   const sub = tag;
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
-  const pluses = Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
+  // Lief swiped this row left: a red delete circle stands in for the +1s until it's tapped (that deletes) or she taps elsewhere.
+  const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
   return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${esc(g.name)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
@@ -1003,6 +1005,20 @@ function wire() {
     el.onpointercancel = el.onpointerleave = () => { down = false; clearTimeout(timer); };
     el.onpointerup = (e) => { clearTimeout(timer); if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
     el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
+  // Lief only: swipe a name left to bring up its delete circle. Tapping that circle takes the name off tonight's list.
+  if (canBook()) document.querySelectorAll('.glrow').forEach((row) => {
+    let x0 = 0, y0 = 0;
+    row.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+    row.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - x0, dy = e.clientY - y0, id = row.querySelector('[data-gin],[data-gundo]'); if (!id) return;
+      if (dx < -60 && Math.abs(dy) < 40) { tap(); S.delAsk = id.dataset.gin || id.dataset.gundo; render(); }
+    });
+  });
+  on('[data-gdel]', async (b) => {
+    const g = G(b.dataset.gdel); S.delAsk = null; if (!g) return render();
+    S.guests = S.guests.filter((x) => x.id !== g.id); render();
+    try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); loadGuests(true); }
+  });
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
@@ -1808,7 +1824,7 @@ function pastShowPicker() {
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
-  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option><option value="tickets">Paid ticket</option></select>
+  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option>${canBook() ? `<option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" data-num="int" inputmode="none" maxlength="2" value="0"><label>Phone (optional)</label><input id="gph" data-num="tel" inputmode="none">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
@@ -2020,6 +2036,7 @@ document.addEventListener('click', (e) => {
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
   if (S.tsOpen && !t.closest('.tsales')) { S.tsOpen = null; ch = true; }
+  if (S.delAsk && !t.closest('[data-gdel]')) { S.delAsk = null; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
 document.addEventListener('visibilitychange', () => {

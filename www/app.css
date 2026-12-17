@@ -794,3 +794,5 @@ html .tile .shade.onflyer .pr b{display:block;font-weight:700}
 
 /* Add artist and Add role: the same filled circle, centered under their panels */.lineup3 #addSet,.lineup3 #assignBtn{width:72px!important;height:72px;border-radius:50%;padding:0!important;margin:12px auto 0!important;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1.15;white-space:normal;flex:none}
 /* Two (or more) people on a role: Assign stays on the same line, to the right. The crew column is a little wider for it. */@media (min-width:901px){.page.lineup3{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}.rolerow .rname{width:84px}.rolerow .rppl{flex-wrap:nowrap;gap:6px;min-width:0}.rolerow .rwho{width:62px;height:62px;flex:none;font-size:12px}.rolerow .btn[data-assignrole]{flex:none;margin-left:auto}
+.glrow .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important}html:not(.dark) .glrow .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
+.glrow{touch-action:pan-y}
