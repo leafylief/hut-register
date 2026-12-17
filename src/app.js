@@ -584,7 +584,7 @@ const VIEWS = {
       <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><p class="sub paytot">${money(m.owed)} to pay · ${money(m.paid)} paid</p>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
-        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
+        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
   vibe() {
@@ -645,7 +645,7 @@ function saleRows() {
 }
 // Tap the card to open it over the whole page and read down the list.
 function salesCard() {
-  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2>${S.salesOpen ? '<button class="csmall" id="sfClose">Close</button>' : ''}</div><div id="saleRes">${saleRows()}</div></div>`;
+  return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2></div><div id="saleRes">${saleRows()}</div></div>`;
 }
 // A PIN pad in a sheet. Gives back the digits typed, null if it was closed, or BACK when its back button was tapped.
 // Every pad starts at four dots, so nothing hints at a longer PIN; a fifth and sixth dot appear only as they are typed.
@@ -680,12 +680,26 @@ async function loadSales() {
   catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
   if (box()) box().innerHTML = saleRows();
 }
+// Every panel folds from a tap anywhere across its top (the title row and any total line under it), not only on the
+// title's words. Buttons up there keep their own jobs. Transactions, when it's spread open, closes back down first.
+function foldHead(e) {
+  const t = e.target; if (!(t instanceof Element)) return null;
+  const card = t.closest('.card'), f = card?.querySelector('[data-fold]'); if (!f) return null;
+  if (t.closest('button,input,select,textarea,a') && !t.closest('[data-fold]')) return null;
+  const bottom = Math.max(f.getBoundingClientRect().bottom, card.querySelector('.paytot')?.getBoundingClientRect().bottom || 0);
+  return e.clientY <= bottom + 6 ? f : null;
+}
+document.addEventListener('click', (e) => {
+  const f = foldHead(e); if (!f) return;
+  const k = f.dataset.fold; tap();
+  if (k === 'sales' && S.salesOpen) S.salesOpen = false; else S.fold = { ...(S.fold || {}), [k]: !S.fold?.[k] };
+  render();
+});
 // The refund buttons only redraw the list.
 function wireSales() {
   const card = document.querySelector('.salesfind');
   if (card) card.onclick = (e) => {
-    if (e.target.closest('#sfClose')) { tap(); S.salesOpen = false; return render(); }
-    if (S.salesOpen || e.target.closest('input,button')) return;
+    if (S.salesOpen || foldHead(e) || e.target.closest('input,button')) return;
     tap(); S.salesOpen = true; render();
   };
   const box = document.getElementById('saleRes');
@@ -748,11 +762,15 @@ const unsetAmt = (p) => !p.paid_at && !p.amount_cents && !p.amount_set;
 function payRows(m) {
   const rank = (r) => (/^(dj|artist)/i.test(r || '') ? 0 : /^door/i.test(r || '') ? 1 : 2), order = m.order || [];
   const at = (name, fallback) => { const k = order.indexOf(String(name).toLowerCase()); return k < 0 ? fallback : k; };
+  // Lief swiped this row left: a red delete circle stands in for its $ and pay circles until it's tapped or she taps away.
+  const del = (key) => `<button class="btn delgo" data-pdel="${key}">Delete</button>`;
+  const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : money(p.amount_cents)}</button>
+          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
-    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
-          <button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : money(p.amount_cents)}</button>
-          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
-    ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"><div class="n"><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div><button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button></div>` })),
+    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+          ${S.payDel === p.id ? del(p.id) : payBtns(p)}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
+    // A role nobody is on yet (open) shows as the role; tapping its name picks who.
+    ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"${x.open ? '' : ` data-pdk="s:${i}"`}><div class="n"${x.open ? ` data-vopen="${i}"` : ''}><b>${esc(roleName(x.name))}</b><small>${esc(roleName(x.role))}</small></div>${S.payDel === 's:' + i ? del('s:' + i) : `<button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button>`}</div>` })),
   ];
   return rows.sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.h).join('');
 }
@@ -963,7 +981,6 @@ function wire() {
     paySave('payout/' + S.eventId + '/djs', cleared ? { clear: true } : { amount_cents: c }, () => artistsNow((p) => { p.amount_cents = cleared ? 0 : c; p.amount_set = cleared ? 0 : 1; }));
   }, '', true));
   on('#payDjs', (b, e) => { e.stopPropagation(); tog('all'); });
-  on('[data-fold]', (b) => { S.fold = { ...(S.fold || {}), [b.dataset.fold]: !S.fold?.[b.dataset.fold] }; render(); });
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
   on('[data-ts]', (b) => { S.tsOpen = S.tsOpen === b.dataset.ts ? null : b.dataset.ts; render(); });
@@ -1005,6 +1022,20 @@ function wire() {
     el.onpointercancel = el.onpointerleave = () => { down = false; clearTimeout(timer); };
     el.onpointerup = (e) => { clearTimeout(timer); if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
     el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
+  // Payouts: Lief swipes a row left for its delete circle; tapping it takes that person off tonight's payouts.
+  if (canBook()) document.querySelectorAll('.row.pay[data-pdk]').forEach((row) => {
+    let x0 = 0, y0 = 0;
+    row.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+    row.addEventListener('pointerup', (e) => { if (e.clientX - x0 < -60 && Math.abs(e.clientY - y0) < 40) { tap(); S.payOpen = null; S.payDel = row.dataset.pdk; render(); } });
+  });
+  on('[data-pdel]', async (b) => {
+    const k = b.dataset.pdel; S.payDel = null;
+    const body = k.startsWith('s:') ? { name: S.money.suggest[+k.slice(2)]?.name } : { id: k };
+    if (k.startsWith('s:')) S.money.suggest = S.money.suggest.filter((_, i) => i !== +k.slice(2)); else S.money.payouts = S.money.payouts.filter((p) => p.id !== k);
+    render();
+    try { const j = await api('payout/' + S.eventId + '/hide', body); if (j.error) throw new Error(j.error); S.money = j; render(); } catch (e) { toast(e.message, true); loadTab(); }
+  });
+  on('[data-vopen]', (b) => { const x = S.money.suggest[+b.dataset.vopen]; personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); });
   // Lief only: swipe a name left to bring up its delete circle. Tapping that circle takes the name off tonight's list.
   if (canBook()) document.querySelectorAll('.glrow').forEach((row) => {
     let x0 = 0, y0 = 0;
@@ -2032,8 +2063,8 @@ document.addEventListener('keydown', (e) => {
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (!S.delAsk || (e.target instanceof Element && e.target.closest('[data-gdel]'))) return;
-  e.stopPropagation(); e.preventDefault(); S.delAsk = null; delSwallow = Date.now() + 800; render();
+  if (!(S.delAsk || S.payDel) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel]'))) return;
+  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; delSwallow = Date.now() + 800; render();
 }, true);
 ['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') delSwallow = 0; } }, true));
 document.addEventListener('click', (e) => {

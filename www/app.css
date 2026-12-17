@@ -623,7 +623,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .page.money>.salesfind.open,.page.sales .salesfind.open{cursor:default;height:max-content;min-height:max-content;align-self:start}
 html .page .salesfind.open #saleRes{flex:none;max-height:none;height:auto;overflow:visible}
 @media (min-width:761px){.page.money:has(>.salesfind.open){grid-template-rows:auto auto auto}.page.money:has(>.salesfind.open)>.payouts{max-height:none;overflow:visible;min-height:auto}}
-.salesfind.open #sfClose{width:66px;height:66px;border-radius:50%;flex:none;order:3;padding:0}
+
 /* Approved screen: have fun is a circle. */
 .custscreen.welcome .btn{width:132px;height:132px;max-width:none;border-radius:50%;padding:8px;font-size:19px;margin:26px auto 0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal}
 
@@ -796,3 +796,5 @@ html .tile .shade.onflyer .pr b{display:block;font-weight:700}
 /* Two (or more) people on a role: Assign stays on the same line, to the right. The crew column is a little wider for it. */@media (min-width:901px){.page.lineup3{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr)}}.rolerow .rname{width:84px}.rolerow .rppl{flex-wrap:nowrap;gap:6px;min-width:0}.rolerow .rwho{width:62px;height:62px;flex:none;font-size:12px}.rolerow .btn[data-assignrole]{flex:none;margin-left:auto}
 .glrow .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important}html:not(.dark) .glrow .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
 .glrow{touch-action:pan-y}
+.tsdetail>p{column-span:all;margin:0}
+.row.pay .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important;margin-left:auto}html:not(.dark) .row.pay .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}.row.pay[data-pdk]{touch-action:pan-y}[data-vopen]{cursor:pointer}
