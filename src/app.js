@@ -1521,11 +1521,13 @@ async function itemsSheet() {
     v.querySelector('[data-x]').onclick = done;
     v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null); };
     const draw = () => {
-      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${short(p.price_cents)} · ${p.category === 'snacks' ? 'snack' : 'drink'}</small></span></button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
+      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${p.category === 'snacks' ? 'snack' : 'drink'}</small></span></button><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
       v.querySelectorAll('[data-it]').forEach((b) => b.onclick = async () => {
         tap(); const p = list.find((x) => x.id === b.dataset.it); p.active = !p.active; draw();
         try { await api('item', { id: p.id, active: p.active }); } catch (e) { p.active = !p.active; draw(); toast(e.message, true); }
       });
+      // The price circle sets a new price right there.
+      v.querySelectorAll('[data-ipr]').forEach((b) => b.onclick = () => { tap(); const p = list.find((x) => x.id === b.dataset.ipr); amountSheet('Price of ' + p.name, p.price_cents, async (c, s) => { if (!s.querySelector('#as').value.trim()) return; list = (await api('item', { id: p.id, price_cents: c })).items; draw(); }); });
       v.querySelectorAll('[data-ie]').forEach((b) => b.onclick = () => { close(); itemSheet(list.find((x) => x.id === b.dataset.ie)); });
     };
     draw();
