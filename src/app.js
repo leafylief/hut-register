@@ -155,8 +155,8 @@ async function act(i, run) {
   Object.assign(S, keep); document.body.classList.remove('demoing');
   if (S.tipsOpen) render();
 }
-async function demo() {
-  const run = ++demoRun, list = tipsNow().map((_, i) => i);
+async function demo(only) {
+  const run = ++demoRun, list = only != null ? [only] : tipsNow().map((_, i) => i);
   for (const i of list) { if (run !== demoRun || !S.tipsOpen) return; await act(i, run); await new Promise((r) => setTimeout(r, 900)); }
 }
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
@@ -197,7 +197,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      ${S.tipsOpen ? '<button id="demoBtn" class="tipsbtn" aria-label="Show how">demo</button>' : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${S.tipsOpen ? `<button id="demoBtn" class="tipsbtn${S.demoMenu ? ' on' : ''}" aria-label="Show how">demo</button>` : ''}${S.tipsOpen && S.demoMenu ? `<div class="demomenu">${tipsNow().map((x, i) => (x.a ? `<button data-demoi="${i}">${esc(x.t)}</button>` : '')).join('')}<button data-demoi="all" class="all">play them all</button></div>` : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -959,9 +959,11 @@ function wire() {
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
-  on('#tipsBtn', (b, e) => { e.stopPropagation(); demoRun++; S.tipsOpen = !S.tipsOpen; render(); });
+  on('#tipsBtn', (b, e) => { e.stopPropagation(); demoRun++; S.tipsOpen = !S.tipsOpen; S.demoMenu = false; render(); });
   // Demo (shown while tooltips are on) acts each one out.
-  on('#demoBtn', (b, e) => { e.stopPropagation(); demo(); });
+  on('#demoBtn', (b, e) => { e.stopPropagation(); S.demoMenu = !S.demoMenu; render(); });
+  // Pick one action to watch, or play them all.
+  on('[data-demoi]', (b, e) => { e.stopPropagation(); const k = b.dataset.demoi; S.demoMenu = false; render(); setTimeout(() => demo(k === 'all' ? null : +k), 150); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
@@ -2100,9 +2102,9 @@ document.addEventListener('keydown', (e) => {
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,#demoBtn,.tipspanel'))) return;
+  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,#demoBtn,.tipspanel,.demomenu'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
-  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) { S.tipsOpen = false; demoRun++; } delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
+  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) { S.tipsOpen = false; S.demoMenu = false; demoRun++; } delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
 let swallowDraw = 0;
 ['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') { delSwallow = 0; clearTimeout(swallowDraw); render(); } } }, true));
