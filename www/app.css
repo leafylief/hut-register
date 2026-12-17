@@ -710,7 +710,7 @@ html .page.money>.payouts .toggle.paybtn.open{color:var(--on)}
 /* Cash page: a box folds down to its title when the title is tapped; its neighbor takes the room */
 .page.money [data-fold]{cursor:pointer}.page.money [data-fold]::after{content:'–';float:right;margin-left:12px;color:var(--muted);font-weight:400}.page.money .shut [data-fold]::after{content:'+'}
 .page.money>.card.shut>*:not(h2):not(.hrow):not(.sftop),.page.money>.card.shut .sftop>*:not(h2),.page.money>.card.shut .hrow>*:not(h2){display:none}.page.money>.card.shut{align-self:start;overflow:hidden}.page.money>.card.shut h2{margin:0}
-@media (min-width:761px){.page.money>.tsales.shut{grid-row:2}.page.money:has(>.payouts.shut)>.salesfind{grid-row:1/4;margin-top:70px}.page.money>.salesfind.shut{align-self:end}.page.money:has(>.salesfind.shut)>.payouts{grid-row:1/4;margin-bottom:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.salesfind{grid-row:1;align-self:start;margin-top:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.payouts{margin-bottom:0}}
+@media (min-width:761px){.page.money>.tsales.shut{grid-row:2}.page.money:has(>.payouts.shut)>.salesfind{grid-row:1/4;margin-top:70px}.page.money>.salesfind.shut{align-self:start}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.salesfind{grid-row:1;align-self:start;margin-top:70px}.page.money:has(>.payouts.shut):has(>.salesfind.shut)>.payouts{margin-bottom:0}}
 /* A guest list link shown as a QR code, on white so any phone camera reads it in every look */
 /* Guest list: search and add sit at the top of the Guests column */.glcols{margin-top:0}
 /* Guest list columns: the column titles are bold, the names are regular */
@@ -807,3 +807,5 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 /* Tooltips read clearly: the screen darkens behind them, rings are bright, bubbles are solid in the theme color */.tiplayer::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,.5)}.tiplayer .tipring{border:3px solid var(--tx);box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 18px var(--tx)}.tiplayer .tipring~.tipring{box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 18px var(--tx)}.tiplayer .tipbub{background:var(--tx);color:var(--bg);border:0;font-weight:700;font-size:14px;padding:9px 12px;box-shadow:0 6px 18px rgba(0,0,0,.6)}
 /* While a demo plays the tooltips step aside: only the finger and the real screen show */body.demoing .tiplayer{display:none}#tipfingers{position:fixed;inset:0;z-index:80;pointer-events:none}
+@media (min-width:761px){.page.money:has(>.salesfind.shut)>.tsales:not(.shut){grid-row:2/4}}
+@media (min-width:761px) and (orientation:landscape){.page.money:has(>.salesfind.shut)>.payouts:not(.shut){max-height:calc(100dvh - 212px - 80px)}}
