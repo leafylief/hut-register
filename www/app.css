@@ -797,6 +797,6 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .glrow{touch-action:pan-y}
 .row.pay .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important;margin-left:auto}html:not(.dark) .row.pay .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}.row.pay[data-pdk]{touch-action:pan-y}[data-vopen]{cursor:pointer}
 
-/* Line up crew rows: slim, with small name and assign circles */.rolerow{padding:4px 0;min-height:0}.rolerow .btn[data-assignrole]{width:42px;height:42px;font-size:11px}.page .rolerow .rwho{width:44px;height:44px;padding:0;font-size:12px}
+/* Line up crew rows: slim, with small name and assign circles */.rolerow{padding:5px 0;min-height:0}.rolerow .btn[data-assignrole]{width:48px;height:48px;font-size:12px}.page .rolerow .rwho{width:44px;height:44px;padding:0;font-size:12px}
 /* Each role reads as its name, with the people on it underneath; assign sits on the right */.rolerow .rleft{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.rolerow .rleft .rname{width:auto;max-width:100%;min-width:0}.rolerow .rleft .rppl{flex-wrap:wrap;gap:6px}.rolerow>[data-assignrole]{margin-left:auto}
 .page .rolerow .rleft .rwho{width:auto;height:auto;border-radius:0;padding:2px 0;font-size:14px;white-space:nowrap}.rolerow .rleft .rppl{column-gap:14px;row-gap:2px}
