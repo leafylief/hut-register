@@ -282,15 +282,17 @@ function addRoleSheet() {
 // Opened from a name, the pick replaces that person; "no one" clears them.
 // Settings: add a name to the people who work the door.
 function doorAddSheet() {
-  // Only the people who work the door are offered here (Nina, Sheldon, Mitch); anyone else is typed in.
-  const have = peopleFor('Door').map((n) => n.toLowerCase()), first = (n) => String(n).toLowerCase().split(' ')[0];
-  const pool = [...offered(), 'Nina', 'Sheldon McClenton', 'Mitch Gustin'];
-  const names = ['nina', 'sheldon', 'mitch'].map((f) => pool.find((n) => n && first(n) === f)).filter((n) => n && !have.some((h) => first(h) === first(n)));
-  sheet(`<h2>Add to the door</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>
-    <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">`, (v, close) => {
-    const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); } catch (e) { toast(e.message, true); } };
-    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); add(b.dataset.an); });
-    const o = v.querySelector('#arO'); o.onkeydown = (e) => { if (e.key === 'Enter' && o.value.trim()) add(o.value.trim()); };
+  // Everyone already on the door, then a line to add someone new. With PINs on, tapping a name puts the PIN pad up
+  // so that person can sign in; with PINs off it just marks them as the one on the door.
+  const names = peopleFor('Door');
+  sheet(`<h2>The door</h2><div class="prow">${names.map((n) => `<button class="chip big${n === S.flyerBy ? ' on' : ''}" data-an="${esc(n)}"${lookOf(n)}>${esc(firstOf(n))}</button>`).join('')}</div>
+    <input id="arO" placeholder="New person" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
+    const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); toast(`${firstOf(n)} is on the door list`); } catch (e) { toast(e.message, true); } };
+    v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => { tap(); close(); if (S.pinOn) return b.dataset.an === S.flyerBy ? null : lock(); S.flyerBy = b.dataset.an; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
+    const o = v.querySelector('#arO'), go = () => (o.value.trim() ? add(o.value.trim()) : toast('Type a name', true));
+    o.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    v.querySelector('[data-ok]').onclick = () => { tap(); go(); }; v.querySelector('[data-x]').onclick = close;
   });
 }
 function assignCrew(role, was = '') {
@@ -444,7 +446,7 @@ function bookFor() {
   return `<div class="card bookfor"><div class="hrow"><h3>Book for</h3>${c ? '<button class="btn o sm" id="bfClear" style="margin-left:auto">Change</button>' : ''}</div>
     ${c ? `<div class="bfwho"><b>${esc(c.name || c.phone || c.email)}</b><small>${esc([c.phone, c.email].filter(Boolean).join(' · '))}${c.balance != null ? ` · ${c.balance} token${c.balance === 1 ? '' : 's'}` : ''}</small></div>`
     : `<input id="bfq" class="search" placeholder="Search name, phone or email" autocomplete="off" style="width:100%"><div id="bfres"></div>
-      <div class="bfnew"><input id="bfn" placeholder="Name"><input id="bfp" placeholder="Phone" inputmode="tel"><input id="bfe" placeholder="Email" inputmode="email"><button class="chip" id="bfk">in the know</button><button class="btn main" id="bfAdd">Add</button></div>`}</div>`;
+      <div class="bfnew"><input id="bfn" placeholder="Name"><input id="bfp" placeholder="Phone" data-num="tel" inputmode="none"><input id="bfe" placeholder="Email" inputmode="email"><button class="chip" id="bfk">in the know</button><button class="btn main" id="bfAdd">Add</button></div>`}</div>`;
 }
 function wireBookFor() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
@@ -589,7 +591,7 @@ const VIEWS = {
       ${S.info?.etiquette?.length ? `<div class="card wetq"><h3>Dance floor etiquette</h3><ul class="etq">${S.info.etiquette.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
       <div class="card wtext">${esc(w).replace(/\n/g, '<br>')}</div>
       <div class="card"><label>Full name</label><input id="wn" autocomplete="off">
-        <div style="display:flex;gap:8px"><div style="flex:1"><label>Phone</label><input id="wp" inputmode="tel" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
+        <div style="display:flex;gap:8px"><div style="flex:1"><label>Phone</label><input id="wp" data-num="tel" inputmode="none" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
         <label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:16px;color:var(--ink)"><input type="checkbox" id="wa" style="width:26px;height:26px;flex:none"> I have read this waiver and agree to it.</label>
         <label>Sign here</label><canvas id="wsig" class="sigpad"></canvas>
         <div class="acts"><button class="btn o" id="wclear">Clear</button><button class="btn main" id="wsign">Sign</button></div></div></div>`;
@@ -605,7 +607,7 @@ const VIEWS = {
         ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
         <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div>
-        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
+        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
@@ -1002,7 +1004,7 @@ function addItem(pid) {
   if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
-    <label>Amount</label><input id="amt" inputmode="decimal" value="${(it.price_cents / 100).toFixed(2)}">
+    <label>Amount</label><input id="amt" data-num="decimal" inputmode="none" value="${(it.price_cents / 100).toFixed(2)}">
     <div class="keys" style="grid-template-columns:repeat(4,1fr)">${[it.price_cents, Math.round((it.price_cents + it.max_cents) / 200) * 100, it.max_cents].map((c) => `<button data-q="${c}">${money(c)}</button>`).join('')}</div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => (v.querySelector('#amt').value = (b.dataset.q / 100).toFixed(2)));
@@ -1085,7 +1087,7 @@ function customDiscount(after) {
   let type = S.discount?.id === 'custom' ? S.discount.type : 'pct';
   sheet(`<h2>Custom discount</h2>
     <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
-    <input id="cdv" inputmode="decimal" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
+    <input id="cdv" data-num="decimal" inputmode="none" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Apply</button></div>`, (v, close) => {
     const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
     v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
@@ -1154,8 +1156,8 @@ function textSheet(title, hint, value, placeholder, save, locked) {
 }
 // split: also offer the amount as a percent of the show's ticket sales (payout amounts only).
 function amountSheet(title, cents, save, extra = '', split = false) {
-  sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" inputmode="decimal" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${split ? `<div class="assplit" hidden><span>% of $</span><input id="asb" inputmode="decimal" placeholder="0.00"><b id="asn"></b></div>` : ''}${extra}
-    <div class="acts">${split ? '<button class="btn bad" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
+  sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${split ? `<div class="assplit" hidden><span>% of $</span><input id="asb" data-num="decimal" inputmode="none" placeholder="0.00"><b id="asn"></b></div>` : ''}${extra}
+    <div class="acts">${split ? '<button class="btn o redclear" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
     const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v); close(); } catch (e) { toast(e.message, true); } };
@@ -1243,7 +1245,7 @@ function customerSheet(note, then, strict) {
   sheet(`<h2>Customer</h2>${note ? `<p style="color:var(--muted);margin:0">${esc(note)}</p>` : ''}
     <label>Search people</label><input id="cq" placeholder="Name, phone or email" autocomplete="off"><div id="cres"></div>
     <div class="grp" style="margin-top:14px">Or add someone new</div>
-    <label>Name</label><input id="cn"><label>Phone</label><input id="cp" inputmode="tel"><label>Email</label><input id="ce" inputmode="email">
+    <label>Name</label><input id="cn"><label>Phone</label><input id="cp" data-num="tel" inputmode="none"><label>Email</label><input id="ce" inputmode="email">
     <button class="chip" id="ck" style="margin-top:12px">in the know</button>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Use</button></div>`, (v, close) => {
     let t; const q = v.querySelector('#cq');
@@ -1650,7 +1652,7 @@ function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
   sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option><option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
-    <label>Plus ones</label><input id="gpl" type="number" min="0" max="20" value="0"><label>Phone (optional)</label><input id="gph" inputmode="tel">
+    <label>Plus ones</label><input id="gpl" data-num="int" inputmode="none" maxlength="2" value="0"><label>Phone (optional)</label><input id="gph" data-num="tel" inputmode="none">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     const gg = v.querySelector('#gg'); gg.onchange = () => { v.querySelector('#gpw').style.display = gg.value === 'tickets' ? '' : 'none'; };
@@ -1798,6 +1800,30 @@ async function freshCheck() {
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
 }
+// Number pad. Any field that takes a number (an amount, a count, a phone number) is marked data-num and never brings
+// up the tablet's keyboard. Tapping it drops this pad in right under the field; tapping anywhere else puts it away.
+// It types at the end of the field and tells the field it changed, so everything that listens to typing still works.
+let numFor = null;
+const numPad = document.createElement('div'); numPad.className = 'numpad';
+function numOpen(i) {
+  if (numFor === i && numPad.isConnected) return;
+  numFor = i; const mode = i.dataset.num;
+  numPad.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, mode === 'decimal' ? '.' : '', 0, '⌫'].map((k) => (k === '' ? '<span></span>' : `<button type="button" data-nk="${k}">${k}</button>`)).join('');
+  (i.closest('.assplit') || i).insertAdjacentElement('afterend', numPad);
+}
+function numClose() { numFor = null; numPad.remove(); }
+numPad.addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the cursor
+numPad.addEventListener('click', (e) => {
+  const k = e.target.dataset?.nk, i = numFor; if (k == null || !i) return;
+  tap(); let v = i.value; const mode = i.dataset.num;
+  if (k === '⌫') v = v.slice(0, -1);
+  else if (k === '.') { if (!v.includes('.')) v = (v || '0') + '.'; }
+  else if (mode === 'decimal' ? !/\.\d\d$/.test(v) && v.replace('.', '').length < 7 : v.length < (mode === 'tel' ? 15 : Number(i.maxLength) > 0 ? i.maxLength : 4)) v = mode !== 'tel' && v === '0' ? k : v + k;
+  i.value = v; i.dispatchEvent(new Event('input', { bubbles: true }));
+});
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); else if (!numPad.contains(e.target)) numClose(); });
+document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-num]')) numOpen(e.target); }); // a tap on a field that already has the cursor
+document.addEventListener('pointerdown', (e) => { if (numFor && e.target !== numFor && !numPad.contains(e.target)) numClose(); }, true);
 // Keyboard: Enter does what the main button on screen does (save, set, add, apply, confirm), and a PIN pad takes
 // typed digits, backspace and Enter. A field that already handles Enter itself is left alone.
 document.addEventListener('keydown', (e) => {

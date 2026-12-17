@@ -650,18 +650,18 @@ html .ctipline button:not(.on),html .ctipline .tipfill,html .cdisc .chip:not(.on
 .page.money>.payouts .toggle.on.ask{background:var(--bad);border-color:var(--bad);font-size:10px}
 /* Dark looks: clear, cash and charge read brighter, same weight, whether or not there's a sale yet */
 html.dark .cart .pay .btn[disabled]{opacity:.85}
-html.dark .cart .pay .btn.redclear{color:#ff9bb3!important;border-color:#ff7a9a!important}
+html.dark .btn.redclear{color:#ff9bb3!important;border-color:#ff7a9a!important}
 html.dark .cart .pay #cash{color:#8fe3bb!important;border-color:#5fd3a6}
 html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{color:#9cc4ff!important;border-color:#6fa8ff}
 /* Settings, connections: four circles fit one row so the reader and its battery stay in view */
 .gear .gconn .gbtns{gap:6px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:78px;height:78px;font-size:12px;padding:4px}
 /* Light looks: clear, cash and charge stay outlined, in deeper colors so they read on a pale panel */
 html:not(.dark) .cart .pay .btn[disabled]{opacity:.9}
-html:not(.dark) .cart .pay .btn.redclear{color:#b0304f!important;border-color:#b0304f!important}
+html:not(.dark) .btn.redclear{color:#b0304f!important;border-color:#b0304f!important}
 html:not(.dark) .cart .pay #cash{color:#1b7350!important;border-color:#1b7350}
 html:not(.dark) .cart .pay #charge:not([disabled]),html:not(.dark) .cart .pay #charge[disabled]{color:#2647a8!important;border-color:#2647a8;background:#eef3fe!important}
 /* Dark looks: the same three circles are filled, clear a deep red, cash a deep green, charge a deep blue */
-html.dark .cart .pay .btn.redclear{background:#451722!important}html.dark .cart .pay #cash{background:#173d2b!important}
+html.dark .btn.redclear{background:#451722!important}html.dark .cart .pay #cash{background:#173d2b!important}
 html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{background:#1b2545!important}
 /* Ticket page, show column: the tiles give up height before the past shows circle is pushed off the bottom */
 @media (min-width:761px){.stage>.grid.narrow.tcol{display:flex;flex-direction:column}.tcol .tile{flex:0 1 auto;min-height:120px;width:100%}.tcol .pastbtn2{margin:10px auto 6px!important}}
@@ -766,3 +766,5 @@ html .cipage .cicols .card{padding:10px 12px}html .cipage .cicols .card input{pa
 .whoc{display:flex;justify-content:center}.whoc .chip{width:84px;height:84px;border-radius:50%;padding:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;cursor:default}.lockrow{justify-content:center;gap:8px}.lockrow .chip{width:64px;height:64px;border-radius:50%;padding:2px;font-size:12px;display:flex;align-items:center;justify-content:center}
 html .foldsum{display:none!important}html .shut .foldsum{display:inline!important;font-family:Montserrat,system-ui,sans-serif!important;font-weight:400!important;font-size:14px!important;color:var(--muted)!important;margin-left:14px;letter-spacing:0;text-transform:none}
 .trow{display:flex;gap:10px;align-items:center}.trow input{flex:1;min-width:0;background:var(--field);color:var(--ink)}.trow span{color:var(--muted)}
+.numpad{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:12px auto 6px;flex-basis:100%}.numpad button{width:64px;height:64px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--tx);font:inherit;font-size:22px;font-weight:600;padding:0}.numpad button:active{opacity:.6}
+html .page.money>.payouts .toggle.on:not(.ask){color:#5fd3a6!important;border-color:#5fd3a6!important;background:transparent!important}html.dark .page.money>.payouts .toggle.on:not(.ask){color:#8fe3bb!important;background:#173d2b!important}html:not(.dark) .page.money>.payouts .toggle.on:not(.ask){color:#1b7350!important;border-color:#1b7350!important}
