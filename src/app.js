@@ -172,7 +172,7 @@ async function myNewPin() {
   }
 }
 // First PIN, from the sign in pad or Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
-async function claimPin(after, who = '') {
+async function claimPin(after) {
   let names = [];
   try { names = (await api('pin/names', {})).names; } catch (e) { return toast(e.message, true); }
   if (!names.length) return toast('Everyone on the door list has a PIN. The master PIN can reset one here.', true);
@@ -183,16 +183,8 @@ async function claimPin(after, who = '') {
     });
     v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
   });
-  // Tapped a name that has no PIN yet: ask just that person, and offer to set the PIN.
-  const askName = () => new Promise((ok) => {
-    const v = sheet(`<h2 style="text-align:center">Are you ${esc(firstOf(who, names))}?</h2><div class="acts"><button class="btn o" data-back>Back</button><button class="btn main" data-ok>Set PIN</button></div>`, (v, close) => {
-      v.querySelector('[data-ok]').onclick = () => { tap(); close(); ok(who); };
-      v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(null); };
-    });
-    v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
-  });
   for (;;) {
-    const name = await (who && names.includes(who) ? askName() : pickName()); if (!name) return;
+    const name = await pickName(); if (!name) return;
     for (;;) {
       const a = await askPin('Pick a 4 digit PIN', true); if (a == null) return; if (a === BACK) break;
       if (!/^\d{4}$/.test(a)) { toast('A PIN is 4 digits', true); continue; }
@@ -212,7 +204,7 @@ function pinPad(host, done) {
       <img src="img/requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : !S.token ? '<button class="pcirc" id="firstPin">First time</button>' : ''}
+      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : '<button class="pcirc" id="firstPin">First time</button>'}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
     // First time: pick your name from the door list and choose your own PIN, right from the sign in pad.
     // Tapping the red circle clears it, which brings "first time" back.
@@ -599,9 +591,9 @@ const VIEWS = {
     const n = S.net || {};
     return `<div class="page gear"><h2>Settings</h2>
       <div class="card gdoor"><div class="grp">Working the door</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>
-        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>. Cash counts and payouts are marked with this name.` : 'Tap your name.'}</p>
-        <div class="gbtns"><button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button><button class="btn o" id="lockNow">Lock</button>' : ''}</div></div>
+        ${S.pinOn ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
+        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>. Cash counts and payouts are marked with this name.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
+        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div></div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
@@ -610,7 +602,7 @@ const VIEWS = {
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
       <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}</div>
-      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div>${!classMode() && S.eventId ? '<div class="gbtns"><button class="btn o" id="clearNight">Master clear</button></div>' : ''}</div>
+      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div>${!classMode() && S.eventId && /^lief\b/i.test(myName()) ? '<div class="gbtns"><button class="btn o" id="clearNight">Master clear</button></div>' : ''}</div>
 </div>`;
   },
 };
@@ -780,20 +772,9 @@ function wire() {
   on('[data-mode]', (b) => { if (classOnly()) return; S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
   // Working the door: with PINs on, switching to another person takes that person's own PIN.
-  on('[data-door]', async (b) => {
-    const nm = b.dataset.door;
-    if (!S.pinOn) { S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); return render(); }
-    if (nm === S.flyerBy) return;
-    let fresh = []; try { fresh = (await api('pin/names', {})).names; } catch {}
-    if (fresh.includes(nm)) return claimPin(render, nm);
-    const pin = await askPin(`${firstOf(nm)}'s PIN`); if (!pin) return;
-    try {
-      const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Requiem did not answer');
-      if (j.name !== nm) throw new Error(`That isn't ${firstOf(nm)}'s PIN`);
-      await signedIn(j); render();
-    } catch (e) { toast(e.message, true); }
-  });
+  // With PINs off, tapping a name says who is on the door. With PINs on there are no names here: "switch person"
+  // puts the PIN pad up and whoever types their PIN (or sets one with "first time") is the one signed in.
+  on('[data-door]', async (b) => { const nm = b.dataset.door; S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
   on('#pingNow', () => checkNet());
   on('#reloadApp', reloadApp);
   on('[data-class]', (b) => { S.classFor = b.dataset.class; S.classOpt = 'one'; render(); });
@@ -984,7 +965,8 @@ function wire() {
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#refresh', async () => { try { await loadCatalog(); toast('Items refreshed'); } catch (e) { toast(e.message, true); } });
   on('#lockNow', lock);
-  // Master clear: one step, no pop up before it. The PIN pad itself says what goes and for which show, and only the master PIN does it.
+  // Master clear: Lief only (the button shows only for her and the back end checks it), one step, no pop up before it.
+  // The PIN pad itself says what goes and for which show, and only the master PIN does it.
   on('#clearNight', async () => {
     const ev = (S.catalog?.events || []).find((e) => e.id === S.eventId);
     const master = await askPin('Master clear', null, `<b>${esc(ev?.title || 'This show')}</b><br>Wipes check ins, payouts and the cash drawer. Sales, refunds and the guest list names stay. Enter the master PIN.`);
@@ -1895,7 +1877,7 @@ function softList() {
   const id = (el) => el.dataset.gin || el.dataset.gundo || el.dataset.bin || el.dataset.bout || el.dataset.gplus + ':' + el.dataset.pi;
   for (const sel of ['.tapin', '.plusbtn']) {
     const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)];
-    if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return render();
+    if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return Date.now() - lastTouch > 2500 ? render() : undefined;
     a.forEach((x, i) => b[i].classList.toggle('isin', x.classList.contains('isin')));
   }
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
@@ -1931,6 +1913,15 @@ document.addEventListener('touchend', async () => {
   try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
   setTimeout(away, 200);
 });
+// The app keeps itself current while it sits open. The guest list catches up every 15 seconds (other tablets' check
+// ins, new ticket buyers, names added from a phone) by updating marks and counts in place, so nothing moves under a
+// finger. Every 5 minutes, when nobody has touched the screen for a bit and no sale is open, it also looks for new
+// shows and prices and for a newer version of the app.
+let lastTouch = 0;
+document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
+const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+setInterval(() => { if (calm() && S.tab === 'list' && !quickN) loadGuests(true).catch(() => {}); }, 15000);
+setInterval(async () => { if (!calm() || S.cart.length || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
 async function loadTab() {
   try {
     if (S.tab === 'gear') readBattery();
