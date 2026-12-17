@@ -75,18 +75,20 @@ const I = {
 // Tooltips: the little how tos for each screen. With tooltips on, each one sits beside the thing it's about; demo then acts
 // each one out with a finger over the real button (nothing is pressed). l: only Lief sees it. a: the finger's move.
 const TIPS = {
-  sell: [{ s: '.tcol .tile', t: 'Tap a flyer to sell that show', a: 'tap' }, { s: '#fPlus', t: '+ and − set how many tickets', a: 'tap' }, { s: '[data-dchip]', t: 'Tap a discount to add it, tap again to take it off. Set types your own', a: 'tap' }, { s: '#pastBtn2', t: 'Brings back an earlier night', a: 'tap' }, { s: '#clear', t: 'Clear empties the sale', a: 'tap' }, { s: '#charge', t: 'Cash or charge finishes the sale', a: 'tap' }, { s: '.itile[data-add]', t: 'Tap to add. Hold and drag to move it', a: 'drag' }, { s: '#editItems', t: 'Hide, add or reprice drinks and snacks, or send photos from a phone', a: 'tap' }],
-  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it', a: 'tap' }, { s: '[data-pamt],[data-vamt]', t: '$ sets the amount. % sets a percent of ticket money instead', a: 'tap' }, { s: '[data-pp],[data-pv]', t: 'Pay asks how: cash or outvoice. Tap paid to unpay', a: 'tap' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', a: 'swipe', l: 1 }, { s: '#setDjs', t: 'Sets or pays every artist at once', a: 'tap' }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who', a: 'tap' }, { s: '#addPay', t: 'Adds someone who is not on the list', a: 'tap' }, { s: '.salesfind h2', t: 'Tap to spread the sales open. Refunds take a PIN', a: 'tap' }, { s: '[data-dk="count"]', t: 'Count what is in the drawer to check it', a: 'tap' }],
-  list: [{ s: '.gname', t: 'Tap a name to check them in, tap again to undo. Hold for one more plus one', a: 'hold' }, { s: '.plusbtn', t: 'Tap a +1 when they arrive. Hold to take one away', a: 'tap' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', a: 'swipe', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that. Tap again for everything', a: 'tap' }, { s: '#gq', t: 'Type a name, then add, or +1 to add them with a plus one', a: 'tap' }, { s: '[data-qg="friends"]', t: 'Friend or crew: on that list for every show', a: 'tap', l: 1 }, { s: '[data-glv]:nth-child(2)', t: 'Pull down to refresh', a: 'pull' }],
-  show: [{ s: '.setbtn', t: 'Tap an artist to change their set time', a: 'tap' }, { s: '#addSet', t: 'Puts someone on the line up', a: 'tap', l: 1 }, { s: '.rolerow>[data-assignrole]', t: 'Pick who works it. Tap several names for more than one', a: 'tap' }, { s: '#assignBtn', t: 'Adds a role. It stays for every show', a: 'tap' }],
-  vibe: [{ s: '.etq', t: 'What customers see while they pay' }],
-  waiver: [{ s: '#wsig', t: 'They sign here with a finger', a: 'drag' }, { s: '#wclear', t: 'Wipes the signature to start again', a: 'tap' }],
-  gear: [{ s: '[data-theme]', t: 'Themes save to whoever is signed in', a: 'tap' }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN', a: 'tap' }, { s: '#reloadApp', t: 'Pulls in the newest version', a: 'tap' }, { s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', a: 'tap', l: 1 }],
-  buy: [{ s: '.tile', t: 'Tap a class, then 1 class and a date, or a pack', a: 'tap' }],
-  cin: [{ s: '#ciNew', t: 'Registers a walk in', a: 'tap' }],
-  drinks: [{ s: '.itile[data-add]', t: 'Tap to add. Hold and drag to move it', a: 'drag' }],
+  sell: [{ s: '[data-dchip]', t: 'Tap a discount again to take it off', a: 'tap' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it', a: 'drag' }],
+  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it', a: 'tap' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead', a: 'tap' }, { s: '[data-punpay]', t: 'Tap paid to unpay', a: 'tap' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', a: 'swipe', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who', a: 'tap' }, { s: '.salesfind h2', t: 'Tap to spread the sales open', a: 'tap' }],
+  list: [{ s: '.gname', t: 'Hold a name to add a plus one', a: 'hold', c: (el) => el.closest('.glrow')?.insertAdjacentHTML('beforeend', '<span class="plusbtn">+1</span>') }, { s: '.plusbtn', t: 'Hold a +1 to delete it', a: 'hold', c: (el) => { el.style.visibility = 'hidden'; } }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', a: 'swipe', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything', a: 'tap' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it', a: 'tap' }],
+  show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role', a: 'tap' }, { s: '.setbtn', t: 'Tap an artist to change their set time', a: 'tap' }],
+  vibe: [{ s: '.etq', t: 'This is how we do' }],
+  waiver: [],
+  gear: [{ s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', a: 'tap', l: 1 }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN', a: 'tap' }],
+  buy: [],
+  cin: [],
+  drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it', a: 'drag' }],
 };
-const tipsNow = () => (TIPS[S.tab] || []).filter((x) => !x.l || canBook());
+// Pull to refresh works on every screen, so every screen's tooltips end with it.
+const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh', a: 'pull', c: () => { const b = pullBar(); b.classList.remove('rest'); b.style.transform = 'translate(-50%,24px)'; b.classList.add('go'); } };
+const tipsNow = () => [...(TIPS[S.tab] || []), PULL].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
 // Lays the tips beside their buttons. A tip whose button isn't on screen right now goes in the list under the circles.
@@ -107,22 +109,55 @@ function placeTips() {
   });
   if (rest.length) layer.insertAdjacentHTML('beforeend', `<div class="tipspanel"><ul>${rest.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
 }
-// Demo: a finger acts out each tip in turn over the real button. Nothing underneath is pressed.
+// Tooltips describe; demo acts. Demo moves a finger through each action on the real screen, slowly. The tooltips step aside, the action really
+// happens (a panel folds, a box opens, delete comes up) and is then undone. Anything that would save (plus ones,
+// moving a drink, refreshing) is only shown, never sent.
+// A tap at the middle of the button, like a finger (a click with no position would read as a tap on a panel's top).
+const press = (el) => { if (!el) return; const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
+const pickIn = async (n) => { for (const c of [...document.querySelectorAll('.veil .chip:not(.on)')].slice(0, n)) { c.classList.add('on'); await new Promise((r) => setTimeout(r, 500)); } };
+const CONSEQ = {
+  '.gl-friends .glrow, .gl-guests .glrow': (el) => { S.delAsk = el.querySelector('[data-gin],[data-gundo]')?.dataset.gin || el.querySelector('[data-gundo]')?.dataset.gundo; render(); },
+  '[data-glv]': press,
+  '.page.money [data-fold]': press,
+  '.gl-crew [data-fold], .gl-guests [data-fold]': press,
+  '[data-pamt],[data-vamt]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 700)); document.querySelector('.veil [data-pct]')?.click(); },
+  '[data-punpay]': press,
+  '.row.pay[data-pdk]': (el) => { S.payDel = el.dataset.pdk; render(); },
+  '[data-vopen]': press,
+  '.salesfind h2': () => { S.salesOpen = true; render(); },
+  '[data-dchip]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 900)); press(document.querySelector(`[data-dchip="${el.dataset.dchip}"]`)); },
+  '.rolerow>[data-assignrole]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 600)); await pickIn(2); },
+  '.setbtn': press,
+  '[data-rmrole]': press,
+  '[data-ls]': press,
+};
 let demoRun = 0;
+// The finger lives outside the tooltips so it stays put while the screen redraws under it.
+const fingerBox = () => document.getElementById('tipfingers') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tipfingers' }));
+async function act(i, run) {
+  const x = tipsNow()[i], el = x && anchorOf(x); if (!el || !x.a) return;
+  const keep = { fold: S.fold, glView: S.glView, salesOpen: S.salesOpen, unpayAsk: S.unpayAsk, roleAsk: S.roleAsk, delAsk: S.delAsk, payDel: S.payDel, discount: S.discount };
+  document.body.classList.add('demoing');
+  const r = el.getBoundingClientRect(), cx = r.left + Math.min(r.width / 2, 60), cy = r.top + r.height / 2;
+  const f = document.createElement('div'); f.className = 'tipfinger'; f.style.left = cx - 18 + 'px'; f.style.top = cy - 18 + 'px'; fingerBox().appendChild(f);
+  const moves = { tap: [[0, 0, 1], [0, 0, 0.7], [0, 0, 1]], hold: [[0, 0, 1], [0, 0, 1.7], [0, 0, 1.7], [0, 0, 1.7], [0, 0, 1]], swipe: [[0, 0, 1], [0, 0, 1], [-120, 0, 1], [-120, 0, 1]], drag: [[0, 0, 1], [0, 0, 1], [80, 45, 1], [80, 45, 1]], pull: [[0, 0, 1], [0, 0, 1], [0, 120, 1], [0, 120, 1]] }[x.a];
+  const dur = x.a === 'hold' ? 3000 : x.a === 'tap' ? 1500 : 2400;
+  // A dragged drink moves with the finger.
+  const ride = x.a === 'drag' && el.classList.contains('itile') ? el.animate(moves.map(([dx, dy]) => ({ transform: `translate(${dx}px,${dy}px)` })), { duration: dur, easing: 'ease-in-out', fill: 'forwards' }) : null;
+  const anim = f.animate(moves.map(([dx, dy, sc]) => ({ transform: `translate(${dx}px,${dy}px) scale(${sc})` })), { duration: dur, easing: 'ease-in-out' });
+  const doIt = new Promise((res) => setTimeout(async () => { if (run === demoRun) { try { await (x.c || CONSEQ[x.s])?.(el); } catch {} } res(); }, dur * 0.55));
+  await Promise.race([anim.finished.catch(() => {}), new Promise((res) => setTimeout(res, dur + 100))]);
+  f.remove(); await doIt; if (run !== demoRun) return;
+  await new Promise((res) => setTimeout(res, 2200)); ride?.cancel();
+  // Undo: close anything it opened and put every panel back how it was.
+  document.querySelectorAll('.veil').forEach((v) => v.remove()); numClose?.();
+  { const pb = document.getElementById('pullbar'); if (pb) { pb.classList.add('rest'); pb.style.transform = ''; pb.classList.remove('go'); } }
+  Object.assign(S, keep); document.body.classList.remove('demoing');
+  if (S.tipsOpen) render();
+}
 async function demo() {
-  const run = ++demoRun, layer = document.querySelector('.tiplayer'); if (!layer) return;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (const [i, x] of tipsNow().entries()) {
-    if (run !== demoRun || !S.tipsOpen) return;
-    const el = anchorOf(x); if (!el || !x.a) continue;
-    layer.querySelectorAll('[data-ti]').forEach((n) => n.classList.toggle('dim', n.dataset.ti !== String(i)));
-    const r = el.getBoundingClientRect(), cx = r.left + Math.min(r.width / 2, 60), cy = r.top + r.height / 2;
-    const f = document.createElement('div'); f.className = 'tipfinger'; f.style.left = cx - 18 + 'px'; f.style.top = cy - 18 + 'px'; layer.appendChild(f);
-    const moves = { tap: [[0, 0, 1], [0, 0, 0.7], [0, 0, 1]], hold: [[0, 0, 1], [0, 0, 1.6], [0, 0, 1.6], [0, 0, 1]], swipe: [[0, 0, 1], [-110, 0, 1]], drag: [[0, 0, 1], [70, 40, 1]], pull: [[0, 0, 1], [0, 110, 1]] }[x.a];
-    await f.animate(moves.map(([dx, dy, sc]) => ({ transform: `translate(${dx}px,${dy}px) scale(${sc})` })), { duration: x.a === 'hold' ? 1400 : 1000, easing: 'ease-in-out' }).finished.catch(() => {});
-    f.remove(); await wait(350);
-  }
-  if (run === demoRun) layer.querySelectorAll('.dim').forEach((n) => n.classList.remove('dim'));
+  const run = ++demoRun, list = tipsNow().map((_, i) => i);
+  for (const i of list) { if (run !== demoRun || !S.tipsOpen) return; await act(i, run); await new Promise((r) => setTimeout(r, 900)); }
 }
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
@@ -162,7 +197,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="demoBtn" class="tipsbtn" aria-label="Show how">demo</button><button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${S.tipsOpen ? '<button id="demoBtn" class="tipsbtn" aria-label="Show how">demo</button>' : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -925,8 +960,8 @@ function wire() {
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
   on('#tipsBtn', (b, e) => { e.stopPropagation(); demoRun++; S.tipsOpen = !S.tipsOpen; render(); });
-  // Demo turns the tooltips on (if they aren't) and then acts each one out.
-  on('#demoBtn', (b, e) => { e.stopPropagation(); if (!S.tipsOpen) { S.tipsOpen = true; render(); setTimeout(demo, 120); } else demo(); });
+  // Demo (shown while tooltips are on) acts each one out.
+  on('#demoBtn', (b, e) => { e.stopPropagation(); demo(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
