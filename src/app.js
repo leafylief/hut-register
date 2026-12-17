@@ -581,7 +581,7 @@ const VIEWS = {
       </div>
       <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
-        ${djsToPay(m).length > 1 ? `<button class="row pay addrow" id="payDjs"><div class="n"><b>All DJs</b><small>one amount for each of the ${djsToPay(m).length} DJs still to pay</small></div><span class="pamt unset">$</span></button>` : ''}
+        ${djsToPay(m).length > 1 ? `<button class="row pay addrow" id="payDjs"><div class="n"><b>All artists</b><small>one amount for each of the ${djsToPay(m).length} artists still to pay</small></div><span class="pamt unset">$</span></button>` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>Someone else</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
@@ -934,11 +934,11 @@ function wire() {
   });
   on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, sort: 1e6 }); }); }, '', true); });
   on('#addPay', () => personPaySheet());
-  // All DJs: one amount each and one way of paying, for every DJ on the night who isn't paid yet.
+  // All artists: one amount each and one way of paying, for every artist on the night who isn't paid yet.
   on('#payDjs', () => {
     const names = djsToPay(S.money).join(', ');
-    amountSheet('Pay each DJ', null, async (c, v) => {
-      if (!(c > 0)) throw new Error('Type the amount each DJ gets');
+    amountSheet('Pay each artist', null, async (c, v) => {
+      if (!(c > 0)) throw new Error('Type the amount each artist gets');
       S.money = await api('payout/' + S.eventId + '/djs', { amount_cents: c, method: v.querySelector('[data-djm].on').dataset.djm, by: myName() }); render();
     }, `<p class="djnames">${esc(names)}</p><div class="prow djhow"><button class="chip big on" data-djm="cash">Cash</button><button class="chip big" data-djm="square">Outvoice</button></div>`);
     const v = [...document.querySelectorAll('.veil')].pop(), ok = v.querySelector('[data-ok]');
