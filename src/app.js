@@ -72,22 +72,57 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-// Tips: the little how tos for each screen, behind the tips circle top right. Lines marked L show only for Lief.
+// Tooltips: the little how tos for each screen. With tooltips on, each one sits beside the thing it's about; demo then acts
+// each one out with a finger over the real button (nothing is pressed). l: only Lief sees it. a: the finger's move.
 const TIPS = {
-  sell: ['Tap a flyer on the left to sell that show; + and − set how many tickets.', 'Tap a discount to put it on the sale, and tap it again to take it off. Set lets you type your own.', 'Drinks and snacks: tap one to add it. Hold one and drag it to move it.', 'The edit circle hides, adds or reprices drinks and snacks, and takes photos from a phone.', 'Clear empties the sale. Cash or charge finishes it.', 'Past shows brings back an earlier night.'],
-  money: ['Tap the top of any panel to fold it.', 'The $ on a payout sets the amount. % sets a percent of the ticket money instead; its worth shows when you pay.', 'Pay asks how: cash or outvoice. Tap paid to unpay it (it asks first).', 'All artists sets or pays every artist at once.', 'Tap a role with nobody on it to pick who.', 'New person adds someone who is not on the list.', ['L', 'Swipe a payout left to delete it.'], 'Transactions: tap it to spread it open. Refunds take a PIN.'],
-  list: ['Tap a name to check them in. Tap again to undo.', 'Tap a +1 when that plus one arrives.', 'Hold a name to give them one more plus one. Hold a +1 to take one away.', 'Type a name at the bottom and tap add, or +1 to add them with a plus one.', ['L', 'Friend or crew puts the typed name on that list, and it stays for every show.'], ['L', 'Swipe a name left to delete it.'], 'The circles at the top show only ticket sales, who is in, or the guest list. Tap again for everything.', 'Pull down to refresh.', 'Tap the top of a list to fold it.'],
-  show: [['L', 'Add artist puts someone on the line up.'], 'Tap an artist to change their set time.', 'Assign picks who works a role. Tap several names to put more than one on it.', 'Add role adds a role, and it stays for every show.', ['L', 'Roles come off in Settings.']],
-  vibe: ['This is the etiquette customers see while they pay.'],
-  waiver: ['Hand the tablet over: they fill it in and sign with a finger.', 'Clear wipes the signature to start again.'],
-  gear: ['Themes save to whoever is signed in.', 'Ask for a PIN after sets how long before the tablet locks.', 'Refresh app pulls in the newest version.', ['L', 'Tap a role twice to take it off the line up.']],
-  buy: ['Tap a class, then 1 class and a date, or a pack.'],
-  cin: ['Tap a name to check them in for the class.', 'New person registers a walk in.'],
-  drinks: ['Tap a drink to add it. Hold one and drag it to move it.'],
+  sell: [{ s: '.tcol .tile', t: 'Tap a flyer to sell that show', a: 'tap' }, { s: '#fPlus', t: '+ and − set how many tickets', a: 'tap' }, { s: '[data-dchip]', t: 'Tap a discount to add it, tap again to take it off. Set types your own', a: 'tap' }, { s: '#pastBtn2', t: 'Brings back an earlier night', a: 'tap' }, { s: '#clear', t: 'Clear empties the sale', a: 'tap' }, { s: '#charge', t: 'Cash or charge finishes the sale', a: 'tap' }, { s: '.itile[data-add]', t: 'Tap to add. Hold and drag to move it', a: 'drag' }, { s: '#editItems', t: 'Hide, add or reprice drinks and snacks, or send photos from a phone', a: 'tap' }],
+  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it', a: 'tap' }, { s: '[data-pamt],[data-vamt]', t: '$ sets the amount. % sets a percent of ticket money instead', a: 'tap' }, { s: '[data-pp],[data-pv]', t: 'Pay asks how: cash or outvoice. Tap paid to unpay', a: 'tap' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', a: 'swipe', l: 1 }, { s: '#setDjs', t: 'Sets or pays every artist at once', a: 'tap' }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who', a: 'tap' }, { s: '#addPay', t: 'Adds someone who is not on the list', a: 'tap' }, { s: '.salesfind h2', t: 'Tap to spread the sales open. Refunds take a PIN', a: 'tap' }, { s: '[data-dk="count"]', t: 'Count what is in the drawer to check it', a: 'tap' }],
+  list: [{ s: '.gname', t: 'Tap a name to check them in, tap again to undo. Hold for one more plus one', a: 'hold' }, { s: '.plusbtn', t: 'Tap a +1 when they arrive. Hold to take one away', a: 'tap' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', a: 'swipe', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that. Tap again for everything', a: 'tap' }, { s: '#gq', t: 'Type a name, then add, or +1 to add them with a plus one', a: 'tap' }, { s: '[data-qg="friends"]', t: 'Friend or crew: on that list for every show', a: 'tap', l: 1 }, { s: '[data-glv]:nth-child(2)', t: 'Pull down to refresh', a: 'pull' }],
+  show: [{ s: '.setbtn', t: 'Tap an artist to change their set time', a: 'tap' }, { s: '#addSet', t: 'Puts someone on the line up', a: 'tap', l: 1 }, { s: '.rolerow>[data-assignrole]', t: 'Pick who works it. Tap several names for more than one', a: 'tap' }, { s: '#assignBtn', t: 'Adds a role. It stays for every show', a: 'tap' }],
+  vibe: [{ s: '.etq', t: 'What customers see while they pay' }],
+  waiver: [{ s: '#wsig', t: 'They sign here with a finger', a: 'drag' }, { s: '#wclear', t: 'Wipes the signature to start again', a: 'tap' }],
+  gear: [{ s: '[data-theme]', t: 'Themes save to whoever is signed in', a: 'tap' }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN', a: 'tap' }, { s: '#reloadApp', t: 'Pulls in the newest version', a: 'tap' }, { s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', a: 'tap', l: 1 }],
+  buy: [{ s: '.tile', t: 'Tap a class, then 1 class and a date, or a pack', a: 'tap' }],
+  cin: [{ s: '#ciNew', t: 'Registers a walk in', a: 'tap' }],
+  drinks: [{ s: '.itile[data-add]', t: 'Tap to add. Hold and drag to move it', a: 'drag' }],
 };
-function tipsPanel() {
-  const l = (TIPS[S.tab] || []).filter((t) => !Array.isArray(t) || canBook()).map((t) => (Array.isArray(t) ? t[1] : t));
-  return `<div class="tipspanel">${l.length ? `<ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>Nothing to know here.</p>'}</div>`;
+const tipsNow = () => (TIPS[S.tab] || []).filter((x) => !x.l || canBook());
+const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
+// Lays the tips beside their buttons. A tip whose button isn't on screen right now goes in the list under the circles.
+function placeTips() {
+  document.querySelector('.tiplayer')?.remove();
+  if (!S.tipsOpen) return;
+  const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
+  const placed = [], rest = [];
+  tipsNow().forEach((x, i) => {
+    const el = anchorOf(x); if (!el) return rest.push(x.t);
+    const r = el.getBoundingClientRect();
+    layer.insertAdjacentHTML('beforeend', `<div class="tipring" data-ti="${i}" style="left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px"></div><div class="tipbub" data-ti="${i}">${esc(x.t)}</div>`);
+    const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
+    let left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), top = r.bottom + 8, up = false;
+    if (top + h > innerHeight - 70) { top = r.top - h - 8; up = true; }
+    for (let k = 0; k < 12 && placed.some((p) => left < p.r && left + w > p.l && top < p.b && top + h > p.t); k++) top += up ? -(h + 6) : h + 6;
+    b.style.left = left + 'px'; b.style.top = Math.max(60, top) + 'px'; placed.push({ l: left, r: left + w, t: top, b: top + h });
+  });
+  if (rest.length) layer.insertAdjacentHTML('beforeend', `<div class="tipspanel"><ul>${rest.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
+}
+// Demo: a finger acts out each tip in turn over the real button. Nothing underneath is pressed.
+let demoRun = 0;
+async function demo() {
+  const run = ++demoRun, layer = document.querySelector('.tiplayer'); if (!layer) return;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const [i, x] of tipsNow().entries()) {
+    if (run !== demoRun || !S.tipsOpen) return;
+    const el = anchorOf(x); if (!el || !x.a) continue;
+    layer.querySelectorAll('[data-ti]').forEach((n) => n.classList.toggle('dim', n.dataset.ti !== String(i)));
+    const r = el.getBoundingClientRect(), cx = r.left + Math.min(r.width / 2, 60), cy = r.top + r.height / 2;
+    const f = document.createElement('div'); f.className = 'tipfinger'; f.style.left = cx - 18 + 'px'; f.style.top = cy - 18 + 'px'; layer.appendChild(f);
+    const moves = { tap: [[0, 0, 1], [0, 0, 0.7], [0, 0, 1]], hold: [[0, 0, 1], [0, 0, 1.6], [0, 0, 1.6], [0, 0, 1]], swipe: [[0, 0, 1], [-110, 0, 1]], drag: [[0, 0, 1], [70, 40, 1]], pull: [[0, 0, 1], [0, 110, 1]] }[x.a];
+    await f.animate(moves.map(([dx, dy, sc]) => ({ transform: `translate(${dx}px,${dy}px) scale(${sc})` })), { duration: x.a === 'hold' ? 1400 : 1000, easing: 'ease-in-out' }).finished.catch(() => {});
+    f.remove(); await wait(350);
+  }
+  if (run === demoRun) layer.querySelectorAll('.dim').forEach((n) => n.classList.remove('dim'));
 }
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
@@ -127,13 +162,14 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tips for this screen">tips</button>${S.tipsOpen ? tipsPanel() : ''}</div>
+      ${S.tipsOpen ? '<button id="demoBtn" class="tipsbtn" aria-label="Show how">demo</button>' : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
   if (keepS) { const ns = document.getElementById('saleRes'); if (ns) ns.scrollTop = keepS; }
   wire();
   quoteCheck();
+  if (S.tipsOpen) setTimeout(placeTips, 0); else document.querySelector('.tiplayer')?.remove();
 }
 
 // Signed in: keep the sign in, who it is, the tablet's mark, and that person's saved settings.
@@ -659,7 +695,7 @@ const VIEWS = {
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:12px;color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
-      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:6px">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}</div>` : ''}</div>
+      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:6px">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
 </div>`;
   },
 };
@@ -829,7 +865,7 @@ function ticketTotals() {
   // One plain line per count, like the drawer: label on the left, how many and how much on the right.
   const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('Cash', sum('cash'))}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}${box('All ticket sales', all, true)}</div></div>`;
+    <div class="tslist">${box('Cash', sum('cash'))}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}</div></div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 function paidRow(p) {
@@ -888,7 +924,8 @@ function wire() {
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
-  on('#tipsBtn', (b, e) => { e.stopPropagation(); S.tipsOpen = !S.tipsOpen; render(); });
+  on('#tipsBtn', (b, e) => { e.stopPropagation(); demoRun++; S.tipsOpen = !S.tipsOpen; render(); });
+  on('#demoBtn', (b, e) => { e.stopPropagation(); demo(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
@@ -1091,6 +1128,15 @@ function wire() {
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#lockNow', lock);
+  // Add role (Lief only): a box opens under the roles; the new role goes on the line up for every show.
+  on('#roleAdd', (b, e) => { e.stopPropagation(); S.roleAdd = !S.roleAdd; render(); if (S.roleAdd) document.getElementById('roleNew')?.focus(); });
+  const addRoleNow = async () => {
+    const v = document.getElementById('roleNew')?.value.trim(); if (!v) return toast('Type a role', true);
+    const name = v[0].toUpperCase() + v.slice(1);
+    try { S.info = await api('roles', { role: name }); S.roleAdd = false; render(); toast(name + ' is on the roles'); } catch (err) { toast(err.message, true); }
+  };
+  on('#roleSave', (b, e) => { e.stopPropagation(); addRoleNow(); });
+  { const rn = document.getElementById('roleNew'); if (rn) rn.onkeydown = (e) => { if (e.key === 'Enter') addRoleNow(); }; }
   // Roles (Lief only): tap a role and it asks "remove?"; tap again to take it off the line up's crew list.
   on('[data-rmrole]', async (b, e) => {
     e.stopPropagation(); const r = b.dataset.rmrole;
@@ -2019,18 +2065,20 @@ document.addEventListener('keydown', (e) => {
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (!(S.delAsk || S.payDel) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel]'))) return;
-  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; delSwallow = Date.now() + 800; render();
+  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,#demoBtn,.tipspanel'))) return;
+  // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
+  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) { S.tipsOpen = false; demoRun++; } delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
-['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') delSwallow = 0; } }, true));
+let swallowDraw = 0;
+['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') { delSwallow = 0; clearTimeout(swallowDraw); render(); } } }, true));
 document.addEventListener('click', (e) => {
   const t = e.target; if (!(t instanceof Element) || t.closest('.veil,.keys,.lockcover')) return;
   let ch = false;
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
-  if (S.tipsOpen && !t.closest('.tipspanel,#tipsBtn')) { S.tipsOpen = false; ch = true; }
   if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
+  if (S.roleAdd && !t.closest('#roleAdd,.rolein')) { S.roleAdd = false; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
 document.addEventListener('visibilitychange', () => {
