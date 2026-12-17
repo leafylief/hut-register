@@ -245,6 +245,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .plusbtn{border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:15px;background:var(--panel)}
 .plusbtn.isin{background:var(--green);border-color:var(--green);color:var(--on)}
 .glcols .row.glrow{flex-wrap:nowrap}
+.glcols .glrow .plusbtn{width:44px}
 
 .setbtn{width:100%;text-align:left;color:var(--ink);display:flex;align-items:center}.setbtn .ed{margin-left:auto;color:var(--muted);font-size:13px}
 
@@ -422,7 +423,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .page.waiver>.card:not(.wetq):not(.wtext){grid-column:1;grid-row:2/4;align-self:start;margin:0}
 .page.waiver .wetq .etq{font-size:14px}.page.waiver .wetq .etqfoot{font-size:15px;margin-top:8px}
 .page.waiver>.wtext{align-self:stretch;max-height:none}
-.glcols .glrow .plusbtn{width:44px}
+
 /* Flyer fonts (Dance With Me): Anton for the condensed caps headers, Jost for names, Space Mono for the typewriter flyers */
 @font-face{font-family:Anton;src:url(fonts/anton-latin-400-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Jost;font-weight:300;src:url(fonts/jost-latin-300-normal.woff2) format('woff2');font-display:swap}
@@ -795,4 +796,5 @@ html .tile .shade.onflyer .pr b{display:block;font-weight:700}
 .glrow .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important}html:not(.dark) .glrow .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
 .glrow{touch-action:pan-y}
 .row.pay .delgo{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;background:#4a1820!important;color:#ffb3b3!important;border:1px solid #ff8a8a!important;margin-left:auto}html:not(.dark) .row.pay .delgo{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}.row.pay[data-pdk]{touch-action:pan-y}[data-vopen]{cursor:pointer}
-.gl-crew .glrow{padding:0;align-items:center}.gl-crew .glrow .gname{padding:2px 8px;font-size:15px}.glcols .gl-crew .glrow .plusbtn{width:26px;height:26px;font-size:11px}.gl-crew .glrow .delgo{width:30px;height:30px;font-size:9px}
+
+/* Line up crew rows: slim, with small name and assign circles */.rolerow{padding:2px 0;min-height:0}.rolerow .btn[data-assignrole]{width:38px;height:38px;font-size:11px}.page .rolerow .rwho{width:40px;height:40px;padding:0;font-size:12px}
