@@ -72,6 +72,23 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
+// Tips: the little how tos for each screen, behind the tips circle top right. Lines marked L show only for Lief.
+const TIPS = {
+  sell: ['Tap a flyer on the left to sell that show; + and − set how many tickets.', 'Tap a discount to put it on the sale, and tap it again to take it off. Set lets you type your own.', 'Drinks and snacks: tap one to add it. Hold one and drag it to move it.', 'The edit circle hides, adds or reprices drinks and snacks, and takes photos from a phone.', 'Clear empties the sale. Cash or charge finishes it.', 'Past shows brings back an earlier night.'],
+  money: ['Tap the top of any panel to fold it.', 'The $ on a payout sets the amount. % sets a percent of the ticket money instead; its worth shows when you pay.', 'Pay asks how: cash or outvoice. Tap paid to unpay it (it asks first).', 'All artists sets or pays every artist at once.', 'Tap a role with nobody on it to pick who.', 'New person adds someone who is not on the list.', ['L', 'Swipe a payout left to delete it.'], 'Transactions: tap it to spread it open. Refunds take a PIN.'],
+  list: ['Tap a name to check them in. Tap again to undo.', 'Tap a +1 when that plus one arrives.', 'Hold a name to give them one more plus one. Hold a +1 to take one away.', 'Type a name at the bottom and tap add, or +1 to add them with a plus one.', ['L', 'Friend or crew puts the typed name on that list, and it stays for every show.'], ['L', 'Swipe a name left to delete it.'], 'The circles at the top show only ticket sales, who is in, or the guest list. Tap again for everything.', 'Pull down to refresh.', 'Tap the top of a list to fold it.'],
+  show: [['L', 'Add artist puts someone on the line up.'], 'Tap an artist to change their set time.', 'Assign picks who works a role. Tap several names to put more than one on it.', 'Add role adds a role, and it stays for every show.', ['L', 'Roles come off in Settings.']],
+  vibe: ['This is the etiquette customers see while they pay.'],
+  waiver: ['Hand the tablet over: they fill it in and sign with a finger.', 'Clear wipes the signature to start again.'],
+  gear: ['Themes save to whoever is signed in.', 'Ask for a PIN after sets how long before the tablet locks.', 'Refresh app pulls in the newest version.', ['L', 'Tap a role twice to take it off the line up.']],
+  buy: ['Tap a class, then 1 class and a date, or a pack.'],
+  cin: ['Tap a name to check them in for the class.', 'New person registers a walk in.'],
+  drinks: ['Tap a drink to add it. Hold one and drag it to move it.'],
+};
+function tipsPanel() {
+  const l = (TIPS[S.tab] || []).filter((t) => !Array.isArray(t) || canBook()).map((t) => (Array.isArray(t) ? t[1] : t));
+  return `<div class="tipspanel">${l.length ? `<ul>${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>Nothing to know here.</p>'}</div>`;
+}
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
@@ -105,13 +122,12 @@ function render() {
   if (S.tab === 'drinks') S.cat = 'drinks';
   const evs = S.catalog?.events || [], curEv = evs.find((e) => e.id === S.eventId);
   if (!NATIVE && simOk === undefined && S.token) { simOk = null; api('sim/ok').then((r) => { simOk = !!r.ok; render(); }).catch(() => { simOk = false; render(); }); }
-  const readerPill = !NATIVE && simOk ? `<span class="pill on"><span class="dot"></span>Practice reader</span>` : S.readerUpdate != null ? `<span class="pill">Updating reader ${S.readerUpdate}%</span>` : S.reader ? `<span class="pill ${S.reader.reconnecting ? '' : 'on'}"><span class="dot"></span>${S.reader.reconnecting ? 'Reconnecting…' : esc(S.reader.label || 'Reader')}</span>` : `<span class="pill">No reader</span>`;
   // A redraw of the same tab keeps the page and the transactions list where they were scrolled.
   const same = lastTab === S.tab, pg = $app.querySelector('.main .page'), keep = pg && same ? pg.scrollTop : 0, keepS = same ? document.getElementById('saleRes')?.scrollTop || 0 : 0; lastTab = S.tab;
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="readerPill">${readerPill}</button></div>
+      <button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tips for this screen">tips</button>${S.tipsOpen ? tipsPanel() : ''}</div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -644,7 +660,6 @@ const VIEWS = {
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
       <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:6px">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}</div>` : ''}</div>
-      <div class="card greg"><div class="grp">Tonight's register</div><div id="summary" style="color:var(--muted)">${S.summary ?? 'Loading…'}</div></div>
 </div>`;
   },
 };
@@ -857,7 +872,7 @@ function wireCart() {
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   wireCart();
-  on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
+  on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
   on('#qrGo', () => scanQR());
@@ -873,7 +888,7 @@ function wire() {
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
-  on('#readerPill', () => { S.tab = 'gear'; render(); loadTab(); });
+  on('#tipsBtn', (b, e) => { e.stopPropagation(); S.tipsOpen = !S.tipsOpen; render(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
@@ -1895,7 +1910,7 @@ async function setupTerminal(simulated = false) {
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => {
     // Only the pill's number changes. Redrawing the whole screen on every tick threw lists back to the top.
     const was = S.readerUpdate; S.readerUpdate = Math.round(((p && (p.progress ?? p)) || 0) * 100);
-    const pill = document.querySelector('#readerPill .pill'); if (was == null || !pill) render(); else pill.textContent = `Updating reader ${S.readerUpdate}%`;
+    if (S.tab === 'gear' || was == null) render();
   });
   await StripeTerminal.addListener(TerminalEventsEnum.FinishInstallingUpdate, () => { S.readerUpdate = null; render(); toast('Card reader updated'); });
   await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader && b && b.level != null) { S.reader.battery = b.level; S.reader.charging = !!b.charging; if (S.tab === 'gear') render(); } });
@@ -2014,6 +2029,7 @@ document.addEventListener('click', (e) => {
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
   if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
+  if (S.tipsOpen && !t.closest('.tipspanel,#tipsBtn')) { S.tipsOpen = false; ch = true; }
   if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
@@ -2137,11 +2153,6 @@ async function loadTab() {
     if (S.tab === 'gear') {
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
-      const sc = saleScope(), j = await api('summary' + (sc ? '?scope=' + encodeURIComponent(sc) : '')); const el = document.getElementById('summary');
-      // Reader and typed card sales are both card: one line each for Card and Cash, and free first classes on their own.
-      const by = {}; j.by_method.forEach((m) => { const k = m.method === 'free' ? 'Free' : m.method === 'cash' ? 'Cash' : 'Card'; by[k] = by[k] || { n: 0, total: 0, tax: 0 }; by[k].n += m.n; by[k].total += m.total; by[k].tax += m.tax; });
-      S.summary = Object.keys(by).length ? Object.entries(by).map(([k, m]) => `<div class="set"><span class="t">${k}</span><span>${k === 'Free' ? `${m.n} free class${m.n === 1 ? '' : 'es'}` : `${m.n} sale${m.n === 1 ? '' : 's'} · ${money(m.total)}`}${k === 'Card' ? ` (GRT ${money(m.tax)})` : ''}</span></div>`).join('') : 'No sales yet today.';
-      if (el) el.innerHTML = S.summary;
     }
   } catch (e) { toast(e.message, true); }
 }

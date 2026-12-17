@@ -565,7 +565,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .page.gear>.card{text-align:center;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .page.gear>.card>.grp{margin:0 0 4px}.page.gear>.card>div:not(.grp){justify-content:center}.page.gear>.card p{margin:0}
 /* Left: working the door. Middle: tonight's register over connections. Right: sections over look. */
-.page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.greg{grid-column:2;grid-row:2}.page.gear>.gconn{grid-column:2;grid-row:3}.page.gear>.gsect{grid-column:3;grid-row:2}.page.gear>.glook{grid-column:3;grid-row:3}
+.page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.gconn{grid-column:2;grid-row:2/4}.page.gear>.gsect{grid-column:3;grid-row:2}.page.gear>.glook{grid-column:3;grid-row:3}
 .page.gear #summary{width:100%;text-align:left}
 @media (max-width:700px){.page.gear{grid-template-columns:1fr}.page.gear>.card{grid-column:1!important;grid-row:auto!important}}
 /* Everything in lower case, everywhere. */
@@ -586,7 +586,7 @@ html .cart .pay #charge[disabled]{color:#8d9cc4!important;border-color:#3a4a7a}
 .paysc .cpaywrap.two>.cetq2{flex:none;max-width:560px;width:100%}
 .reg>.cart .pay .btn{white-space:normal}
 .page.gear{grid-template-columns:repeat(2,minmax(0,1fr))}
-.page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.greg{grid-column:2;grid-row:2}.page.gear>.gsect{grid-column:2;grid-row:3}.page.gear>.gconn{grid-column:1;grid-row:4}.page.gear>.glook{grid-column:2;grid-row:4}
+.page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.gsect{grid-column:2;grid-row:2}.page.gear>.glook{grid-column:2;grid-row:3}.page.gear>.gconn{grid-column:1/-1;grid-row:4}
 }
 .page.gear>.card>div:not(.grp){flex-wrap:wrap}
 /* Upright: transactions gets more room for matches, since payouts has space to spare. */
@@ -800,3 +800,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 /* Line up crew rows: the role name with its people underneath, assign on the right */.rolerow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:5px 0;border-bottom:1px solid var(--line);color:var(--ink)}.rolerow .rleft{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.rolerow .rname{font-weight:700;font-size:15px;line-height:1.15;overflow-wrap:anywhere;max-width:100%}.rolerow .rppl{display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;row-gap:2px;min-width:0}.rolerow .rwho{padding:2px 0;font-size:14px;white-space:nowrap}.rolerow .btn[data-assignrole]{width:48px;height:48px;font-size:12px;flex:none;margin-left:auto}.paydrawer .pdworth{flex-basis:100%;margin:0 0 6px;font-size:14px;color:var(--muted)}
 .glook .rolechips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.page.gear .glook .rolechips .chip{width:56px;height:56px;min-width:0;padding:0;font-size:11px}.glook .rolechips .chip.ask{background:#4a1820!important;color:#ffb3b3!important;border-color:#ff8a8a!important}html:not(.dark) .glook .rolechips .chip.ask{background:#ffe1e1!important;color:#a3121b!important;border-color:#a3121b!important}
+/* Tips: a circle top right; its list drops down under it and closes on a tap anywhere else */.top{position:relative}.tipsbtn{width:44px;height:44px;border-radius:50%;padding:0;flex:none;margin-left:auto;border:1px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.tipsbtn.on{background:var(--tx);color:var(--bg)}.tipspanel{position:absolute;right:12px;top:calc(100% + 6px);z-index:60;width:min(420px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:14px 18px;box-shadow:0 10px 30px rgba(0,0,0,.35);text-align:left}.tipspanel ul{margin:0;padding-left:18px}.tipspanel li{margin:0 0 8px;font-size:15px;line-height:1.35;color:var(--ink)}.tipspanel li:last-child{margin:0}
