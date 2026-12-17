@@ -784,3 +784,6 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 .itile .tile.nopic{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--ink)}.itile .tile.nopic i{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;text-align:center;padding:12%;font-style:normal;font-weight:700;font-size:14px;line-height:1.15}.itile .tile.nopic+small{margin-top:6px}
 .ashead>span{display:flex;gap:8px}.ashead [data-qr]{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:11px;line-height:1.1;white-space:normal}
+.djnames{color:var(--muted);font-size:13px;margin:10px 0 0}.djhow{margin-top:10px;justify-content:center}
+html .sheet .acts .djpay{background:#cdeedd!important;color:#1b7350!important;border:1px solid #1b7350!important}html.dark .sheet .acts .djpay{background:#8fe3bb!important;color:#173d2b!important;border-color:#8fe3bb!important}
+.cart .cdisc.cartdisc{padding:8px 10px;gap:6px;justify-content:center}.cart .cdisc.cartdisc .chip{width:54px;height:54px;padding:3px;font-size:10px;line-height:1.05}.cart .cdisc.cartdisc .chip i{font-size:9px}

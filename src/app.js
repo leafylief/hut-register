@@ -497,6 +497,7 @@ const VIEWS = {
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
+        ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
         <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
@@ -580,6 +581,7 @@ const VIEWS = {
       </div>
       <div class="card payouts${shut('payouts')}"><div class="hrow"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2><span class="sub">${money(m.owed)} to pay · ${money(m.paid)} paid</span></div>
         ${payRows(m)}
+        ${djsToPay(m).length > 1 ? `<button class="row pay addrow" id="payDjs"><div class="n"><b>All DJs</b><small>one amount for each of the ${djsToPay(m).length} DJs still to pay</small></div><span class="pamt unset">$</span></button>` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>Someone else</b><small>tap to add a name and role</small></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
   },
 
@@ -720,6 +722,11 @@ function paySave(path, body, paint) {
   m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); payN++;
   const back = (j) => { if (--payN || !j) return; S.money = j; if (S.tab === 'money') render(); };
   payQ = payQ.then(() => api(path, body)).then(back, (e) => { toast(e.message, true); return api('money/' + S.eventId).then(back, () => back()); });
+}
+// DJs on the night who aren't paid yet: on the payout list unpaid, or on the line up and not on the list yet.
+function djsToPay(m) {
+  const dj = (r) => /^(dj|artist)/i.test(r || '');
+  return [...m.payouts.filter((p) => dj(p.role) && !p.paid_at && p.method !== 'square').map((p) => p.name), ...m.suggest.filter((x) => dj(x.role) && !x.open).map((x) => x.name)];
 }
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
@@ -927,6 +934,17 @@ function wire() {
   });
   on('[data-vamt]', (b) => { const x = S.money.suggest[+b.dataset.vamt]; if (x.open) return personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); amountSheet('Amount to pay ' + x.name, null, (c, v, cleared) => { if (cleared || !v.querySelector('#as').value.trim()) return; paySave('payout/' + S.eventId, { name: x.name, role: x.role, amount_cents: c }, () => { S.money.suggest = S.money.suggest.filter((y) => y !== x); S.money.payouts.push({ id: '', name: x.name, role: x.role, amount_cents: c, sort: 1e6 }); }); }, '', true); });
   on('#addPay', () => personPaySheet());
+  // All DJs: one amount each and one way of paying, for every DJ on the night who isn't paid yet.
+  on('#payDjs', () => {
+    const names = djsToPay(S.money).join(', ');
+    amountSheet('Pay each DJ', null, async (c, v) => {
+      if (!(c > 0)) throw new Error('Type the amount each DJ gets');
+      S.money = await api('payout/' + S.eventId + '/djs', { amount_cents: c, method: v.querySelector('[data-djm].on').dataset.djm, by: myName() }); render();
+    }, `<p class="djnames">${esc(names)}</p><div class="prow djhow"><button class="chip big on" data-djm="cash">Cash</button><button class="chip big" data-djm="square">Outvoice</button></div>`);
+    const v = [...document.querySelectorAll('.veil')].pop(), ok = v.querySelector('[data-ok]');
+    ok.textContent = 'Pay'; ok.classList.add('djpay');
+    v.querySelectorAll('[data-djm]').forEach((b) => b.onclick = () => { tap(); v.querySelectorAll('[data-djm]').forEach((x) => x.classList.toggle('on', x === b)); ok.textContent = b.dataset.djm === 'square' ? 'Outvoice' : 'Pay'; });
+  });
   on('[data-fold]', (b) => { S.fold = { ...(S.fold || {}), [b.dataset.fold]: !S.fold?.[b.dataset.fold] }; render(); });
   on('#clearDisc', () => { S.discount = null; render(); });
   if (document.getElementById('wsig')) wireWaiver();
