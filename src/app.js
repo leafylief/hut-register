@@ -394,6 +394,8 @@ function tile(it) {
   const price = it.max_cents ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents);
   const label = it.event && it.kind !== 'pack' ? it.name.replace(it.event + ' · ', '') : it.name;
   const pic = it.image || it.flyer;
+  // A drink or snack: the photo in a circle with its name and price under it, where they can be read.
+  if (it.kind === 'item' || it.kind === 'snack') return `<button class="itile" data-add="${it.product_id}"><span class="tile"${pic ? '' : ` style="background:${color(it.name)}"`}>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}${inCart ? `<span class="qty">${inCart}</span>` : ''}</span><b>${esc(label)}</b><small>${price}</small></button>`;
   return `<button class="tile${S.flyerFor === it.product_id ? ' sel' : ''}" data-add="${it.product_id}" ${pic ? '' : ` style="background:${color(it.name)}"`}>
     ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="ini">${esc(ini)}</span>`}
     ${it.starts_at ? `<span class="when">${esc(when(it.starts_at, { weekday: 'short', month: 'numeric', day: 'numeric' }))}</span>` : ''}
@@ -487,7 +489,7 @@ const VIEWS = {
       ${S.tab === 'buy' || S.tab === 'drinks' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
       ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? ticketStage(items)
         : S.cat === 'drinks' ? drinkRows(items)
-        : `<div class="grid">${items.map(tile).join('') || `<div class="empty">Nothing here yet. Add items in the admin, or ask Claude to.</div>`}</div>`}</div>
+        : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('') || '<p style="color:var(--muted);padding:10px 6px">Tap something to add it.</p>'}</div>
@@ -818,6 +820,8 @@ function wire() {
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => addItem(b.dataset.add));
+  on('#editItems', () => itemsSheet());
+  fitDrinks();
   on('#clearTop', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render(); });
   on('#addWho', () => customerSheet());
   on('#addDisc', () => discountSheet());
@@ -1498,10 +1502,75 @@ function showPicker() {
 }
 // Drinks in three rows: waters, then coconut water, jun and cacao, then the TRIP cans and Suja shots.
 const DRINK_ROWS = [/water|liquid ?iv/i, /coconut|jun|cacao/i, /trip|suja/i];
+// Drinks page: the circles shrink just enough for every row to fit without scrolling (never under 84px).
+function fitDrinks() {
+  const g = document.querySelector('.grid.drows'); if (!g) return;
+  const rows = [...g.querySelectorAll('.drow')], most = Math.max(1, ...rows.map((r) => r.children.length));
+  const fit = Math.min(150, Math.floor((g.clientHeight - 24) / rows.length) - 62, Math.floor((g.clientWidth - 28 - (most - 1) * 12) / most));
+  g.style.setProperty('--dt', Math.max(84, fit) + 'px');
+}
+window.addEventListener('resize', fitDrinks);
+// Every drink and snack, hidden ones too. The circle on the right shows or hides one on the register; tapping its
+// name opens it to change the name, price or photo.
+async function itemsSheet() {
+  let list; try { list = (await api('items')).items; } catch (e) { return toast(e.message, true); }
+  sheet(`<div class="ashead"><h2>Drinks and snacks</h2><button class="btn main" data-new>New</button></div><div class="itlist"></div>
+    <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
+    const done = async () => { close(); await loadCatalog(); render(); };
+    v.onclick = (e) => { if (e.target === v) done(); };
+    v.querySelector('[data-x]').onclick = done;
+    v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null); };
+    const draw = () => {
+      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${short(p.price_cents)} · ${p.category === 'snacks' ? 'snack' : 'drink'}</small></span></button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
+      v.querySelectorAll('[data-it]').forEach((b) => b.onclick = async () => {
+        tap(); const p = list.find((x) => x.id === b.dataset.it); p.active = !p.active; draw();
+        try { await api('item', { id: p.id, active: p.active }); } catch (e) { p.active = !p.active; draw(); toast(e.message, true); }
+      });
+      v.querySelectorAll('[data-ie]').forEach((b) => b.onclick = () => { close(); itemSheet(list.find((x) => x.id === b.dataset.ie)); });
+    };
+    draw();
+  });
+}
+// One drink or snack: name, price, drink or snack, and a photo taken or picked on the tablet (cut square, 800px).
+function itemSheet(p) {
+  let cat = p?.category === 'snacks' ? 'snacks' : 'drinks', photo = null;
+  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
+  sheet(`<h2>${p ? 'Change ' + esc(p.name) : 'New drink or snack'}</h2>
+    <div class="itedit"><button class="itpic" data-pic>${p?.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span>${p?.image ? 'New photo' : 'Photo'}</span></button><input type="file" accept="image/*" hidden>
+    <div><label>Name</label><input id="in" maxlength="40" value="${esc(p?.name || '')}" style="${inp}"><label>Price</label><input id="ip" data-num="decimal" inputmode="none" placeholder="0.00" value="${p ? (p.price_cents / 100).toFixed(2) : ''}" style="${inp}">
+    <div class="prow" style="margin-top:12px"><button class="chip big" data-c="drinks">Drink</button><button class="chip big" data-c="snacks">Snack</button></div></div></div>
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
+    const back = () => { close(); itemsSheet(); };
+    v.onclick = (e) => { if (e.target === v) back(); };
+    v.querySelector('[data-x]').onclick = back;
+    const chips = () => v.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === cat)); chips();
+    v.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { cat = b.dataset.c; chips(); });
+    const file = v.querySelector('input[type=file]'), pic = v.querySelector('[data-pic]');
+    pic.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0]; if (!f) return;
+      try {
+        const im = await createImageBitmap(f), side = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 800;
+        c.getContext('2d').drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, 800, 800);
+        photo = c.toDataURL('image/jpeg', 0.85); pic.innerHTML = `<img src="${photo}" alt=""><span>New photo</span>`;
+      } catch { toast('That photo could not be read', true); }
+    };
+    v.querySelector('[data-ok]').onclick = async () => {
+      const name = v.querySelector('#in').value.trim(), price = dollars(v.querySelector('#ip').value || 'x');
+      if (!name) return toast('Give it a name', true);
+      if (!(price >= 0)) return toast('Give it a price', true);
+      try { await api('item', { id: p?.id, name, price_cents: price, category: cat, ...(photo ? { photo } : {}) }); back(); } catch (e) { toast(e.message, true); }
+    };
+  });
+}
+// The last circle on the drinks and snacks pages: hide what has run out, bring it back, add something new.
+const EDIT_ITEMS = '<button class="itile" id="editItems"><span class="tile edit"><i>edit</i></span></button>';
 function drinkRows(items) {
   const row = (it) => { const n = it.name; if (/coconut/i.test(n)) return 1; for (let i = 0; i < DRINK_ROWS.length; i++) if (DRINK_ROWS[i].test(n)) return i; return 3; };
   const rows = [[], [], [], []]; items.forEach((it) => rows[row(it)].push(it));
-  return `<div class="grid drows">${rows.filter((r) => r.length).map((r) => `<div class="drow">${r.map(tile).join('')}</div>`).join('')}</div>`;
+  // Short rows next to each other share a line (five across at most), so the page stays to three rows when it can.
+  const live = []; rows.filter((r) => r.length).forEach((r) => { const last = live[live.length - 1]; if (last && last.length + r.length <= 4) last.push(...r); else live.push([...r]); });
+  return `<div class="grid drows">${live.map((r, i) => `<div class="drow">${r.map(tile).join('')}${i === live.length - 1 ? EDIT_ITEMS : ''}</div>`).join('') || `<div class="drow">${EDIT_ITEMS}</div>`}</div>`;
 }
 // Calendar for classes mode: month grids of class dates with how many are booked and here.
 function calDates() { return ciGroups().flatMap((g) => g.dates.map((d) => ({ ...d, cls: g.title }))).sort((a, b) => a.starts_at.localeCompare(b.starts_at)); }
