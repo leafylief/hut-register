@@ -592,8 +592,10 @@ const VIEWS = {
     return `<div class="page gear"><h2>Settings</h2>
       <div class="card gdoor"><div class="grp">Working the door</div>
         ${S.pinOn ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
-        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>. Cash counts and payouts are marked with this name.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
-        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div></div>
+        ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
+        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
+        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div>
+        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
@@ -835,8 +837,7 @@ function wire() {
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 6px">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 6px">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
-    <div class="grp">Ask for a PIN after</div><div class="prow">${[[30, '30 seconds'], [120, '2 minutes'], [600, '10 minutes']].map(([n, l]) => `<button class="chip big${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>
-    <p style="color:var(--muted);margin:10px 0 0">${/^lief\b/i.test(myName()) ? 'Resetting someone and the lock time take the master PIN.' : 'The lock time takes the master PIN.'}</p>`, (v, close) => {
+    ${/^lief\b/i.test(myName()) ? '<p style="color:var(--muted);margin:10px 0 0">Resetting someone takes the master PIN.</p>' : ''}`, (v, close) => {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
@@ -844,11 +845,6 @@ function wire() {
     });
     v.querySelector('#newPin').onclick = () => { tap(); close(); myNewPin(); };
     const nm = v.querySelector('#newMaster'); if (nm) nm.onclick = () => { tap(); close(); newMasterPin(); };
-    v.querySelectorAll('[data-ls]').forEach((b) => b.onclick = async () => {
-      tap(); close();
-      const master = await askPin('Master PIN'); if (master == null) return;
-      try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), master })).lock_secs; toast('Saved'); } catch (e) { toast(e.message, true); }
-    });
   }));
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole, b.dataset.was || ''));
   wireBookFor();
@@ -965,6 +961,11 @@ function wire() {
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#refresh', async () => { try { await loadCatalog(); toast('Items refreshed'); } catch (e) { toast(e.message, true); } });
   on('#lockNow', lock);
+  // How long the tablet can sit in the background before it asks for a PIN again. One setting for every tablet, so it takes the master PIN.
+  on('[data-ls]', async (b) => {
+    const master = await askPin('Master PIN'); if (master == null) return;
+    try { S.lockSecs = (await api('pin/lock', { secs: Number(b.dataset.ls), master })).lock_secs; toast('Saved'); render(); } catch (e) { toast(e.message, true); }
+  });
   // Master clear: Lief only (the button shows only for her and the back end checks it), one step, no pop up before it.
   // The PIN pad itself says what goes and for which show, and only the master PIN does it.
   on('#clearNight', async () => {
@@ -1771,8 +1772,11 @@ async function autoConnect(loud = false) {
 let hiddenAt = 0;
 // Start the app over on the newest screens. The installed app asks the site for them as it starts; a browser needs a
 // new address to get past its saved copy of the page.
-function reloadApp() {
+// Reloading to pick up a newer version (or the refresh app button) is not a reason to ask for the PIN again: when the
+// screen was open at that moment, a note is left that the page coming up reads once, within half a minute.
+async function reloadApp() {
   try { sessionStorage.removeItem('rq_local'); } catch {}
+  if (!locked && S.token) await saveP('openUntil', String(Date.now() + 30000)).catch(() => {});
   if (NATIVE) location.reload(); else location.replace(location.pathname + '?fresh=' + Date.now());
 }
 // The installed app picks up new screens by itself when it comes back from the background, as long as no sale is under way.
@@ -1782,7 +1786,7 @@ async function freshCheck() {
   if (S.cart.length) return;
   try {
     const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (!NATIVE) { if (webV == null) webV = j?.v; else if (j?.v > webV) location.reload(); return; }
+    if (!NATIVE) { if (webV == null) webV = j?.v; else if (j?.v > webV) reloadApp(); return; }
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
 }
@@ -2019,7 +2023,9 @@ async function boot() {
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
-    S.pinOn = (await loadP('pinOn')) !== '0'; lock();
+    S.pinOn = (await loadP('pinOn')) !== '0';
+    const open = Number(await loadP('openUntil')) || 0; if (open) saveP('openUntil', '');
+    if (open > Date.now()) pinPassed = true; else lock();
     try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
