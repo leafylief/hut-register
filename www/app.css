@@ -259,7 +259,6 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .page.vibe.vibe2{gap:40px}
 .showcols{flex:1;min-height:0;align-items:stretch}.showcols>.page{overflow-y:auto;height:100%}
 .glrow .gname.isin,.row.tapin.isin{background:var(--green);opacity:1;color:var(--on)}.glrow .gname.isin b,.row.tapin.isin b{text-decoration:none;color:var(--on)}.glrow .gname.isin small,.row.tapin.isin small{color:var(--on)}
-.pastnum{display:flex;gap:16px;align-items:flex-start}.pastnum img{width:120px;border-radius:0;flex:none}.pastnum>div{flex:1}
 
 .grid.drows{display:flex;flex-direction:column;gap:14px}.drow{flex:0 0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 

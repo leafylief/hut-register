@@ -792,7 +792,6 @@ function wire() {
   wireCart();
   on('[data-tab]', (b) => { S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
   on('#evPick', () => showPicker());
-  on('#pastBtn', () => pastPicker());
   on('#pastBtn2', () => pastShowPicker());
   on('#classIn', () => classCheckin());
   on('#evPick2', () => showPicker());
@@ -1618,32 +1617,11 @@ function classCheckin(occId) {
 }
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
-  const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pp="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
+  const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pastpick="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
   sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
-    v.querySelectorAll('[data-pp]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pp); });
+    v.querySelectorAll('[data-pastpick]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pastpick); });
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
-}
-function pastPicker() {
-  const card = (e) => `<button class="evcard" data-past="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div>`, (v, close) => {
-    v.querySelectorAll('[data-past]').forEach((b) => b.onclick = () => { close(); pastNumbers((S.catalog.past || []).find((e) => e.id === b.dataset.past)); });
-  });
-}
-async function pastNumbers(e) {
-  if (!e) return;
-  let j; try { j = await api('door/guests', { occurrence_id: e.id }); } catch (x) { return toast(x.message, true); }
-  const g = j.guests || [], b = j.bookings || [];
-  const paid = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
-  const by = {}; paid.forEach((p) => { const k = payLabel(p.via); by[k] = by[k] || { n: 0, c: 0 }; by[k].n += p.qty; by[k].c += p.cents; });
-  const sold = paid.reduce((n, p) => n + p.qty, 0), gross = paid.reduce((n, p) => n + p.cents, 0);
-  const list = g.filter((x) => x.grp !== 'tickets'), heads = list.reduce((n, x) => n + 1 + (x.plus || 0), 0);
-  const inn = g.reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0) + b.filter((x) => x.checked_in_at).length;
-  const row = (l, v) => `<div class="mline"><span>${l}</span><span>${v}</span></div>`;
-  sheet(`<div class="pastnum">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : ''}<div><h2>${esc(e.title)}</h2><p style="color:var(--muted);margin-top:-6px">${esc(when(e.starts_at, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>
-    ${row('Tickets sold', sold)}${gross ? row('Ticket money', money(gross)) : ''}${Object.entries(by).map(([k, v]) => row('&nbsp;&nbsp;' + k, v.n + (v.c ? ' · ' + money(v.c) : ''))).join('')}
-    ${row('On the guest list', heads)}${row('In the door', inn)}</div></div>
-    <div class="acts"><button class="btn o" data-x>Close</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
 function addGuestSheet() {
   if (!S.eventId) return toast('Pick an event at the top first', true);
