@@ -1457,7 +1457,10 @@ function done(total, method) {
   else {
     // Card approved: full screen, still facing the customer.
     const el = document.createElement('div'); el.className = 'custscreen welcome';
-    el.innerHTML = `<div class="cbody"><svg class="wlogo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="223" fill="none" stroke="#c9a2ff" stroke-width="24"/><circle cx="256" cy="256" r="183" fill="none" stroke="#1f4fb8" stroke-width="24"/></svg><h2>Welcome to Requiem</h2><button class="btn main" data-x>Have fun</button></div>`;
+    // At a show the etiquette stays up beside the welcome until they tap have fun.
+    const list = classMode() ? [] : S.info?.etiquette || [];
+    const hi = `<div class="cbody"><svg class="wlogo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="223" fill="none" stroke="#c9a2ff" stroke-width="24"/><circle cx="256" cy="256" r="183" fill="none" stroke="#1f4fb8" stroke-width="24"/></svg><h2>Welcome to Requiem</h2><button class="btn main" data-x>Have fun</button></div>`;
+    el.innerHTML = list.length ? `<div class="cpaywrap two"><div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div><div class="cright">${hi}</div></div>` : hi;
     el.querySelector('[data-x]').onclick = () => el.remove();
     document.body.appendChild(el);
   }
