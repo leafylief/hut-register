@@ -92,7 +92,8 @@ const TIPS = {
   drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
-const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh', left: 1 };
+// It's about the whole page, so it sits as a line along the bottom instead of beside one thing.
+const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
 const tipsNow = () => [...(TIPS[S.tab] || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
@@ -103,14 +104,14 @@ function placeTips() {
   if (!S.tipsOpen) return;
   const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
   const items = [];
-  tipsNow().forEach((x) => { const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
+  tipsNow().forEach((x) => { if (x.foot) return layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
   for (const { x, r } of items) {
     layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
     const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
-    const cx = Math.max(8, Math.min(innerWidth - w - 8, x.left ? r.left : r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
+    const cx = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
     const spots = [[cx, r.bottom + G], [cx, r.top - h - G], [r.right + G, cy], [r.left - w - G, cy]];
     const fits = ([l, t]) => l >= 8 && l + w <= innerWidth - 8 && t >= top0 && t + h <= bot0;
     let pick = spots.find((p) => fits(p) && !hits({ l: p[0], r: p[0] + w, t: p[1], b: p[1] + h }));
