@@ -14,7 +14,10 @@ const NATIVE = Capacitor.isNativePlatform();
 // In a browser the register talks to the site it was opened from; the installed app starts on the test site.
 // The installed app starts on the live site. The test site is picked by hand in Settings, System.
 const OLD_SITE = 'https://thehutwarehouse.com', LIVE_SITE = 'https://requiemwarehouse.com';
-const DEFAULT_SERVER = !NATIVE && /^https:/.test(location.origin) ? location.origin : LIVE_SITE;
+// requiemwarehouse.com/testapp is the test register: it talks to the test server (through /testapi on this site),
+// keeps its sign in and settings apart from the live register's, and uses the practice reader. No PIN there.
+const TEST = !NATIVE && !!window.RQ_TEST;
+const DEFAULT_SERVER = TEST ? location.origin + '/testapi' : !NATIVE && /^https:/.test(location.origin) ? location.origin : LIVE_SITE;
 const $app = document.getElementById('app');
 
 // ---------- state ----------
@@ -32,6 +35,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const when = (iso, o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }) => (iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', ...o }).format(new Date(iso)) : '');
 const tap = () => NATIVE && Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
 
+if (TEST) Preferences.configure({ group: 'RequiemTest' });
 async function saveP(k, v) { await Preferences.set({ key: k, value: v == null ? '' : String(v) }); }
 async function loadP(k) { return (await Preferences.get({ key: k })).value || null; }
 
@@ -1581,7 +1585,7 @@ async function payScreen() {
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
         <div class="csmalls">${back}<button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
-    el.innerHTML = `<div class="cstaff"><span></span>${S.server.includes('requiem-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
+    el.innerHTML = `<div class="cstaff"><span></span>${TEST || S.server.includes('requiem-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
     el.querySelector('[data-cx]').onclick = close;
@@ -2045,7 +2049,7 @@ let webV = null;
 async function freshCheck() {
   if (S.cart.length) return;
   try {
-    const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
+    const j = await (await fetch((TEST ? location.origin : S.server) + '/requiem/version.json', { cache: 'no-store' })).json();
     if (!NATIVE) { if (webV == null) webV = j?.v; else if (j?.v > webV) reloadApp(); return; }
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
@@ -2289,7 +2293,7 @@ window.addEventListener('online', checkNet); window.addEventListener('offline', 
 window.addEventListener('unhandledrejection', (e) => { const m = e.reason?.message || String(e.reason || ''); if (m && !/abort/i.test(m)) toast(m, true); });
 
 async function boot() {
-  S.server = (await loadP('server')) || DEFAULT_SERVER;
+  S.server = TEST ? DEFAULT_SERVER : (await loadP('server')) || DEFAULT_SERVER;
   // The installed app moved from the old Hut address to Requiem's. The sign in carries over: it is the same system.
   if (NATIVE && S.server === OLD_SITE) { S.server = LIVE_SITE; saveP('server', LIVE_SITE); }
   S.token = (await loadP('token')) || null;
@@ -2307,7 +2311,7 @@ async function boot() {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
   }
   // The start page reads this to know which site to load the newest screens from.
-  try { localStorage.setItem('rq_base', S.server); } catch {}
+  if (!TEST) try { localStorage.setItem('rq_base', S.server); } catch {}
   S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
   openOnTab();
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
