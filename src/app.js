@@ -77,92 +77,49 @@ const I = {
   waiver: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17c1.5-2 2.5-2 3 0s2 2 3.5-.5"/><path d="M9 9h6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
 };
-// Tooltips: the little how tos for each screen. With tooltips on, each one sits beside the thing it's about; demo then acts
-// each one out with a finger over the real button (nothing is pressed). l: only Lief sees it. a: the finger's move.
+// Tooltips: the little how tos for the actions you can't see on each screen. With tooltips on, each one sits beside
+// the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
-  sell: [{ s: '[data-dchip]', t: 'Tap a discount again to take it off', a: 'tap' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it', a: 'drag' }],
-  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it', a: 'tap' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead', a: 'tap' }, { s: '[data-punpay]', t: 'Tap paid to unpay', a: 'tap' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', a: 'swipe', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who', a: 'tap' }, { s: '.salesfind h2', t: 'Tap to spread the sales open', a: 'tap' }],
-  list: [{ s: '.gname', t: 'Hold a name to add a plus one', a: 'hold', c: (el) => el.closest('.glrow')?.insertAdjacentHTML('beforeend', '<span class="plusbtn">+1</span>') }, { s: '.plusbtn', t: 'Hold a +1 to delete it', a: 'hold', c: (el) => { el.style.visibility = 'hidden'; } }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', a: 'swipe', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything', a: 'tap' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it', a: 'tap' }],
-  show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role', a: 'tap' }, { s: '.setbtn', t: 'Tap an artist to change their set time', a: 'tap' }],
+  sell: [{ s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
+  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who' }, { s: '.salesfind h2', t: 'Tap to spread the sales open' }],
+  list: [{ s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
+  show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
-  gear: [{ s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', a: 'tap', l: 1 }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN', a: 'tap' }],
+  gear: [{ s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', l: 1 }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN' }],
   buy: [],
   cin: [],
-  drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it', a: 'drag' }],
+  drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
 };
-// Pull to refresh works on every screen, so every screen's tooltips end with it.
-const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh', a: 'pull', c: () => { const b = pullBar(); b.classList.remove('rest'); b.style.transform = 'translate(-50%,24px)'; b.classList.add('go'); } };
-const tipsNow = () => [...(TIPS[S.tab] || []), PULL].filter((x) => !x.l || canBook());
+// Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
+const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh' };
+const tipsNow = () => [...(TIPS[S.tab] || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
-// Lays the tips beside their buttons. A tip whose button isn't on screen right now goes in the list under the circles.
+// Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
+// and stays on screen. A tip whose button isn't on screen right now goes in the list under the circles.
 function placeTips() {
   document.querySelector('.tiplayer')?.remove();
   if (!S.tipsOpen) return;
   const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
-  const placed = [], rest = [];
-  tipsNow().forEach((x, i) => {
-    const el = anchorOf(x); if (!el) return rest.push(x.t);
-    const r = el.getBoundingClientRect();
-    layer.insertAdjacentHTML('beforeend', `<div class="tipring" data-ti="${i}" style="left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px"></div><div class="tipbub" data-ti="${i}">${esc(x.t)}</div>`);
+  const items = [], rest = [];
+  tipsNow().forEach((x) => { const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); else rest.push(x.t); });
+  const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
+  const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
+  const top0 = 64, bot0 = innerHeight - 64, G = 10;
+  for (const { x, r } of items) {
+    layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
     const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
-    let left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), top = r.bottom + 8, up = false;
-    if (top + h > innerHeight - 70) { top = r.top - h - 8; up = true; }
-    for (let k = 0; k < 12 && placed.some((p) => left < p.r && left + w > p.l && top < p.b && top + h > p.t); k++) top += up ? -(h + 6) : h + 6;
-    b.style.left = left + 'px'; b.style.top = Math.max(60, top) + 'px'; placed.push({ l: left, r: left + w, t: top, b: top + h });
-  });
+    const cx = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
+    const spots = [[cx, r.bottom + G], [cx, r.top - h - G], [r.right + G, cy], [r.left - w - G, cy]];
+    const fits = ([l, t]) => l >= 8 && l + w <= innerWidth - 8 && t >= top0 && t + h <= bot0;
+    let pick = spots.find((p) => fits(p) && !hits({ l: p[0], r: p[0] + w, t: p[1], b: p[1] + h }));
+    // Nothing free right beside it: step down the screen below it until a free spot turns up.
+    if (!pick) for (let t = r.bottom + G; t + h <= bot0 && !pick; t += 12) if (!hits({ l: cx, r: cx + w, t, b: t + h })) pick = [cx, t];
+    pick = pick || spots.find(fits) || [cx, Math.max(top0, Math.min(bot0 - h, r.bottom + G))];
+    b.style.left = pick[0] + 'px'; b.style.top = pick[1] + 'px'; taken.push({ l: pick[0] - 4, r: pick[0] + w + 4, t: pick[1] - 4, b: pick[1] + h + 4 });
+  }
   if (rest.length) layer.insertAdjacentHTML('beforeend', `<div class="tipspanel"><ul>${rest.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
-}
-// Tooltips describe; demo acts. Demo moves a finger through each action on the real screen, slowly. The tooltips step aside, the action really
-// happens (a panel folds, a box opens, delete comes up) and is then undone. Anything that would save (plus ones,
-// moving a drink, refreshing) is only shown, never sent.
-// A tap at the middle of the button, like a finger (a click with no position would read as a tap on a panel's top).
-const press = (el) => { if (!el) return; const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
-const pickIn = async (n) => { for (const c of [...document.querySelectorAll('.veil .chip:not(.on)')].slice(0, n)) { c.classList.add('on'); await new Promise((r) => setTimeout(r, 500)); } };
-const CONSEQ = {
-  '.gl-friends .glrow, .gl-guests .glrow': (el) => { S.delAsk = el.querySelector('[data-gin],[data-gundo]')?.dataset.gin || el.querySelector('[data-gundo]')?.dataset.gundo; render(); },
-  '[data-glv]': press,
-  '.page.money [data-fold]': press,
-  '.gl-crew [data-fold], .gl-guests [data-fold]': press,
-  '[data-pamt],[data-vamt]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 700)); document.querySelector('.veil [data-pct]')?.click(); },
-  '[data-punpay]': press,
-  '.row.pay[data-pdk]': (el) => { S.payDel = el.dataset.pdk; render(); },
-  '[data-vopen]': press,
-  '.salesfind h2': () => { S.salesOpen = true; render(); },
-  '[data-dchip]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 900)); press(document.querySelector(`[data-dchip="${el.dataset.dchip}"]`)); },
-  '.rolerow>[data-assignrole]': async (el) => { press(el); await new Promise((r) => setTimeout(r, 600)); await pickIn(2); },
-  '.setbtn': press,
-  '[data-rmrole]': press,
-  '[data-ls]': press,
-};
-let demoRun = 0;
-// The finger lives outside the tooltips so it stays put while the screen redraws under it.
-const fingerBox = () => document.getElementById('tipfingers') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tipfingers' }));
-async function act(i, run) {
-  const x = tipsNow()[i], el = x && anchorOf(x); if (!el || !x.a) return;
-  const keep = { fold: S.fold, glView: S.glView, salesOpen: S.salesOpen, unpayAsk: S.unpayAsk, roleAsk: S.roleAsk, delAsk: S.delAsk, payDel: S.payDel, discount: S.discount };
-  document.body.classList.add('demoing');
-  const r = el.getBoundingClientRect(), cx = r.left + Math.min(r.width / 2, 60), cy = r.top + r.height / 2;
-  const f = document.createElement('div'); f.className = 'tipfinger'; f.style.left = cx - 18 + 'px'; f.style.top = cy - 18 + 'px'; fingerBox().appendChild(f);
-  const moves = { tap: [[0, 0, 1], [0, 0, 0.7], [0, 0, 1]], hold: [[0, 0, 1], [0, 0, 1.7], [0, 0, 1.7], [0, 0, 1.7], [0, 0, 1]], swipe: [[0, 0, 1], [0, 0, 1], [-120, 0, 1], [-120, 0, 1]], drag: [[0, 0, 1], [0, 0, 1], [80, 45, 1], [80, 45, 1]], pull: [[0, 0, 1], [0, 0, 1], [0, 120, 1], [0, 120, 1]] }[x.a];
-  const dur = x.a === 'hold' ? 3000 : x.a === 'tap' ? 1500 : 2400;
-  // A dragged drink moves with the finger.
-  const ride = x.a === 'drag' && el.classList.contains('itile') ? el.animate(moves.map(([dx, dy]) => ({ transform: `translate(${dx}px,${dy}px)` })), { duration: dur, easing: 'ease-in-out', fill: 'forwards' }) : null;
-  const anim = f.animate(moves.map(([dx, dy, sc]) => ({ transform: `translate(${dx}px,${dy}px) scale(${sc})` })), { duration: dur, easing: 'ease-in-out' });
-  const doIt = new Promise((res) => setTimeout(async () => { if (run === demoRun) { try { await (x.c || CONSEQ[x.s])?.(el); } catch {} } res(); }, dur * 0.55));
-  await Promise.race([anim.finished.catch(() => {}), new Promise((res) => setTimeout(res, dur + 100))]);
-  f.remove(); await doIt; if (run !== demoRun) return;
-  await new Promise((res) => setTimeout(res, 2200)); ride?.cancel();
-  // Undo: close anything it opened and put every panel back how it was.
-  document.querySelectorAll('.veil').forEach((v) => v.remove()); numClose?.();
-  { const pb = document.getElementById('pullbar'); if (pb) { pb.classList.add('rest'); pb.style.transform = ''; pb.classList.remove('go'); } }
-  Object.assign(S, keep); document.body.classList.remove('demoing');
-  if (S.tipsOpen) render();
-}
-async function demo(only) {
-  const run = ++demoRun, list = only != null ? [only] : tipsNow().map((_, i) => i);
-  for (const i of list) { if (run !== demoRun || !S.tipsOpen) return; await act(i, run); await new Promise((r) => setTimeout(r, 900)); }
 }
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
@@ -202,7 +159,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      ${S.tipsOpen ? `<button id="demoBtn" class="tipsbtn${S.demoMenu ? ' on' : ''}" aria-label="Show how">demo</button>` : ''}${S.tipsOpen && S.demoMenu ? `<div class="demomenu">${tipsNow().map((x, i) => (x.a ? `<button data-demoi="${i}">${esc(x.t)}</button>` : '')).join('')}<button data-demoi="all" class="all">play them all</button></div>` : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      <button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -964,11 +921,7 @@ function wire() {
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
   on('[data-cdate]', (b) => addClassDate(b.dataset.cdate));
-  on('#tipsBtn', (b, e) => { e.stopPropagation(); demoRun++; S.tipsOpen = !S.tipsOpen; S.demoMenu = false; render(); });
-  // Demo (shown while tooltips are on) acts each one out.
-  on('#demoBtn', (b, e) => { e.stopPropagation(); S.demoMenu = !S.demoMenu; render(); });
-  // Pick one action to watch, or play them all.
-  on('[data-demoi]', (b, e) => { e.stopPropagation(); const k = b.dataset.demoi; S.demoMenu = false; render(); setTimeout(() => demo(k === 'all' ? null : +k), 150); });
+  on('#tipsBtn', (b, e) => { e.stopPropagation(); S.tipsOpen = !S.tipsOpen; render(); });
   on('[data-calgo]', (b) => { S.ci = S.ci || { q: '' }; S.ci.cls = b.dataset.calcls; S.ci.occ = b.dataset.calgo; S.tab = 'cin'; render(); ciLoad(); });
   on('[data-cat]', (b) => { S.cat = b.dataset.cat; render(); if (S.cat === 'checkin') ciLoad(); });
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
@@ -2111,9 +2064,9 @@ document.addEventListener('keydown', (e) => {
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,#demoBtn,.tipspanel,.demomenu'))) return;
+  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,.tipspanel'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
-  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) { S.tipsOpen = false; S.demoMenu = false; demoRun++; } delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
+  e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) S.tipsOpen = false; delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
 let swallowDraw = 0;
 ['pointerup', 'click'].forEach((k) => document.addEventListener(k, (e) => { if (Date.now() < delSwallow) { e.stopPropagation(); e.preventDefault(); if (k === 'click') { delSwallow = 0; clearTimeout(swallowDraw); render(); } } }, true));
