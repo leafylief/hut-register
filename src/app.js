@@ -96,7 +96,9 @@ const TIPS = {
 const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
 const tipsNow = () => [...(TIPS[S.tab] || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
-const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
+// The thing a tip points at: the first one sitting well inside the screen, so the tip has room around it.
+const roomy = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top > 70 && r.bottom < innerHeight - 190; };
+const anchorOf = (x) => { const all = [...document.querySelectorAll(x.s)]; return all.find(roomy) || all.find(vis); };
 // Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
 // and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show.
 function placeTips() {
