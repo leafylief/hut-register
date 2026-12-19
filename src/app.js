@@ -92,25 +92,25 @@ const TIPS = {
   drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
-const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh' };
+const PULL = { s: '.top .ev', t: 'Pull down from the top of the page to refresh', left: 1 };
 const tipsNow = () => [...(TIPS[S.tab] || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 const anchorOf = (x) => [...document.querySelectorAll(x.s)].find(vis);
 // Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
-// and stays on screen. A tip whose button isn't on screen right now goes in the list under the circles.
+// and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show.
 function placeTips() {
   document.querySelector('.tiplayer')?.remove();
   if (!S.tipsOpen) return;
   const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
-  const items = [], rest = [];
-  tipsNow().forEach((x) => { const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); else rest.push(x.t); });
+  const items = [];
+  tipsNow().forEach((x) => { const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
   for (const { x, r } of items) {
     layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
     const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
-    const cx = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
+    const cx = Math.max(8, Math.min(innerWidth - w - 8, x.left ? r.left : r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
     const spots = [[cx, r.bottom + G], [cx, r.top - h - G], [r.right + G, cy], [r.left - w - G, cy]];
     const fits = ([l, t]) => l >= 8 && l + w <= innerWidth - 8 && t >= top0 && t + h <= bot0;
     let pick = spots.find((p) => fits(p) && !hits({ l: p[0], r: p[0] + w, t: p[1], b: p[1] + h }));
@@ -119,7 +119,6 @@ function placeTips() {
     pick = pick || spots.find(fits) || [cx, Math.max(top0, Math.min(bot0 - h, r.bottom + G))];
     b.style.left = pick[0] + 'px'; b.style.top = pick[1] + 'px'; taken.push({ l: pick[0] - 4, r: pick[0] + w + 4, t: pick[1] - 4, b: pick[1] + h + 4 });
   }
-  if (rest.length) layer.insertAdjacentHTML('beforeend', `<div class="tipspanel"><ul>${rest.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`);
 }
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
@@ -2064,7 +2063,7 @@ document.addEventListener('keydown', (e) => {
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn,.tipspanel'))) return;
+  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
   e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) S.tipsOpen = false; delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
