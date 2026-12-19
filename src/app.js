@@ -35,9 +35,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const when = (iso, o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }) => (iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', ...o }).format(new Date(iso)) : '');
 const tap = () => NATIVE && Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
 
-if (TEST) Preferences.configure({ group: 'RequiemTest' });
-async function saveP(k, v) { await Preferences.set({ key: k, value: v == null ? '' : String(v) }); }
-async function loadP(k) { return (await Preferences.get({ key: k })).value || null; }
+// The test register keeps its own copy of every saved setting (sign in, theme, ...), apart from the live one's.
+const PK = (k) => (TEST ? 'test.' + k : k);
+async function saveP(k, v) { await Preferences.set({ key: PK(k), value: v == null ? '' : String(v) }); }
+async function loadP(k) { return (await Preferences.get({ key: PK(k) })).value || null; }
 
 function toast(msg, bad = false) {
   document.querySelector('.toast')?.remove();
