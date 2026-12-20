@@ -54,7 +54,7 @@ async function api(path, body, method) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
-  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
+  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error(S.namesOnly ? 'Signed out. Tap your name again.' : 'Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(j.error), { status: r.status, data: j });
   return j;
 }
