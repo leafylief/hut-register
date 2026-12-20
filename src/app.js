@@ -2143,9 +2143,10 @@ async function loadCatalog() {
   S.catalog = await api('catalog');
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
   S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
-  // A show from an earlier night (18 hours past its start, still saved on the tablet) gives way to the next one, unless it was picked by hand.
+  // A show from an earlier night (18 hours past its start, or the next show starts within 6 hours) gives way to the next one, unless it was picked by hand.
   const cur = S.catalog.events.find((e) => e.id === S.eventId);
-  if (!cur || (cur.past && !pickedPast && Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3)) {
+  const nextUp = S.catalog.events.filter((e) => !e.past).map((e) => Date.parse(e.starts_at)).sort((a, b) => a - b)[0];
+  if (!cur || (cur.past && !pickedPast && (Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3 || nextUp - Date.now() < 6 * 3600e3))) {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
