@@ -1644,7 +1644,8 @@ async function saveLater(oid) {
   }
   toast('The card was charged but the sale has not saved yet. Look it up under Transactions in Cash before charging again.', true);
 }
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -2142,9 +2143,11 @@ async function loadCatalog() {
   S.catalog = await api('catalog');
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
   S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
-  if (!S.eventId || !S.catalog.events.some((e) => e.id === S.eventId)) {
+  // A show from an earlier night (18 hours past its start, still saved on the tablet) gives way to the next one, unless it was picked by hand.
+  const cur = S.catalog.events.find((e) => e.id === S.eventId);
+  if (!cur || (cur.past && !pickedPast && Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3)) {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
-    S.eventId = soon?.id || null;
+    S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   render();
 }
