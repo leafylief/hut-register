@@ -175,6 +175,7 @@ function render() {
 async function signedIn(j) {
   S.token = j.token; await saveP('token', j.token);
   S.pinOn = j.pin_on !== false; saveP('pinOn', S.pinOn ? '1' : '0'); S.lockSecs = j.lock_secs || 30;
+  S.namesOnly = !!j.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0');
   const was = S.flyerBy;
   // The master PIN belongs to nobody on the door list, so no name stays marked on the work that follows.
   if (j.master) { S.flyerBy = ''; saveP('flyerBy', ''); }
@@ -252,6 +253,7 @@ async function claimPin(after) {
 // The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
 // it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
 function pinPad(host, done) {
+  if (S.namesOnly !== false) return namePad(host, done); // unknown yet: ask the server, which says if PINs are on
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
@@ -277,6 +279,19 @@ function pinPad(host, done) {
     });
   };
   draw();
+}
+// PINs off: the pad is the door list, and tapping a name signs that person in.
+async function namePad(host, done) {
+  host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center"><img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">who are you?</h2><div class="prow" id="npNames"></div></div></div>`;
+  let names = [];
+  try { names = (await api('pin/names', { all: 1 })).names; } catch (e) { S.namesOnly = false; saveP('namesOnly', '0'); return pinPad(host, done); }
+  const box = host.querySelector('#npNames'); if (!box) return;
+  box.innerHTML = names.map((n) => `<button class="chip big" data-nm="${esc(n)}">${esc(firstOf(n, names))}</button>`).join('');
+  box.querySelectorAll('[data-nm]').forEach((b) => b.onclick = async () => {
+    tap();
+    try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.dataset.nm }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); done(); }
+    catch (e) { toast(e.message, true); }
+  });
 }
 function renderLogin() { pinPad($app, boot); }
 const quickQ = {}; // the last save sent for each name
@@ -2279,10 +2294,10 @@ async function boot() {
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
-    S.pinOn = (await loadP('pinOn')) !== '0';
+    S.pinOn = (await loadP('pinOn')) !== '0'; { const no = await loadP('namesOnly'); S.namesOnly = no === '1' ? true : no === '0' ? false : undefined; }
     const open = Number(await loadP('openUntil')) || 0; if (open) saveP('openUntil', '');
     if (open > Date.now()) pinPassed = true; else lock();
-    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.namesOnly = !!d.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
