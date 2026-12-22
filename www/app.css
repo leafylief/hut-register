@@ -819,3 +819,6 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 #webRefresh{margin-left:auto}#webRefresh+#tipsBtn{margin-left:8px}
 .slidetop{display:flex;align-items:center;gap:16px;margin-bottom:6px}.slidetop .slideval{margin-bottom:0}.slidetop #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.slidetop #famtCustom small{font-size:10px}.slidetop .fcust>span{font-size:11px}
 .flycol{min-width:0}.flycol .fwhen{margin:8px 0 0}
+.pastp .flycol .pastfly{width:100%;max-width:240px}.pastp .flycol h2{font-size:20px;margin:6px 0 2px}
+@media (min-width:761px){.fpanel.pastp{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+@media (min-width:761px){.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{max-height:calc(100dvh - 300px)}}
