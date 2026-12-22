@@ -80,21 +80,21 @@ const I = {
 // Tooltips: the little how tos for the actions you can't see on each screen. With tooltips on, each one sits beside
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
-  sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.grid:not(.tcol) .itile[data-add]', t: 'Hold a drink and drag it to move it' }],
-  money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who' }, { s: '.salesfind h2', t: 'Tap to spread the sales open' }],
-  list: [{ s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
+  sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
   gear: [{ s: '[data-rmrole]', t: 'Tap a role twice to take it off the line up', l: 1 }, { s: '[data-ls]', t: 'How long before the tablet asks for a PIN' }],
   buy: [],
   cin: [],
-  drinks: [{ s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
+  drinks: [{ s: '#editItems', t: 'Edit adds, renames or reprices drinks and snacks' }, { s: '.grid:not(.tcol) .itile[data-add]', t: 'Hold a drink and drag it to move it' }, { s: '#charge', t: 'Charge sends the total to the card reader' }],
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
 // It's about the whole page, so it sits as a line along the bottom instead of beside one thing.
 const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
-const tipsNow = () => [...(TIPS[S.tab] || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
+const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 // The thing a tip points at: the first one sitting well inside the screen, so the tip has room around it.
 const roomy = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top > 70 && r.bottom < innerHeight - 190; };
@@ -638,7 +638,7 @@ const VIEWS = {
     return `<div class="showcols"><div class="page money">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
-        ${line('To pay', m.owed)}${line('Paid', m.paid)}${(m.splits || []).length ? line('Ticket money for splits', m.split_base || 0) + m.splits.map((x) => line(`${esc(firstOf(x.name))} · ${+x.pct}%${x.paid ? ' · paid' : ''}`, x.cents)).join('') : ''}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
+        ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
@@ -1297,18 +1297,14 @@ const lookOf = (nm) => { const t = THEMES.find((x) => x[0] === (S.info?.looks ||
 // Only Lief (or whoever signed in with the master PIN) adds artists to a line up.
 const canBook = () => !!S.master || /^lief\b/i.test(myName());
 
-// split: also offer the amount as a percent of the show's ticket sales (payout amounts only).
+// split: payout amounts also get a Clear.
 function amountSheet(title, cents, save, extra = '', split = false) {
-  sheet(`<div class="ashead"><h2>${esc(title)}</h2>${split ? '<button class="btn o" data-pct aria-label="Percent of ticket sales">%</button>' : ''}</div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${extra}
+  sheet(`<div class="ashead"><h2>${esc(title)}</h2></div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${extra}
     <div class="acts">${split ? '<button class="btn o redclear" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
     const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v, true); close(); } catch (e) { toast(e.message, true); } };
-    // Percent mode: one number, the artist's percent of the show's ticket money. Its dollar worth shows when paying.
-    let pct = false;
-    const pb = v.querySelector('[data-pct]'); if (pb) pb.onclick = () => { pct = !pct; pb.classList.toggle('on', pct); i.value = ''; i.placeholder = pct ? '0 %' : '0.00'; i.focus(); };
     v.querySelector('[data-ok]').onclick = async () => {
-      if (pct) { const n = parseFloat(i.value); if (!(n >= 0 && n <= 100)) return toast('Type a percent, 0 to 100', true); try { await save(null, v, false, n); close(); } catch (e) { toast(e.message, true); } return; }
       const c = i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); }
     };
   });
@@ -1328,11 +1324,7 @@ function ticketCents() {
 }
 function payDrawer() {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  // A split being paid shows what it's worth right now: its percent of tonight's ticket money.
-  const k = S.payOpen || '', m = S.money || {}, list = k === 'all' ? (m.payouts || []).filter((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && p.method !== 'square') : (m.payouts || []).filter((p) => 'p:' + p.id === k);
-  const sp = list.filter((p) => p.pct != null);
-  const worth = sp.length ? `<p class="pdworth">${sp.length > 1 && new Set(sp.map((p) => p.pct)).size === 1 ? `${+sp[0].pct}% each of ${money(m.split_base || 0)} in tickets = ${money(sp[0].amount_cents)} each` : sp.map((p) => `${+p.pct}% of ${money(m.split_base || 0)} in tickets = ${money(p.amount_cents)}`).join(' · ')}</p>` : '';
-  return `<div class="paydrawer">${worth}<div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
+  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
     <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
