@@ -431,6 +431,14 @@ async function quoteCheck() {
 const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.value)} off`);
 // Tickets in the sale are counted with − and + beside the show, so their line in the sale has none.
 const isTicket = (l) => S.catalog?.items?.find((i) => i.product_id === l.product_id)?.kind === 'ticket';
+// Cash or charge with nothing in the sale, on a show: a little note, and the ticket − + light up.
+const nudgeOk = () => !!document.getElementById('fPlus') || (S.cat === 'tickets' && !(S.catalog?.events || []).find((e) => e.id === S.eventId && e.past));
+function nudgeTickets() {
+  const st = document.getElementById('fPlus')?.closest('.stepper');
+  if (!st) return;
+  toast('Add more than 0 tickets');
+  st.classList.remove('nudge'); void st.offsetWidth; st.classList.add('nudge');
+}
 function itemsFor(cat) {
   const items = (S.catalog?.items || []).filter((i) => i.category === cat);
   // Tickets stay in date order; picking one never moves it.
@@ -547,7 +555,7 @@ const VIEWS = {
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
         <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o" id="cash" ${S.cart.length ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main" id="charge" ${qrMode() ? '' : S.cart.length ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
   },
@@ -875,8 +883,8 @@ function wireCart() {
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
-  on('#cash', () => needPerson(() => cashSheet()));
-  on('#charge', () => (qrMode() ? ticketQr() : needPerson(startCharge)));
+  on('#cash', () => (S.cart.length ? needPerson(() => cashSheet()) : nudgeTickets()));
+  on('#charge', () => (qrMode() ? ticketQr() : S.cart.length ? needPerson(startCharge) : nudgeTickets()));
 }
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
