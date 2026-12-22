@@ -438,6 +438,11 @@ function nudgeTickets() {
   if (!st) return;
   toast('Add more than 0 tickets');
   st.classList.remove('nudge'); void st.offsetWidth; st.classList.add('nudge');
+  // The rest of the page darkens around the − + for a moment.
+  document.querySelector('.nudgeveil')?.remove();
+  const r = st.getBoundingClientRect(), v = document.createElement('div'); v.className = 'nudgeveil';
+  v.style.cssText = `--x:${r.left - 8}px;--y:${r.top - 8}px;--w:${r.width + 16}px;--h:${r.height + 16}px`;
+  document.body.appendChild(v); setTimeout(() => v.remove(), 1800);
 }
 function itemsFor(cat) {
   const items = (S.catalog?.items || []).filter((i) => i.category === cat);
@@ -920,6 +925,8 @@ function wire() {
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
+  // On the website only (no pull down with a mouse): the refresh circle lights up, then says Refreshed.
+  on('#webRefresh', async (b) => { b.classList.add('on'); try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
   // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
   // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
