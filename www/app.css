@@ -725,7 +725,7 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 
 .gear .chip,#pingNow,.gear .gbtns .btn{width:66px;height:66px;font-size:11.5px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{width:60px;height:60px}.page.gear>h2{margin:0;font-size:24px}.page.gear{gap:8px}
 .page.vibe ul.etq li{margin-bottom:8px;font-size:18px}.etqfoot{margin-top:8px}
-.fpanel .cdisc.big .chip{width:70px;height:70px;font-size:11.5px}.fpanel .cdisc.big .chip i{font-size:10.5px}.fpanel>h2{font-size:24px}.fpanel .pextras h3{margin:0 0 4px}#famtCustom{width:66px;height:66px;margin-top:8px}
+.fpanel .cdisc.big .chip{width:84px;height:84px;font-size:13px}.fpanel .cdisc.big .chip i{font-size:12px}.fpanel>h2{font-size:24px}.fpanel .pextras h3{margin:0 0 4px}#famtCustom{width:66px;height:66px;margin-top:8px}
 .fpanel.noflyer .dates .chip,.fpanel.noflyer .datechip{transform:none}.fpanel.noflyer .bfnew>button{margin:0}#bfk,#bfAdd{width:62px;height:62px;font-size:12px}.fpanel.noflyer .card.bookfor{padding-top:8px;padding-bottom:8px}
 }
 /* Ticket panel: the flyer spans many grid rows, and a gap between each empty row was adding height nobody could
@@ -816,3 +816,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .tiplayer .tipfoot{position:fixed;left:50%;bottom:calc(96px + var(--safe-b,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);font-weight:700;font-size:14px;padding:9px 14px;box-shadow:0 6px 18px rgba(0,0,0,.6);white-space:nowrap}
 
 /* The $ circle on a sliding scale, with "custom" under it */.fcust{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.fcust>span{font-size:13px;color:var(--muted);text-transform:lowercase}
+/* Add ticket: a circle under the ticket count */.faddt{width:96px;height:96px;border-radius:50%;padding:6px;margin:4px 0 12px;font-size:15px;line-height:1.15;color:#6fa8ff;border-color:#6fa8ff}html.dark .faddt{color:#9cc4ff}

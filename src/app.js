@@ -54,7 +54,7 @@ async function api(path, body, method) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
-  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
+  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error(S.namesOnly ? 'Signed out. Tap your name again.' : 'Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(j.error), { status: r.status, data: j });
   return j;
 }
@@ -80,7 +80,7 @@ const I = {
 // Tooltips: the little how tos for the actions you can't see on each screen. With tooltips on, each one sits beside
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
-  sell: [{ s: '#fPlus', t: 'Tap + once for each ticket' }, { s: '#famt', t: 'Slide to the amount they want to give' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#charge:not([disabled])', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
+  sell: [{ s: '#fPlus', t: 'Tap + for more than one ticket' }, { s: '#fAdd', t: 'Puts the tickets in the sale at the price above' }, { s: '#famt', t: 'Slide to the amount they want to give' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#charge:not([disabled])', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
   money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who' }, { s: '.salesfind h2', t: 'Tap to spread the sales open' }],
   list: [{ s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
@@ -175,6 +175,7 @@ function render() {
 async function signedIn(j) {
   S.token = j.token; await saveP('token', j.token);
   S.pinOn = j.pin_on !== false; saveP('pinOn', S.pinOn ? '1' : '0'); S.lockSecs = j.lock_secs || 30;
+  S.namesOnly = !!j.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0');
   const was = S.flyerBy;
   // The master PIN belongs to nobody on the door list, so no name stays marked on the work that follows.
   if (j.master) { S.flyerBy = ''; saveP('flyerBy', ''); }
@@ -228,6 +229,7 @@ async function myNewPin() {
 // The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
 // it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
 function pinPad(host, done) {
+  if (S.namesOnly !== false) return namePad(host, done); // not known yet: the server says whether PINs are on
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
@@ -251,6 +253,19 @@ function pinPad(host, done) {
     });
   };
   draw();
+}
+// PINs off: the pad is the door list, and tapping a name signs that person in.
+async function namePad(host, done) {
+  host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center"><img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">who are you?</h2><div class="prow" id="npNames"></div></div></div>`;
+  let names = [];
+  try { names = (await api('pin/people', {})).names; } catch { S.namesOnly = false; saveP('namesOnly', '0'); return pinPad(host, done); }
+  const box = host.querySelector('#npNames'); if (!box) return;
+  box.innerHTML = names.map((n) => `<button class="chip big" data-nm="${esc(n)}">${esc(firstOf(n, names))}</button>`).join('');
+  box.querySelectorAll('[data-nm]').forEach((b) => b.onclick = async () => {
+    tap();
+    try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.dataset.nm }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); done(); }
+    catch (e) { toast(e.message, true); }
+  });
 }
 function renderLogin() { pinPad($app, boot); }
 const quickQ = {}; // the last save sent for each name
@@ -908,22 +923,15 @@ function wire() {
   on('#editItems', () => itemsSheet());
   fitDrinks(); dragDrinks();
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
-  on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
-  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
+  // The stepper picks how many (one to start); "add ticket" puts them in the sale at the price picked above.
+  on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
+  on('#fPlus', () => { keepAmt(); S.flyerQty++; render(); });
+  on('#fAdd', () => { keepAmt(); addFromPanel(); });
+  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; render(); }));
   const fr = document.getElementById('famt');
   if (fr && fr.type === 'range') {
-    // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
-    // so the slider keeps moving under the finger.
-    fr.oninput = () => {
-      S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt);
-      if (repriceSliding(S.flyerFor, S.flyerAmt)) {
-        const tmp = document.createElement('div'); tmp.innerHTML = VIEWS.sell();
-        const n = tmp.querySelector('aside.cart'), o = document.querySelector('aside.cart');
-        if (n && o) { o.innerHTML = n.innerHTML; wireCart(); }
-      }
-    };
+    fr.oninput = () => { S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
   }
-  on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); savePrefs(); if (S.info && myName()) S.info.looks = { ...(S.info.looks || {}), [myName().toLowerCase()]: S.theme }; applyTheme(); render(); });
   on('[data-set]', (b) => setSheet(+b.dataset.set));
@@ -1177,22 +1185,13 @@ function flyerPanel(items) {
   return `<section class="fpanel">
     ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents)}/each</p>
-    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
       <div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>` : ''}
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.flyerQty}</b><button id="fPlus">+</button></div><span class="fhint">ticket${S.flyerQty === 1 ? '' : 's'}</span></div>
+    <button class="btn o faddt" id="fAdd">add ${S.flyerQty === 1 ? 'ticket' : S.flyerQty + ' tickets'}</button>
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
-}
-// Sliding scale: moving the price changes the tickets for that show already in the sale (all at the new price).
-function repriceSliding(pid, c) {
-  const it = S.catalog?.items.find((i) => i.product_id === pid);
-  const lines = S.cart.filter((l) => l.product_id === pid && l.price_cents != null);
-  if (!it || !c || !lines.length) return false;
-  const qty = lines.reduce((a, l) => a + l.qty, 0), first = lines[0];
-  S.cart = S.cart.filter((l) => !lines.includes(l));
-  S.cart.push({ ...first, key: lineKey(it, c), name: `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})`, unit: c, price_cents: c, qty });
-  return true;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
@@ -2255,10 +2254,10 @@ async function boot() {
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
-    S.pinOn = (await loadP('pinOn')) !== '0';
+    S.pinOn = (await loadP('pinOn')) !== '0'; { const no = await loadP('namesOnly'); S.namesOnly = no === '1' ? true : no === '0' ? false : undefined; }
     const open = Number(await loadP('openUntil')) || 0; if (open) saveP('openUntil', '');
     if (open > Date.now()) pinPassed = true; else lock();
-    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.namesOnly = !!d.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
