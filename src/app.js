@@ -879,7 +879,7 @@ function wireCart() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
-  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = false; S.oneKey = null; render(); });
+  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; S.oneKey = null; render(); }); // cleared stays empty; the next sale starts with one again
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
@@ -931,7 +931,7 @@ function wire() {
     // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
     // so the slider keeps moving under the finger.
     fr.oninput = () => {
-      S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt);
+      S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); 
       if (repriceSliding(S.flyerFor, S.flyerAmt)) {
         const tmp = document.createElement('div'); tmp.innerHTML = VIEWS.sell();
         const n = tmp.querySelector('aside.cart'), o = document.querySelector('aside.cart');
@@ -1195,9 +1195,7 @@ function flyerPanel(items) {
   return `<section class="fpanel">
     ${it.flyer ? `<div class="flycol"><img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">${whenLine}</div>` : ''}<h2>${esc(it.event || it.name)}</h2>
     ${it.flyer ? '' : whenLine}
-    ${slide ? `<div class="slidebox"><div class="slidetop"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div><div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>
-      <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
-      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div></div>` : ''}
+    ${slide ? `<div class="slidebox"><p class="slidelbl">slide the price</p><div class="sliderow"><div class="slidecol"><input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}"><div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div></div><div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div></div>` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }
