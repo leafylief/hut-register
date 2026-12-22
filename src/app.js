@@ -92,7 +92,7 @@ const TIPS = {
   drinks: [{ s: '#editItems', t: 'Edit adds, renames or reprices drinks and snacks' }, { s: '.grid:not(.tcol) .itile[data-add]', t: 'Hold a drink and drag it to move it' }, { s: '#charge', t: 'Charge sends the total to the card reader' }],
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
-// It's about the whole page, so it sits as a line along the bottom instead of beside one thing.
+// It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
 const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
 const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
@@ -108,6 +108,8 @@ function placeTips() {
   const items = [];
   tipsNow().forEach((x) => { if (x.foot) return layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
+  // The refresh line sits across the top; nothing else may land on it.
+  const ft = layer.querySelector('.tipfoot')?.getBoundingClientRect(); if (ft) taken.push({ l: ft.left - 6, r: ft.right + 6, t: ft.top - 6, b: ft.bottom + 6 });
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
   for (const { x, r } of items) {
