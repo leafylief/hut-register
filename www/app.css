@@ -817,3 +817,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 /* The $ circle on a sliding scale, with "custom" under it */.fcust{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.fcust>span{font-size:13px;color:var(--muted);text-transform:lowercase}
 /* Add ticket: a circle under the ticket count */.faddt{width:96px;height:96px;border-radius:50%;padding:6px;margin:4px 0 12px;font-size:15px;line-height:1.15;color:#6fa8ff;border-color:#6fa8ff}html.dark .faddt{color:#9cc4ff}
+#webRefresh{margin-left:auto}#webRefresh+#tipsBtn{margin-left:8px}

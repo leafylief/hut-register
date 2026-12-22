@@ -161,7 +161,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
-      <button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${NATIVE ? '' : '<button id="webRefresh" class="tipsbtn" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -927,6 +927,8 @@ function wire() {
   on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty++; render(); });
   on('#fAdd', () => { keepAmt(); addFromPanel(); });
+  // On the website only (no pull down there with a mouse): the same refresh as pulling down on the iPad.
+  on('#webRefresh', async () => { try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } });
   on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; render(); }));
   const fr = document.getElementById('famt');
   if (fr && fr.type === 'range') {
