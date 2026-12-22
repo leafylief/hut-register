@@ -739,8 +739,8 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 
 /* Cash page: a long payout list scrolls inside its own box instead of pushing transactions off the page */
 @media (min-width:761px){.page.money>.payouts{max-height:calc(100dvh - 212px)}.page.money>.payouts .row.pay{padding-top:2px;padding-bottom:2px}}
-/* Sign in pad: "first time" is a light blue circle in every look */
-html #firstPin{background:#cfe6ff;border-color:#cfe6ff;color:#13213f;cursor:pointer}
+
+
 /* The ticket QR code: black on white so any phone camera reads it */
 .qrbox{background:#fff;padding:10px;width:min(300px,60vh,70vw);margin:0 auto}.qrbox svg{display:block;width:100%;height:auto}
 /* Ticket tiles with a flyer: the ticket and price on a solid strip, nothing printed over the flyer's own words */

@@ -54,7 +54,7 @@ async function api(path, body, method) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
-  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error(S.namesOnly ? 'Signed out. Tap your name again.' : 'Signed out. Enter the PIN again.'); }
+  if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(j.error), { status: r.status, data: j });
   return j;
 }
@@ -175,7 +175,6 @@ function render() {
 async function signedIn(j) {
   S.token = j.token; await saveP('token', j.token);
   S.pinOn = j.pin_on !== false; saveP('pinOn', S.pinOn ? '1' : '0'); S.lockSecs = j.lock_secs || 30;
-  S.namesOnly = !!j.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0');
   const was = S.flyerBy;
   // The master PIN belongs to nobody on the door list, so no name stays marked on the work that follows.
   if (j.master) { S.flyerBy = ''; saveP('flyerBy', ''); }
@@ -206,7 +205,7 @@ async function ticketQr() {
 async function newMasterPin() {
   const mine = await askPin('Your own PIN first'); if (mine == null) return;
   for (;;) {
-    const a = await askPin('New master PIN', null, '6 to 10 digits'); if (a == null) return;
+    const a = await askPin('New master PIN', '6 to 10 digits'); if (a == null) return;
     if (!/^\d{6,10}$/.test(a)) { toast('The master PIN is 6 to 10 digits', true); continue; }
     const again = await askPin('Type it once more'); if (again == null) return;
     if (again !== a) { toast('Those two didn\'t match. Try again.', true); continue; }
@@ -226,46 +225,19 @@ async function myNewPin() {
     return;
   }
 }
-// First PIN, from the sign in pad or Settings: the door names that have none yet, then 4 digits typed twice. Each step has a back button.
-async function claimPin(after) {
-  let names = [];
-  try { names = (await api('pin/names', {})).names; } catch (e) { return toast(e.message, true); }
-  if (!names.length) return toast('Everyone on the door list has a PIN. The master PIN can reset one here.', true);
-  const pickName = () => new Promise((ok) => {
-    const v = sheet(`<h2>Who are you?</h2><div class="prow">${names.map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n, names))}</button>`).join('')}</div><button class="pcirc" data-back>Back</button>`, (v, close) => {
-      v.querySelectorAll('[data-an]').forEach((b) => b.onclick = () => { tap(); close(); ok(b.dataset.an); });
-      v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(null); };
-    });
-    v.onclick = (e) => { if (e.target === v) { v.remove(); ok(null); } };
-  });
-  for (;;) {
-    const name = await pickName(); if (!name) return;
-    for (;;) {
-      const a = await askPin('Pick a 4 digit PIN', true); if (a == null) return; if (a === BACK) break;
-      if (!/^\d{4}$/.test(a)) { toast('A PIN is 4 digits', true); continue; }
-      const again = await askPin('Type it once more', true); if (again == null) return; if (again === BACK) continue;
-      if (again !== a) { toast('Those two didn\'t match. Try again.', true); continue; }
-      try { await signedIn(await api('pin/claim', { name, pin: a })); after(); } catch (e) { toast(e.message, true); }
-      return;
-    }
-  }
-}
 // The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
 // it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
 function pinPad(host, done) {
-  if (S.namesOnly !== false) return namePad(host, done); // unknown yet: ask the server, which says if PINs are on
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
       <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : '<button class="pcirc" id="firstPin">First time</button>'}
+      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
-    // First time: pick your name from the door list and choose your own PIN, right from the sign in pad.
-    // Tapping the red circle clears it, which brings "first time" back.
+    // A wrong PIN shows a red circle; tapping it clears it.
     const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
-    const fp = host.querySelector('#firstPin'); if (fp) fp.onclick = () => { tap(); claimPin(done); };
     host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
       tap(); const k = b.dataset.k; if (k !== '→') wrong = false;
       if (k === '⌫') pin = pin.slice(0, -1);
@@ -279,19 +251,6 @@ function pinPad(host, done) {
     });
   };
   draw();
-}
-// PINs off: the pad is the door list, and tapping a name signs that person in.
-async function namePad(host, done) {
-  host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center"><img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">who are you?</h2><div class="prow" id="npNames"></div></div></div>`;
-  let names = [];
-  try { names = (await api('pin/names', { all: 1 })).names; } catch (e) { S.namesOnly = false; saveP('namesOnly', '0'); return pinPad(host, done); }
-  const box = host.querySelector('#npNames'); if (!box) return;
-  box.innerHTML = names.map((n) => `<button class="chip big" data-nm="${esc(n)}">${esc(firstOf(n, names))}</button>`).join('');
-  box.querySelectorAll('[data-nm]').forEach((b) => b.onclick = async () => {
-    tap();
-    try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.dataset.nm }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); done(); }
-    catch (e) { toast(e.message, true); }
-  });
 }
 function renderLogin() { pinPad($app, boot); }
 const quickQ = {}; // the last save sent for each name
@@ -730,14 +689,12 @@ function saleRows() {
 function salesCard() {
   return `<div class="card salesfind${S.salesOpen ? ' open' : ''}${shut('sales')}"><div class="sftop"><h2 data-fold="sales">Transactions${txSum()}</h2></div><div id="saleRes">${saleRows()}</div></div>`;
 }
-// A PIN pad in a sheet. Gives back the digits typed, null if it was closed, or BACK when its back button was tapped.
+// A PIN pad in a sheet. Gives back the digits typed, or null if it was closed.
 // Every pad starts at four dots, so nothing hints at a longer PIN; a fifth and sixth dot appear only as they are typed.
-const BACK = 'back';
-function askPin(title, back, note = '') {
+function askPin(title, note = '') {
   return new Promise((ok) => {
     let pin = '';
-    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2>${note ? `<p style="color:var(--muted);text-align:center;margin:0 0 8px">${note}</p>` : ''}<div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>${back ? '<button class="pcirc" data-back>Back</button>' : ''}`, (v, close) => {
-      if (back) v.querySelector('[data-back]').onclick = () => { tap(); close(); ok(BACK); };
+    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2>${note ? `<p style="color:var(--muted);text-align:center;margin:0 0 8px">${note}</p>` : ''}<div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>`, (v, close) => {
       const dots = () => { v.querySelector('.pin').innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join(''); };
       v.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
         tap(); const k = b.dataset.k;
@@ -930,7 +887,7 @@ function wire() {
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
   // Working the door: with PINs on, switching to another person takes that person's own PIN.
   // With PINs off, tapping a name says who is on the door. With PINs on there are no names here: "switch person"
-  // puts the PIN pad up and whoever types their PIN (or sets one with "first time") is the one signed in.
+  // puts the PIN pad up and whoever types their PIN is the one signed in.
   on('[data-door]', async (b) => { const nm = b.dataset.door; S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
   on('#pingNow', () => checkNet());
   on('#reloadApp', reloadApp);
@@ -1219,7 +1176,7 @@ function flyerPanel(items) {
   const slide = it.max_cents && it.max_cents > it.price_cents;
   return `<section class="fpanel">
     ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
-    <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${money(it.price_cents)} to ${money(it.max_cents)}` : money(it.price_cents)}</p>
+    <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents)}/each</p>
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
@@ -2298,10 +2255,10 @@ async function boot() {
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
-    S.pinOn = (await loadP('pinOn')) !== '0'; { const no = await loadP('namesOnly'); S.namesOnly = no === '1' ? true : no === '0' ? false : undefined; }
+    S.pinOn = (await loadP('pinOn')) !== '0';
     const open = Number(await loadP('openUntil')) || 0; if (open) saveP('openUntil', '');
     if (open > Date.now()) pinPassed = true; else lock();
-    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.namesOnly = !!d.names_only; saveP('namesOnly', S.namesOnly ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
+    try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
