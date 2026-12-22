@@ -1181,10 +1181,9 @@ function flyerPanel(items) {
   return `<section class="fpanel">
     ${it.flyer ? `<img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">` : ''}<h2>${esc(it.event || it.name)}</h2>
     <p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents)}/each</p>
-    ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
+    ${slide ? `<div class="slidebox"><div class="slidetop"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div><div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
-      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
-      <div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>` : ''}
+      <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div></div>` : ''}
     <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }

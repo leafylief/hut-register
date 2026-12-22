@@ -817,3 +817,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 
 /* The $ circle on a sliding scale, with "custom" under it */.fcust{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.fcust>span{font-size:13px;color:var(--muted);text-transform:lowercase}
 #webRefresh{margin-left:auto}#webRefresh+#tipsBtn{margin-left:8px}
+.slidetop{display:flex;align-items:center;gap:16px;margin-bottom:6px}.slidetop .slideval{margin-bottom:0}.slidetop #famtCustom{margin:0}
