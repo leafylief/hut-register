@@ -103,7 +103,7 @@ const anchorOf = (x) => { const all = [...document.querySelectorAll(x.s)]; retur
 // and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show.
 function placeTips() {
   document.querySelector('.tiplayer')?.remove();
-  if (!S.tipsOpen) return;
+  if (!S.tipsOpen || locked) return;
   const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
   const items = [];
   tipsNow().forEach((x) => { if (x.foot) return layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
@@ -300,7 +300,7 @@ let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cov
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
 function lock() {
   if (locked || !S.token || !S.pinOn) return;
-  locked = true;
+  locked = true; S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
   const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
   pinPad(c, () => { pinPassed = true; unlock(); });
 }

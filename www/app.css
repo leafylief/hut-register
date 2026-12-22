@@ -632,7 +632,7 @@ html .page .salesfind.open #saleRes{flex:none;max-height:none;height:auto;overfl
 .page.gear .glook .lkrow .chip.on{background:var(--sw);color:var(--sf);border-color:var(--sf);box-shadow:0 0 0 2px var(--sf)}
 #bfk.on::before,#ck.on::before{content:'✓ '}
 /* The PIN cover sits over everything that was open; sheets and messages it raises sit over it. */
-.lockcover{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex}.lockcover~.veil{z-index:80}
+.lockcover{position:fixed;inset:0;z-index:76;background:var(--bg);display:flex}.lockcover~.veil{z-index:80}
 /* Round buttons on the PIN pads (set my pin, back) and the wrong PIN notice */
 .pcirc{width:84px;height:84px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:13px;line-height:1.15;margin:14px auto 0;display:flex;align-items:center;justify-content:center;text-align:center}
 /* Names and choices in pick sheets are circles */
