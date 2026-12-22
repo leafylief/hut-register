@@ -879,7 +879,7 @@ function wireCart() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
-  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; S.oneKey = null; render(); }); // cleared stays empty; the next sale starts with one again
+  on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; render(); });
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
@@ -920,10 +920,10 @@ function wire() {
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
-  // Every sale on a show starts with one ticket in it. Taking it out with − (for just a drink) leaves it out until the
-  // next sale. Switching shows swaps that untouched ticket for the new show's.
+  // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
+  // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
-    S.oneIn = true; S.flyerQty = 1; addFromPanel(); S.oneKey = S.cart[S.cart.length - 1]?.key; return;
+    S.oneIn = true; S.flyerQty = 1; addFromPanel(); return;
   }
   on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
@@ -1151,7 +1151,7 @@ function addItem(pid) {
     render();
 
   };
-  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; dropOne(); S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
+  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" data-num="decimal" inputmode="none" value="${(it.price_cents / 100).toFixed(2)}">
@@ -1398,7 +1398,6 @@ function orderBody(method) {
 }
 
 function done(total, method) {
-  S.oneIn = false; S.oneKey = null;
   S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render();
   if (method === 'cash') sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Cash sale done</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
@@ -1618,8 +1617,7 @@ async function saveLater(oid) {
   toast('The card was charged but the sale has not saved yet. Look it up under Transactions in Cash before charging again.', true);
 }
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function dropOne() { const l = S.cart.find((x) => x.key === S.oneKey); if (l && l.qty === 1) S.cart.splice(S.cart.indexOf(l), 1); S.oneIn = false; S.oneKey = null; }
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; dropOne(); S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
