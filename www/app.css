@@ -821,4 +821,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .flycol{min-width:0}.flycol .fwhen{margin:8px 0 0}
 .pastp .flycol .pastfly{width:100%;max-width:240px}.pastp .flycol h2{font-size:20px;margin:6px 0 2px}
 @media (min-width:761px){.fpanel.pastp{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
-@media (min-width:761px){.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{max-height:calc(100dvh - 300px)}}
+@media (min-width:761px){.fpanel:has(>.flycol){grid-template-columns:auto minmax(0,1fr)}.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{max-height:calc(100dvh - 300px);width:auto;max-width:min(40vw,460px)}.fpanel>.flycol{max-width:min(40vw,460px)}}
