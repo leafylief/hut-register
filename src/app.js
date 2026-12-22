@@ -1198,7 +1198,7 @@ function flyerPanel(items) {
   setTimeout(() => { S.lastFly = it.product_id; }, 0);
   const slide = it.max_cents && it.max_cents > it.price_cents;
   // The date and price per ticket sit under the flyer.
-  const whenLine = `<p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${short(it.price_cents)} to ${short(it.max_cents)}` : short(it.price_cents)}/each</p>`;
+  const whenLine = `<p class="fwhen">${esc(when(it.starts_at, { month: 'long', day: 'numeric' }))} · ${slide ? `${short(it.price_cents)}-${String(short(it.max_cents)).slice(1)}` : short(it.price_cents)}/each</p>`;
   return `<section class="fpanel">
     ${it.flyer ? `<div class="flycol"><img class="bigflyer${S.lastFly !== it.product_id ? ' swapin' : ''}" src="${esc(it.flyer)}" alt="">${whenLine}</div>` : ''}<h2>${esc(it.event || it.name)}</h2>
     ${it.flyer ? '' : whenLine}
