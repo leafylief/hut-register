@@ -433,16 +433,20 @@ const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.val
 const isTicket = (l) => S.catalog?.items?.find((i) => i.product_id === l.product_id)?.kind === 'ticket';
 // Cash or charge with nothing in the sale, on a show: a little note, and the ticket − + light up.
 const nudgeOk = () => !!document.getElementById('fPlus') || (S.cat === 'tickets' && !(S.catalog?.events || []).find((e) => e.id === S.eventId && e.past));
-function nudgeTickets() {
-  const st = document.getElementById('fPlus')?.closest('.stepper');
-  if (!st) return;
-  toast('Add more than 0 tickets');
-  st.classList.remove('nudge'); void st.offsetWidth; st.classList.add('nudge');
-  // The rest of the page darkens around the − + for a moment.
+function nudgeTickets() { nudge(document.getElementById('fPlus')?.closest('.stepper'), 'Add more than 0 tickets'); }
+// Points at what needs doing: a short note, the page darkens around it, and it lights up. Any tap clears it.
+function nudge(el, msg) {
+  if (!el) return toast(msg, true);
+  toast(msg);
+  el.scrollIntoView?.({ block: 'nearest' });
+  el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
   document.querySelector('.nudgeveil')?.remove();
-  const r = st.getBoundingClientRect(), v = document.createElement('div'); v.className = 'nudgeveil';
+  const r = el.getBoundingClientRect(), v = document.createElement('div'); v.className = 'nudgeveil';
   v.style.cssText = `--x:${r.left - 8}px;--y:${r.top - 8}px;--w:${r.width + 16}px;--h:${r.height + 16}px`;
-  document.body.appendChild(v); setTimeout(() => v.remove(), 1800);
+  document.body.appendChild(v);
+  const off = () => { v.remove(); el.classList.remove('nudge'); document.removeEventListener('pointerdown', off, true); };
+  setTimeout(() => document.addEventListener('pointerdown', off, true), 50);
+  setTimeout(off, 8000);
 }
 function itemsFor(cat) {
   const items = (S.catalog?.items || []).filter((i) => i.category === cat);
@@ -520,7 +524,7 @@ function wireBookFor() {
   on('#bfk', (b) => b.classList.toggle('on'));
   on('#bfAdd', () => {
     const c = { name: document.getElementById('bfn').value.trim(), phone: document.getElementById('bfp').value.trim(), email: document.getElementById('bfe').value.trim(), news: document.getElementById('bfk').classList.contains('on') };
-    if (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email)) return toast('Add their name, a 10 digit phone and an email', true);
+    if (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email)) return nudge(document.getElementById(!c.name ? 'bfn' : c.phone.replace(/\D/g, '').length < 10 ? 'bfp' : 'bfe'), 'Add their name, a 10 digit phone and an email');
     S.customer = c; render();
   });
   const q = document.getElementById('bfq'); if (!q) return;
@@ -932,7 +936,7 @@ function wire() {
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
     S.oneIn = true; S.flyerQty = 1; addFromPanel(); return;
   }
-  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
+  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { const it = S.catalog.items.find((i) => i.product_id === S.flyerFor); if (c > 0 && it && c < it.price_cents) return setTimeout(() => nudge(document.getElementById('famt')?.closest('.slidecol'), `The lowest price is ${short(it.price_cents)}`), 300); S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
   if (fr && fr.type === 'range') {
     // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
@@ -999,14 +1003,14 @@ function wire() {
   on('[data-pgo]', async () => {
     if (S.payOpen === 'all') {
       // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
-      if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) return toast('Set the amount first', true);
+      if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) { const u = S.money.payouts.concat(S.money.suggest).find((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents); return nudge(document.querySelector(`[data-pamt="${u?.id}"]`), 'Set the amount first'); }
       const how = S.payHow || 'cash'; S.payOpen = null;
       paySave('payout/' + S.eventId + '/djs', { pay: true, method: how, by: myName() }, () => artistsNow((p) => { p.method = how; if (how !== 'square') p.paid_at = new Date().toISOString(); }));
       return;
     }
     const pid = S.payOpen.split(':')[1];
     // An outvoice with no amount would go out as $0.00, so it needs its amount first.
-    if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return toast('Set the amount first', true);
+    if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return nudge(document.querySelector(`[data-pamt="${pid}"]`), 'Set the amount first');
     const how = S.payHow || 'cash'; S.payOpen = null;
     paySave('payout/' + pid, { paid: true, method: how, by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = new Date().toISOString(); });
   });
@@ -1392,7 +1396,7 @@ function customerSheet(note, then, strict) {
     v.querySelector('#ck').onclick = (e) => e.currentTarget.classList.toggle('on');
     v.querySelector('[data-ok]').onclick = () => {
       const c = { name: v.querySelector('#cn').value.trim(), phone: v.querySelector('#cp').value.trim(), email: v.querySelector('#ce').value.trim(), news: v.querySelector('#ck').classList.contains('on') };
-      if (strict && (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email))) return toast('Add their name, a 10 digit phone and an email', true);
+      if (strict && (!c.name || c.phone.replace(/\D/g, '').length < 10 || !/^\S+@\S+\.\S+$/.test(c.email))) return nudge(!c.name ? v.querySelector('#cn') : c.phone.replace(/\D/g, '').length < 10 ? v.querySelector('#cp') : v.querySelector('#ce'), 'Add their name, a 10 digit phone and an email');
       if (!c.name && !c.phone && !c.email) return toast('Add a name, phone or email', true);
       S.customer = c; close(); render(); then?.();
     };
@@ -1594,7 +1598,7 @@ async function payScreen() {
     try { await api('sim/tap', { device: simDev }); await finish(); } catch (e) { canTap = true; draw(); st(e.message); }
   }
   async function begin() {
-    if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return; }
+    if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return nudge(document.getElementById('connRd'), 'Connect the card reader first'); }
     if (!(NATIVE ? !!S.reader : simOk)) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
     const mine = ++run;
