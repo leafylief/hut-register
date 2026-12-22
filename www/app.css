@@ -297,13 +297,13 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .slideends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
 /* Flyer on the left, the show's name, price and choices beside it, so the space is used. */
 @media (min-width:761px){.fpanel{display:grid;column-gap:24px;align-content:start;align-items:start}
-.fpanel>.bigflyer{grid-column:1;grid-row:1/span 30}.fpanel>*:not(.bigflyer){grid-column:2;min-width:0}.fpanel>h2{margin-top:0}}.readerpulse{width:110px;height:110px;margin:8px auto 14px;border-radius:50%;border:3px solid var(--green);display:grid;place-items:center;animation:rp 1.6s ease-in-out infinite}.readerpulse div{width:46px;height:46px;border-radius:0;background:var(--green);opacity:.85}
+.fpanel>.flycol{grid-column:1;grid-row:1/span 30}.fpanel>*:not(.flycol){grid-column:2;min-width:0}.fpanel>h2{margin-top:0}}.readerpulse{width:110px;height:110px;margin:8px auto 14px;border-radius:50%;border:3px solid var(--green);display:grid;place-items:center;animation:rp 1.6s ease-in-out infinite}.readerpulse div{width:46px;height:46px;border-radius:0;background:var(--green);opacity:.85}
 @keyframes rp{0%,100%{box-shadow:0 0 0 0 rgba(111,168,255,.5)}50%{box-shadow:0 0 0 18px rgba(111,168,255,0)}}
 .pextras{max-width:620px}.pextras h3{margin:0 0 8px}.cdisc.big{padding:0}.cdisc.big button{padding:14px 10px;font-size:15px}
 .fpanel .bigflyer.swapin{height:auto;max-height:62vh;width:auto;max-width:min(46vw,420px);animation:swapin .28s ease-out}
 @keyframes swapin{from{opacity:0;transform:translateX(-40px) scale(.92)}to{opacity:1;transform:none}}
 @media (min-width:761px){.fpanel{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);overflow-x:hidden}
-.fpanel>.bigflyer,.fpanel .bigflyer.swapin{width:100%;max-width:100%;height:auto;max-height:64vh;object-fit:contain;object-position:top left}}.fpanel .slidebox{max-width:100%}.tsales h2{margin-bottom:14px}
+.fpanel .bigflyer,.fpanel .bigflyer.swapin{width:100%;max-width:100%;height:auto;max-height:64vh;object-fit:contain;object-position:top left}}.fpanel .slidebox{max-width:100%}.tsales h2{margin-bottom:14px}
 /* Discount buttons: clean tiles, name on top, amount under it, everything inside the box. */
 .cdisc .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;overflow:hidden;white-space:normal}
 .cdisc .chip i{font-style:normal;font-weight:600;color:var(--muted)}.cdisc .chip.on i{color:inherit}
@@ -818,3 +818,4 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 /* The $ circle on a sliding scale, with "custom" under it */.fcust{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.fcust>span{font-size:13px;color:var(--muted);text-transform:lowercase}
 #webRefresh{margin-left:auto}#webRefresh+#tipsBtn{margin-left:8px}
 .slidetop{display:flex;align-items:center;gap:16px;margin-bottom:6px}.slidetop .slideval{margin-bottom:0}.slidetop #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.slidetop #famtCustom small{font-size:10px}.slidetop .fcust>span{font-size:11px}
+.flycol{min-width:0}.flycol .fwhen{margin:8px 0 0}
