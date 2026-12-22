@@ -1181,7 +1181,7 @@ function flyerPanel(items) {
     ${slide ? `<div class="slidebox"><div class="slideval" id="famtv">${money(S.flyerAmt ?? it.price_cents)}</div>
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
-      <button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button></div>` : ''}
+      <div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>` : ''}
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
 }
 // Sliding scale: moving the price changes the tickets for that show already in the sale (all at the new price).
