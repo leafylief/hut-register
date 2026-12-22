@@ -80,7 +80,7 @@ const I = {
 // Tooltips: the little how tos for the actions you can't see on each screen. With tooltips on, each one sits beside
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
-  sell: [{ s: '#fPlus', t: 'Tap + for more than one ticket' }, { s: '#fAdd', t: 'Puts the tickets in the sale at the price above' }, { s: '#famt', t: 'Slide to the amount they want to give' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#charge:not([disabled])', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
+  sell: [{ s: '#fPlus', t: 'Tap + once for each ticket' }, { s: '#famt', t: 'Slide to the amount they want to give' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#charge:not([disabled])', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '.itile[data-add]', t: 'Hold a drink and drag it to move it' }],
   money: [{ s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }, { s: '[data-pamt],[data-vamt]', t: 'In the $ box, % pays a percent of ticket money instead' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-vopen]', t: 'Tap a role with nobody on it to pick who' }, { s: '.salesfind h2', t: 'Tap to spread the sales open' }],
   list: [{ s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
@@ -923,16 +923,23 @@ function wire() {
   on('#editItems', () => itemsSheet());
   fitDrinks(); dragDrinks();
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
-  // The stepper picks how many (one to start); "add ticket" puts them in the sale at the price picked above.
-  on('#fMinus', () => { keepAmt(); S.flyerQty = Math.max(1, S.flyerQty - 1); render(); });
-  on('#fPlus', () => { keepAmt(); S.flyerQty++; render(); });
-  on('#fAdd', () => { keepAmt(); addFromPanel(); });
-  // On the website only (no pull down there with a mouse): the same refresh as pulling down on the iPad.
-  on('#webRefresh', async () => { try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } });
-  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; render(); }));
+  on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
+  on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
+  // A show starts each sale with one ticket in it. Taking it out with − leaves it out until the next sale or show.
+  if (!S.cart.length && !S.oneIn && document.getElementById('fPlus')) { S.oneIn = true; S.flyerQty = 1; return addFromPanel(); }
+  on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
   if (fr && fr.type === 'range') {
-    fr.oninput = () => { S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt); };
+    // Moving the slider reprices tickets already in the sale as it moves. Only the sale panel redraws,
+    // so the slider keeps moving under the finger.
+    fr.oninput = () => {
+      S.flyerCustom = false; S.flyerAmt = Math.round(+fr.value * 100); document.getElementById('famtv').textContent = money(S.flyerAmt);
+      if (repriceSliding(S.flyerFor, S.flyerAmt)) {
+        const tmp = document.createElement('div'); tmp.innerHTML = VIEWS.sell();
+        const n = tmp.querySelector('aside.cart'), o = document.querySelector('aside.cart');
+        if (n && o) { o.innerHTML = n.innerHTML; wireCart(); }
+      }
+    };
   }
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); savePrefs(); if (S.info && myName()) S.info.looks = { ...(S.info.looks || {}), [myName().toLowerCase()]: S.theme }; applyTheme(); render(); });
@@ -1146,7 +1153,7 @@ function addItem(pid) {
     render();
 
   };
-  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
+  if (it.flyer || it.category === 'tickets') { if (S.flyerFor === it.product_id && it.occurrence_id === S.eventId) return; S.flyerFor = it.product_id; S.oneIn = false; S.flyerQty = 1; S.flyerAmt = null; S.flyerCustom = false; if (it.occurrence_id && it.occurrence_id !== S.eventId) return pickEvent(it.occurrence_id, true); return render(); }
   if (!it.max_cents) return push(it.price_cents);
   sheet(`<h2>${esc(it.event || it.name)}</h2><p style="color:var(--muted);margin:0">Sliding scale, ${money(it.price_cents)} to ${money(it.max_cents)} before tax</p>
     <label>Amount</label><input id="amt" data-num="decimal" inputmode="none" value="${(it.price_cents / 100).toFixed(2)}">
@@ -1191,9 +1198,18 @@ function flyerPanel(items) {
       <input type="range" id="famt" class="slider" min="${it.price_cents / 100}" max="${it.max_cents / 100}" step="1" value="${(S.flyerAmt ?? it.price_cents) / 100}">
       <div class="slideends"><span>${money(it.price_cents)}</span><span>${money(it.max_cents)}</span></div>
       <div class="fcust"><button class="btn o${S.flyerCustom ? ' on' : ''}" id="famtCustom" aria-label="Type an amount">${S.flyerCustom ? `<small>${money(S.flyerAmt)}</small>` : '$'}</button><span>custom</span></div></div>` : ''}
-    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.flyerQty}</b><button id="fPlus">+</button></div><span class="fhint">ticket${S.flyerQty === 1 ? '' : 's'}</span></div>
-    <button class="btn o faddt" id="fAdd">add ${S.flyerQty === 1 ? 'ticket' : S.flyerQty + ' tickets'}</button>
+    <div class="frow"><div class="stepper big"><button id="fMinus">−</button><b>${S.cart.filter((l) => l.product_id === it.product_id).reduce((a, l) => a + l.qty, 0)}</b><button id="fPlus">+</button></div><span class="fhint">tickets</span></div>
     ${slide ? '' : `<div class="pextras"><h3>Discount</h3>${saleExtras(true)}</div>`}</section>`;
+}
+// Sliding scale: moving the price changes the tickets for that show already in the sale (all at the new price).
+function repriceSliding(pid, c) {
+  const it = S.catalog?.items.find((i) => i.product_id === pid);
+  const lines = S.cart.filter((l) => l.product_id === pid && l.price_cents != null);
+  if (!it || !c || !lines.length) return false;
+  const qty = lines.reduce((a, l) => a + l.qty, 0), first = lines[0];
+  S.cart = S.cart.filter((l) => !lines.includes(l));
+  S.cart.push({ ...first, key: lineKey(it, c), name: `${it.name.replace((it.event || '') + ' · ', '')} (${money(c)})`, unit: c, price_cents: c, qty });
+  return true;
 }
 function addFromPanel() {
   const it = S.catalog.items.find((i) => i.product_id === S.flyerFor);
@@ -1384,6 +1400,7 @@ function orderBody(method) {
 }
 
 function done(total, method) {
+  S.oneIn = false;
   S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; render();
   if (method === 'cash') sheet(`<div class="ok-mark">✓</div><h2 style="text-align:center">Cash sale done</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn main" data-x>New sale</button></div>`, (v, close) => (v.querySelector('[data-x]').onclick = close));
@@ -1603,7 +1620,7 @@ async function saveLater(oid) {
   toast('The card was charged but the sale has not saved yet. Look it up under Transactions in Cash before charging again.', true);
 }
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.oneIn = false; S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
