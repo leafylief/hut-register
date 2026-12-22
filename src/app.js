@@ -429,6 +429,8 @@ async function quoteCheck() {
   try { const j = await api('quote', orderBody('card')); if (quoteKey() === k) { const had = S.quote?.intro; S.quote = { key: k, ...j }; if (j.intro || had) render(); } } catch {} finally { quoteBusy = ''; }
 }
 const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.value)} off`);
+// Tickets in the sale are counted with − and + beside the show, so their line in the sale has none.
+const isTicket = (l) => S.catalog?.items?.find((i) => i.product_id === l.product_id)?.kind === 'ticket';
 function itemsFor(cat) {
   const items = (S.catalog?.items || []).filter((i) => i.category === cat);
   // Tickets stay in date order; picking one never moves it.
@@ -540,7 +542,7 @@ const VIEWS = {
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
-          <div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div><div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
+          ${isTicket(l) ? `<div class="q"><b>${l.qty > 1 ? l.qty + ' ×' : ''}</b></div>` : `<div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div>`}<div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
         
