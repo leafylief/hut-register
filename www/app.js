@@ -9,7 +9,7 @@ const on = document.elementFromPoint((l + R) / 2, (t + b) / 2);
 return on && (el.contains(on) || on.contains(el)) ? { left: l, top: t, right: R, bottom: b, width: R - l, height: b - t } : null;
 }
 const roomy = (r) => r.top > 70 && r.bottom < innerHeight - 190;
-const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
+const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const q = el.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) continue; const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
 let tipLive = [];
 function or() {
 document.querySelector('.tiplayer')?.remove(); tipLive = [];

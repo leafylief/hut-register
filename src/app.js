@@ -106,7 +106,7 @@ function tipSeen(el) {
 }
 // The thing a tip points at: the first one sitting well inside the screen, so the tip has room around it.
 const roomy = (r) => r.top > 70 && r.bottom < innerHeight - 190;
-const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
+const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const q = el.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) continue; const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
 let tipLive = [];
 // Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
 // and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show, and one with

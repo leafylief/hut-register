@@ -930,3 +930,4 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 .sheet:has(>.evgrid)>.btn{align-self:center}
 @media (min-width:701px),(orientation:landscape) and (max-height:500px){.sheet:has(>.evgrid){max-width:680px}.sheet>.evgrid .evcard,.sheet>.evgrid.two .evcard{width:118px}}
 @media (min-width:701px) and (min-height:760px){.sheet>.evgrid .evcard,.sheet>.evgrid.two .evcard{width:146px}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.tiplayer .tipfoot{left:8px;right:128px;top:calc(8px + var(--safe-t,0px));transform:none;white-space:normal;font-size:13px;line-height:1.25}}
