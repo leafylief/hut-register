@@ -2166,7 +2166,7 @@ function pastShowPicker() {
 }
 // Which list a typed name goes on. Only Lief can add to friends and crew.
 const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
-const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()];
+const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()].slice(0, innerWidth < 600 && ADDTO().length < 2 ? -7 : undefined);
 // Shows the choice without redrawing the bar, so the keyboard stays up.
 const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
 let adding = false;
