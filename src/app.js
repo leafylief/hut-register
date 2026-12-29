@@ -961,7 +961,7 @@ const tsLine = (label, o, cls = '') => `<div class="tsl${cls}"><span>${esc(label
 function drinkTotals(m) {
   const v = m.revenue, b = v.bar, n = b.cash.n + b.card.n + b.square.n;
   return `<div class="card tsales dsales${shut('dsales')}"><h2 data-fold="dsales">Drink sales${sum1(n ? n + (n === 1 ? ' drink' : ' drinks') + ' · ' + money(v.drinks) : 0)}</h2>
-    <div class="tslist">${tsLine('Cash', b.cash)}${tsLine('Card', b.card)}${m.square?.on || b.square.n ? tsLine('Square', b.square) : ''}${tsLine('All drink sales', { n, c: v.drinks }, ' key')}${b.items.map((x) => tsLine(x.name, x, ' sub')).join('')}</div></div>`;
+    <div class="tslist">${tsLine('Cash', b.cash)}${tsLine('Card', b.card)}${m.square?.on || b.square.n ? tsLine('Square', b.square) : ''}${tsLine('All drink sales', { n, c: v.drinks }, ' key')}${b.items.map((x) => tsLine(x.name, x, ' each')).join('')}</div></div>`;
 }
 // What the night took in, then the tax and the card fees out of it. Every line is worked out by the server and adds up to the cent.
 function revTotals(m) {
