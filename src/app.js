@@ -1735,7 +1735,7 @@ const settled = (oid) => api('cancel', { order_id: oid }).then((r) => (r.error ?
 const UNSURE = "No answer, so it isn't clear if the card was charged. Check the wifi, then try again. It looks first and never charges twice.", LOOK = 'It may have gone through. Look under Transactions in Cash before ringing this up again.';
 const saleKey = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => (b % 36).toString(36)).join('');
 // ---------- the Square reader ----------
-// Sales taken on Square show here by themselves: the server reads them from Square and this asks every 15 seconds what's new.
+// Sales taken on Square show here by themselves: the server reads them from Square and this asks every 30 seconds what's new.
 // Tickets are people in the door, the money has its own lines, and none of it is ever part of the cash drawer.
 let sqMark = '', sqAsk = false, sqTick = 0;
 const sqLate = () => !!(S.sq && S.sq.on && S.sq.due && !S.sq.ok);
@@ -1743,7 +1743,7 @@ const sqTime = (t) => when(new Date(t).toISOString(), { hour: 'numeric', minute:
 const sqSays = (q) => (!q.on ? 'Not connected. Sales marked by hand only.' : q.last ? (q.due && !q.ok ? `Square hasn't answered since ${sqTime(q.last)}. Sales made there since then aren't counted yet.` : `Last heard from Square at ${sqTime(q.last)}.`) : q.due ? "Square hasn't answered yet, so sales made there aren't counted." : 'Connected. It starts reading 3 hours before the show.');
 async function sqPoll() {
   const id = S.eventId; if (sqAsk || !S.token || !id || classMode() || document.visibilityState !== 'visible') return;
-  if (S.sq && !S.sq.on && ++sqTick % 8) return; // not connected: look again every two minutes
+  if (S.sq && !S.sq.on && ++sqTick % 4) return; // not connected: look again every two minutes
   sqAsk = true;
   try {
     const j = await api('square/' + id); if (S.eventId !== id) return;
@@ -1754,7 +1754,7 @@ async function sqPoll() {
     else if (S.tab === 'list' && late !== was && calm()) render();
   } catch {} finally { sqAsk = false; }
 }
-setInterval(sqPoll, 15000); setTimeout(sqPoll, 1500);
+setInterval(sqPoll, 30000); setTimeout(sqPoll, 1500);
 const sqWarn = () => (sqLate() ? `<p class="sqwarn">${esc(sqSays(S.sq))}</p>` : '');
 // What came in on Square tonight, and which of its items are people. A tap changes an item between a person and only money.
 function sqSheet() {
@@ -2649,9 +2649,12 @@ function softList() {
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
   inkFit(pg);
 }
-async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, id = S.eventId, j = await api('door/guests', { occurrence_id: id }); if (S.eventId !== id) return;
+// Each full list comes with its version. The quiet look every 15 seconds sends that along, and while nothing has changed
+// anywhere the answer is one word. Every three minutes it reads the whole list anyway.
+let listHad = null;
+async function loadGuests(soft, look) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, id = S.eventId, had = look && listHad?.id === id && S.guests.length + S.bookings.length && Date.now() - listHad.t < 180000 ? listHad.mark : undefined, j = await api('door/guests', { occurrence_id: id, mark: had, shared: look ? true : undefined }); if (S.eventId !== id || j.same) return;
   if (g !== quickGen || quickN) return soft ? undefined : loadGuests(); // someone was tapped while this was on its way, so it is already out of date; the next one follows
-  S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
+  listHad = j.mark ? { id, mark: j.mark, t: Date.now() } : null; S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
 let pullY = null, pullX = 0, pullEl = null;
@@ -2687,7 +2690,7 @@ document.addEventListener('touchend', async () => {
 let lastTouch = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-setInterval(() => { if (calm() && S.tab === 'list' && !quickN) loadGuests(true).catch(() => {}); }, 15000);
+setInterval(() => { if (calm() && S.tab === 'list' && !quickN) loadGuests(true, true).catch(() => {}); }, 15000);
 setInterval(async () => { if (!calm() || (S.cart.length && !untouched()) || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
 async function loadTab() {
   const id = S.eventId; // an answer for a show that is no longer the one on screen is dropped
