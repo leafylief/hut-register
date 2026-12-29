@@ -967,3 +967,5 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 .glbar .btn{order:1!important}.glbar .search{order:0}
 @media (max-width:600px) and (min-height:501px){.glbar.four{flex-wrap:wrap;justify-content:center;gap:7px 16px;padding-top:7px;padding-bottom:7px}.glbar.four .search{order:2;flex:1 0 100%;padding-top:10px;padding-bottom:10px}.glbar.four .btn{width:52px;height:52px;font-size:12px}}
 @media (max-height:500px){.glbar.four .btn{font-size:10.5px}}
+/* messages never catch a tap meant for what is under them; the refresh circle reads on every look */
+.toast{pointer-events:none}.top #webRefresh:not(.on){color:inherit}
