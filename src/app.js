@@ -1102,11 +1102,11 @@ function inkBand(b) {
   const c = b.firstElementChild, w = b.offsetWidth, h = b.offsetHeight, v = getComputedStyle(b).getPropertyValue('--green').trim(); if (!w || !h) return;
   const t = inkCanvas(1); t.canvas.height = 1; t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, l] = t.getImageData(0, 0, 1, 1).data, rgb = [r, g, l], sd = +c.dataset.k;
   const pal = { rgb, COL: `rgb(${rgb})`, coat: (k) => `rgb(${rgb.map((n) => Math.round(n * (n / 255) ** (k * .65)))})` }, R = inkRnd(sd * 31 + 5), m = Ink(8, IH, null, null, sd, pal);
-  const HB = 15.6, k = (h - 5) / 2 / HB, W = w / k, H = h / k, px = Math.min(3, devicePixelRatio || 1), out = 12 / k, d = R() < .5 ? -1 : 1, x = c.getContext('2d'); // k: how many pixels one of the marker's units is here
-  c.width = Math.round((w + 24) * px); c.height = Math.round(h * px); x.scale(px * k, px * k); x.translate(out, 0);
-  const yL = H / 2 - d * (R() - .5) * 2.2, yR = H - yL, edge = (s, e) => Array.from({ length: 41 }, (_, i) => { const X = 6 + (W - 12) * i / 40, y = yL + (yR - yL) * i / 40; return [X - s * 3.2, y + s * (HB + (m.nz(X / 42 + e, 9) - .5) * 1.5)]; });
+  const HB = 15.6, k = (h - 7) / 2 / HB, W = w / k, H = h / k, px = Math.min(3, devicePixelRatio || 1), out = 12 / k, d = R() < .5 ? -1 : 1, x = c.getContext('2d'); // k: how many pixels one of the marker's units is here
+  c.width = Math.round((w + 24) * px); c.height = Math.round((h + 16) * px); x.scale(px * k, px * k); x.translate(out, 8 / k);
+  const tilt = (R() < .5 ? -1 : 1) * (1 + R() * 2.4), bow = (R() - .5) * 5, mid = (X) => H / 2 + tilt * (2 * X / W - 1) + bow * (4 * (X / W) * (1 - X / W) - .5), yL = mid(0), yR = mid(W), edge = (s, e) => Array.from({ length: 41 }, (_, i) => { const X = 6 + (W - 12) * i / 40; return [X - s * 3.2, mid(X) + s * (HB + (m.nz(X / 34 + e, 9) - .5) * 2.2 + (m.nz(X / 95 + e, 21) - .5) * 5)]; });
   // A worn end: teeth of different lengths, the longest just past the edge of the bar.
-  const end = (s, y, far) => { const cut = inkCuts(R), P = []; let q = far * (.4 + R() * .4); for (let i = 1; i < cut.length; i++) { q = Math.max(0, Math.min(far, q + (R() - .5) * far * 1.3)); for (const j of [i - 1, i]) P.push([(s < 0 ? 0 : W) + s * (q - far * .5 + (j - i + .5) * .6) - 3.2 * cut[j], y + HB * cut[j]]); } return P; };
+  const end = (s, y, far) => { const cut = inkCuts(R), P = [], lean = R() * 7.5 - 1; let q = far * (.4 + R() * .4); for (let i = 1; i < cut.length; i++) { q = Math.max(0, Math.min(far, q + (R() - .5) * far * 1.3)); for (const j of [i - 1, i]) P.push([(s < 0 ? 0 : W) + s * (q - far * .5 + (j - i + .5) * .6) - lean * cut[j], y + HB * cut[j]]); } return P; };
   const A = end(-1, yL, d < 0 ? 12 : 7), B = end(1, yR, d < 0 ? 7 : 12);
   x.beginPath(); for (const p of [...edge(-1, R() * 90), ...B, ...edge(1, R() * 90).reverse(), ...A.slice().reverse()]) x.lineTo(...p); x.closePath(); x.fillStyle = pal.COL; x.fill();
   const [stop, go] = d < 0 ? [A, B] : [B, A]; m.heap(x, stop, d < 0 ? yL : yR, d, .2 + R() * .12, sd + 5, W); m.heap(x, go, d < 0 ? yR : yL, -d, .03, sd, 4);
