@@ -1995,13 +1995,14 @@ async function reloadApp() {
   if (NATIVE) location.reload(); else location.replace(location.pathname + '?fresh=' + Date.now());
 }
 // The installed app picks up new screens by itself when it comes back from the background, as long as no sale is under way.
-// In a browser the page remembers the version it opened with, so a pull down can tell when a newer one is out.
-let webV = null;
+// In a browser the page reads the version it is running off its own stylesheet, so a saved old copy knows it is old. It
+// starts over once per new version, never in a loop.
+const webV = Number(document.querySelector('link[href*="app.css?v="]')?.href.split('v=')[1]) || 0;
 async function freshCheck() {
   if (S.cart.length) return;
   try {
     const j = await (await fetch((TEST ? location.origin : S.server) + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (!NATIVE) { if (webV == null) webV = j?.v; else if (j?.v > webV) reloadApp(); return; }
+    if (!NATIVE) { if (webV && j?.v > webV && sessionStorage.getItem('rq_tried') !== String(j.v)) { sessionStorage.setItem('rq_tried', j.v); reloadApp(); } return; }
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
 }
