@@ -12,6 +12,7 @@ const fixed=async(u,o={})=>{const f=await FIX,p=u.replace(/^.*\/api\/pos\//,'').
   const k=[p,p.split('/')[0]].find(k=>f[k]);if(k&&!(b&&p!=='door/guests'))return J(f[k]);return J({ok:true,...(p.startsWith('door/guestadd')?{id:'gst_new1'}:{})})};
 const T='https://requiem-test.lief-darling.workers.dev', real=window.fetch.bind(window);
 window.REAL=real;window.fetch=(u,o)=>{u=String(u?.url||u);
+  if((Q.get('dead')==='1'||window.DEAD)&&/\/api\/pos\//.test(u)&&!(window.DEAD==='cat'&&!/catalog/.test(u)))return Promise.resolve(new Response('down',{status:500}));
   if(FIX&&/\/api\/pos\//.test(u))return fixed(u,o||{});
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
