@@ -55,7 +55,12 @@ function inOut(msg) {
 }
 
 // ---------- api ----------
+// A night that is really over (12 hours past its end) is read once per page and then left alone, until something is
+// changed on this device or it is refreshed by hand.
+let seen = new Set();
+const over = () => !!(S.catalog?.events || []).find((e) => e.id === S.eventId)?.over;
 async function api(path, body, method) {
+  if (body && path !== 'login' && path !== 'door/guests') seen = new Set();
   const r = await fetch(S.server + '/api/pos/' + path, {
     method: method || (body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(S.token && S.token !== 'session' ? { authorization: 'Bearer ' + S.token } : {}) },
@@ -290,7 +295,7 @@ function renderLogin() { pinPad($app, boot); }
 const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
-function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(); }
+function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(true); }
 function lock() {
   if (locked || !S.token || !S.pinOn) return;
   locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
@@ -1175,7 +1180,7 @@ function wireCart() {
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   wireCart();
-  on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(); });
+  on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(true); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
   on('#qrGo', () => scanQR());
@@ -1206,7 +1211,7 @@ function wire() {
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   // On the website only (no pull down with a mouse): the refresh circle lights up, then says Refreshed.
-  on('#webRefresh', async (b) => { b.classList.add('on'); try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
+  on('#webRefresh', async (b) => { b.classList.add('on'); try { if (await freshCheck(true)) return; sqMark = sqMark && over() ? '' : sqMark; await Promise.all([loadCatalog(), loadTab(), sqPoll()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
   // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
   // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
@@ -1739,6 +1744,7 @@ const sqTime = (t) => when(new Date(t).toISOString(), { hour: 'numeric', minute:
 const sqSays = (q) => (!q.on ? 'Not connected. Sales marked by hand only.' : q.last ? (q.due && !q.ok ? `Square hasn't answered since ${sqTime(q.last)}. Sales made there since then aren't counted yet.` : `Last heard from Square at ${sqTime(q.last)}.`) : q.due ? "Square hasn't answered yet, so sales made there aren't counted." : 'Connected. It starts reading 3 hours before the show.');
 async function sqPoll() {
   const id = S.eventId; if (sqAsk || !S.token || !id || classMode() || document.visibilityState !== 'visible') return;
+  if (over() && sqMark.startsWith(id + ' ')) return; // a night that's over is asked about once
   if (S.sq && !S.sq.on && ++sqTick % 4) return; // not connected: look again every two minutes
   sqAsk = true;
   try {
@@ -2008,7 +2014,7 @@ async function saveLater(oid) {
 }
 let handPicked = false; // the test register opens on the most recent show until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } render(); loadTab(); if (TEST) practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } seen = new Set(); render(); loadTab(); sqPoll(); if (TEST) practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -2675,7 +2681,7 @@ document.addEventListener('touchend', async () => {
   const away = () => { el.classList.add('rest'); el.style.transform = ''; el.classList.remove('go'); };
   if (!go) return setTimeout(away, 250);
   // All three go out together: is there a newer app (it loads here unless a sale is in the cart), the shows, and this tab.
-  try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
+  try { if (await freshCheck(true)) return; sqMark = sqMark && over() ? '' : sqMark; await Promise.all([loadCatalog(), loadTab(), sqPoll()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
   setTimeout(away, 200);
 });
 // The app keeps itself current while it sits open. The guest list catches up every 15 seconds (other tablets' check
@@ -2685,10 +2691,11 @@ document.addEventListener('touchend', async () => {
 let lastTouch = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-setInterval(() => { if (calm() && S.tab === 'list' && !quickN) loadGuests(true, true).catch(() => {}); }, 15000);
+setInterval(() => { if (calm() && S.tab === 'list' && !quickN && !over()) loadGuests(true, true).catch(() => {}); }, 15000);
 setInterval(async () => { if (!calm() || (S.cart.length && !untouched()) || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
-async function loadTab() {
-  const id = S.eventId; // an answer for a show that is no longer the one on screen is dropped
+async function loadTab(once) {
+  const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money|flyer)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
+  if (once && past && had.has(page)) { if (S.refundAsk) { S.refundAsk = null; render(); } return; }
   try {
     if (S.tab === 'gear') readBattery();
     if (S.tab === 'list') await loadGuests();
@@ -2704,6 +2711,7 @@ async function loadTab() {
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
     }
+    if (past) had.add(page);
   } catch (e) { toast(e.message, true); }
 }
 
