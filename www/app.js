@@ -283,19 +283,24 @@ const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (ink
 const inkLast = {};
 const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
 function inkBarDraw(seed, nw, z, pal, res = Math.max(2, Math.min(4, window.devicePixelRatio || 1))) {
-  const R = inkRnd((seed * 7717 + 13) % 1e9), W = inkW(IO + nw + 46), pts = inkTapPts(seed, nw, W), rev = pts[0][0] > pts[1][0], xs = pts.map((q) => q[0]), l = Math.min(...xs), r = Math.max(...xs), h = 15.6 * z, sl = 3.2 * z;
-  const x0 = Math.max(0, l - 24), wide = Math.min(W, r + 24) - x0, c = document.createElement('canvas'), k = res / 2; c.width = Math.ceil(wide * z * k); c.height = Math.ceil(IH * z * k); c.className = 'ink'; c.x0 = x0; c.wide = wide; c.setAttribute('aria-hidden', 'true');
-  const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = pal.COL;
+  const R = inkRnd((seed * 7717 + 13) % 1e9), W = inkW(IO + nw + 46), pts = inkTapPts(seed, nw, W), rev = pts[0][0] > pts[1][0], p = z / 2, xs = pts.map((q) => q[0]), l = Math.min(...xs), r = Math.max(...xs), h = 15.6 * p, sl = 3.2 * p;
+  const x0 = Math.max(0, l - 24), wide = Math.min(W, r + 24) - x0, c = document.createElement('canvas'); c.width = Math.ceil(wide * p * res); c.height = Math.ceil(IH * p * res); c.className = 'ink'; c.x0 = x0; c.wide = wide; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'); g.scale(res, res); g.fillStyle = pal.COL;
   const wave = () => { const a = Array.from({ length: 64 }, () => R() * 2 - 1); return (t) => { const i = Math.floor(t), u = t - i, s = u * u * (3 - 2 * u), at = (j) => a[((j % 64) + 64) % 64]; return at(i) * (1 - s) + at(i + 1) * s; }; };
-  const line = [...pts].sort((a, b) => a[0] - b[0]), mid = (x) => { const u = Math.max(0, Math.min(1, (x / z + x0 - l) / (r - l))) * (line.length - 1), i = Math.min(line.length - 2, Math.floor(u)); return (line[i][1] + (line[i + 1][1] - line[i][1]) * (u - i)) * z; };
-  const a = (l - x0) * z, b = (r - x0) * z, top = wave(), low = wave(); g.beginPath();
-  for (let x = a; x < b + 9; x += 9) g.lineTo(Math.min(x, b) + sl, mid(Math.min(x, b)) - h + top(x / 105) * .9); for (let x = b; x > a - 9; x -= 9) g.lineTo(Math.max(x, a) - sl, mid(Math.max(x, a)) + h + low(x / 94) * .9); g.closePath(); g.fill();
-  // The worn tip of a stroke behind a name, with as many more frays as this tip is taller.
-  for (const [x, d, last] of [[a, -1, rev], [b, 1, !rev]]) {
-    const n = Math.round((9 + R() * 5) * z), cut = [-1]; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (R() - .5) * .7) / n); cut.push(1);
-    const far = (last ? 15 : 11) + R() * 3; let v = far * (.3 + R() * .4); const lens = cut.slice(1).map(() => { v = Math.max(0, Math.min(far, v + (R() - .5) * far * 1.1)); return v + R() * 3; }), y = mid(x);
-    inkTip(g, x, y, h, sl, d, cut, lens, 4); g.fillStyle = pal.COL; g.fill();
-    inkHeap(g, lens.flatMap((q, i) => [[x + d * q - sl * cut[i], y + h * cut[i]], [x + d * (q + ((i * 7) % 5 - 2) * .45) - sl * cut[i + 1], y + h * cut[i + 1]]]), y, d, last ? .3 + R() * .16 : .07 + R() * .1, (seed * 977 + n) % 1e9, 400, pal.coat, h, sl);
+  const line = [...pts].sort((a, b) => a[0] - b[0]), mid = (x) => { const u = Math.max(0, Math.min(1, (x / p + x0 - l) / (r - l))) * (line.length - 1), i = Math.min(line.length - 2, Math.floor(u)); return (line[i][1] + (line[i + 1][1] - line[i][1]) * (u - i)) * p; };
+  const top = wave(), low = wave(), up = (x) => mid(x) - h + top(x / 52) * .5, dn = (x) => mid(x) + h + low(x / 47) * .5;
+  const end = (d, x, last) => { const n = wave(), lean = (R() - .5) * 2; return { d, x, last, y: mid(x), at: (v) => x - sl * v + d * (lean * v + n(v * 1.6 + 9) * 1.3 - 1.4 * Math.abs(v) ** 7) }; };
+  const A = end(-1, (l - x0 - 2) * p, rev), B = end(1, (r - x0 + 2) * p, !rev), path = [], N = 22;
+  for (let x = A.at(-1) + 2; x < B.at(-1) - 2; x += 6) path.push([x, up(x)]); for (let i = 0; i <= N; i++) { const v = -1 + 2 * i / N; path.push([B.at(v), B.y + v * h]); }
+  for (let x = B.at(1) - 2; x > A.at(1) + 2; x -= 6) path.push([x, dn(x)]); for (let i = 0; i <= N; i++) { const v = 1 - 2 * i / N; path.push([A.at(v), A.y + v * h]); }
+  g.beginPath(); path.forEach((q, i) => { const n = path[(i + 1) % path.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; i ? g.quadraticCurveTo(q[0], q[1], m[0], m[1]) : g.moveTo(m[0], m[1]); }); g.quadraticCurveTo(path[0][0], path[0][1], (path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2); g.closePath(); g.fill();
+  const hair = (e, v, w, len, tilt, d) => { const y = e.y + v * h, x = e.at(v) - d * 2.5, t = w / 2; g.beginPath(); g.moveTo(x, y - t); g.bezierCurveTo(x + d * (len * .4 + 2.5), y - t, x + d * (len * .75 + 2.5), y + tilt * .6 - t * .35, x + d * (len + 2.5), y + tilt); g.bezierCurveTo(x + d * (len * .75 + 2.5), y + tilt * .6 + t * .35, x + d * (len * .4 + 2.5), y + t, x, y + t); g.closePath(); g.fill(); };
+  for (const e of [A, B]) {
+    const n = wave(), L = e.last ? 10 : 7.5; g.fillStyle = pal.COL;
+    for (let y = -h + .9; y < h - .5;) { const w = 1.2 + R() * 2.4, v = y / h, far = (.12 + .88 * Math.max(0, .5 + n(v * 2.6 + 5) * .75)) * (1 - .55 * Math.abs(v) ** 6); hair(e, v, w * 1.7, Math.max(1.2, L * far * (.45 + R() * .75)), (R() - .5) * 1.5, e.d); y += w * .8; }
+    const k = e.last ? .5 : .22, [q, w] = [pal.coat(1.5).replace('rgb', 'rgba').replace(')', ''), e.last ? 11 : 7]; g.save(); g.globalCompositeOperation = 'source-atop'; g.transform(1, 0, -sl / h, 1, sl / h * e.y, 0);
+    const s = g.createLinearGradient(e.x + e.d * L * .7, 0, e.x - e.d * w, 0); for (const [o, a] of [[0, 1], [.3, .8], [.6, .34], [1, 0]]) s.addColorStop(o, `${q},${(k * a).toFixed(3)})`); g.fillStyle = s; g.fillRect(e.d > 0 ? e.x - w : e.x - 24, e.y - h - 6, w + 24, 2 * h + 12); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0, m = 3 + Math.floor(R() * 3); i < m; i++) { g.fillStyle = `rgba(0,0,0,${(.5 + R() * .4).toFixed(2)})`; hair({ at: (v) => e.at(v) + e.d * 2, y: e.y }, -.8 + 1.6 * (i + R()) / m, .6 + R() * .7, 5 + R() * 11, (R() - .5) * 1.6, -e.d); } g.restore();
   }
   return c;
 }
