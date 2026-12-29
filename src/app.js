@@ -885,7 +885,9 @@ const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x
 // so it can't be tapped until then.
 // A name that has just been marked paid gets its stroke drawn across, like someone checked in. It is only a mark: the shape comes
 // from the name and the moment it was paid, so it is the same everywhere until it's unpaid.
-const payMark = (p) => p.name + p.paid_at;
+// A name is highlighted once it's paid, and as soon as it's put down for an outvoice; that stroke stays the same when the outvoice is paid.
+const payInked = (p) => p.paid_at || p.method === 'square';
+const payMark = (p) => p.name + (p.method === 'square' ? p.id : p.paid_at);
 let payHold = 0; // the server's list waits for a stroke that is still running
 function payDraw(p) {
   const k = inkHash(payMark(p)) % 1e6, m = document.querySelector(`.row.pay.paid .mk[data-k="${k}"]`), el = m?.closest('.n'), t = m?.lastElementChild; if (!t?.offsetWidth) return;
@@ -895,8 +897,8 @@ function payDraw(p) {
 const payWait = (j) => new Promise((r) => setTimeout(() => r(j), Math.max(0, payHold - performance.now())));
 let payQ = Promise.resolve(), payN = 0, payWas = null; // payWas: the list as it stood before the saves still on their way
 function paySave(path, body, paint) {
-  if (!payN) payWas = structuredClone(S.money); const show = S.eventId, had = new Set(S.money.payouts.filter((p) => p.paid_at).map(payMark)); paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
-  m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); m.payouts.filter((p) => p.paid_at && !had.has(payMark(p))).forEach(payDraw); payN++;
+  if (!payN) payWas = structuredClone(S.money); const show = S.eventId, had = new Set(S.money.payouts.filter(payInked).map(payMark)); paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
+  m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); m.payouts.filter((p) => payInked(p) && !had.has(payMark(p))).forEach(payDraw); payN++;
   const back = (j) => { if (--payN || !j || S.eventId !== show) return; S.money = j; if (S.tab === 'money') render(); };
   payQ = payQ.then(() => api(path, body)).then(payWait).then(back, (e) => { toast(e instanceof TypeError ? 'No connection, so that was not saved' : e.message, true); return api('money/' + show).then(back, () => back(payWas)); });
 }
@@ -945,7 +947,7 @@ function payRows(m) {
   const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : amtLabel(p)}</button>
           ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
-    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n${p.paid_at ? ' isin' : ''}"><b>${p.paid_at ? swipe(p.name, { id: payMark(p), checked_in_at: 1, stroke: '' }) : esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${payInked(p) ? 'paid' : ''}" data-pdk="${p.id}"><div class="n${payInked(p) ? ' isin' : ''}"><b>${payInked(p) ? swipe(p.name, { id: payMark(p), checked_in_at: 1, stroke: '' }) : esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           ${S.payDel === p.id ? del(p.id) : payBtns(p)}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
     // A role nobody is on yet (open) shows as the role; tapping its name picks who.
     ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"${x.open ? '' : ` data-pdk="s:${i}"`}><div class="n"${x.open ? ` data-vopen="${i}"` : ''}><b>${esc(roleName(x.open ? x.role : x.name))}</b><small>${x.open ? 'unassigned' : esc(roleName(x.role))}</small></div>${S.payDel === 's:' + i ? del('s:' + i) : `<button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button>`}</div>` })),
@@ -1365,19 +1367,19 @@ function wire() {
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
   on('[data-psq]', (b) => { const at = new Date().toISOString(); paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = at; }); });
-  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.parentElement.classList.remove('on'); } });
-  // Paid in, with a blank to type anything into: tapping it lights it up right away and it grows with what's typed.
-  // Left empty it stays picked, and Pay asks for the word instead of marking it paid in cash.
+  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
+  // The typed method: tapping it lights it up right away, it grows with what's typed (10 letters at most), and leaving
+  // it empty hands the highlight back to cash.
   { const o = document.querySelector('.pother'), chips = () => document.querySelectorAll('[data-phow]');
-    const fit = () => { o.style.width = Math.max(44, 16 + o.value.length * 9.6) + 'px'; };
+    const fit = () => { o.style.width = Math.max(70, 26 + o.value.length * 9) + 'px'; };
     if (o) { fit();
-      const pick = () => { if (!o.value.trim()) S.payHow = ''; o.parentElement.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
-      o.addEventListener('focus', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') o.blur(); });
-      o.addEventListener('input', () => { S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase(); pick(); fit(); }); } }
+      const pick = () => { o.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
+      o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') o.blur(); });
+      o.addEventListener('input', () => { S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase() || 'cash'; pick(); fit(); });
+      o.addEventListener('blur', () => { if (o.value.trim()) return; o.classList.remove('on'); S.payHow = 'cash'; chips().forEach((x) => x.classList.toggle('on', x.dataset.phow === 'cash')); }); } }
   // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Outvoice can't be
   // paid at the door, so picking it puts the payout on the outvoice list instead.
   on('[data-pgo]', async () => {
-    if (S.payHow === '') { const o = document.querySelector('.pother'); toast('Type what it was paid in'); return o?.focus(); }
     if (S.payOpen === 'all') {
       // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
       if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) { const u = S.money.payouts.concat(S.money.suggest).find((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents); return nudge(document.querySelector(`[data-pamt="${u?.id}"]`), 'Set the amount first'); }
@@ -1734,8 +1736,8 @@ function ticketCents() {
   return [...(S.guests || []).filter((x) => x.grp === 'tickets'), ...(S.bookings || [])].reduce((a, x) => a + (x.amount_cents || 0), 0);
 }
 function payDrawer() {
-  const how = S.payHow ?? 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<label class="pchip pblank${methods.includes(how) ? '' : ' on'}"><span>Paid in</span><input class="pother" maxlength="20" aria-label="Paid in" autocomplete="off" enterkeyhint="done" value="${methods.includes(how) ? '' : esc(how)}"></label></div>
+  const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
+  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" aria-label="Other" autocomplete="off" enterkeyhint="done" value="${methods.includes(how) ? '' : esc(how)}"></div>
     <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
