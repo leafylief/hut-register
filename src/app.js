@@ -975,7 +975,7 @@ function drinkTotals(m) {
   const row = (k, label, o) => {
     const open = S.barOpen === k, l = o.n && b.items[0]?.way ? (k === 'all' ? b.items : b.items.map((x) => ({ name: x.name, ...x.way[k] })).filter((x) => x.n || x.c).sort((x, y) => y.n - x.n || y.c - x.c)) : [], cls = k === 'all' ? ' key' : '';
     if (!l.length) return tsLine(label, o, cls);
-    return `<button class="tsl drow${cls}" data-drow="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i></span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>${open ? l.map((x) => tsLine(x.name, x, ' each')).join('') : ''}`;
+    return `<button class="tsl dkline${cls}" data-drow="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i></span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>${open ? l.map((x) => tsLine(x.name, x, ' each')).join('') : ''}`;
   };
   return `<div class="card tsales dsales${shut('dsales')}"><h2 data-fold="dsales">Drink sales${sum1(n ? n + (n === 1 ? ' drink' : ' drinks') + ' · ' + money(v.drinks) : 0)}</h2>
     <div class="tslist">${row('cash', 'Cash', b.cash)}${row('card', 'Card', b.card)}${m.square?.on || b.square.n ? row('square', 'Square', b.square) : ''}${row('all', 'All drink sales', { n, c: v.drinks })}${tsLine('Tips', v.tips || { n: 0, c: 0 })}</div></div>`;
