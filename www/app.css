@@ -335,7 +335,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .paydrawer .pdhow .pchip{justify-content:center}
 .paydrawer .pdacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .showcols,.showcols .page{overflow-x:hidden}
-.paydrawer .pother{border:1px solid var(--line);background:transparent;color:inherit;text-align:center;font:inherit;font-size:13px;font-weight:600;min-width:0;width:100%;box-sizing:border-box;outline:none}.paydrawer .pother.on{border-color:var(--green)}.paydrawer .pother::placeholder{color:var(--ink);opacity:.8}
+.paydrawer .pother{border:0;border-bottom:1px solid currentColor;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:600;min-width:0;padding:2px 0;width:44px;box-sizing:border-box;outline:none}
 /* Cash tab fits one iPad screen: drawer and ticket sales on the left, payouts on the right. */
 .showcols>.page.money{box-sizing:border-box;padding-bottom:0;padding-top:10px}
 /* Purchase classes fits one iPad screen */
@@ -683,9 +683,9 @@ html .page.money .payouts .toggle.paybtn.open{color:var(--on)}
 /* The outvoice toggle on a payout row: the word fits the small circle */
 .page.money .payouts .row.pay .sqtodo{font-size:11px;padding:0;letter-spacing:-.2px}
 /* Pay drawer: the picked method looks like its neighbors, marked by its ring and text color instead of a fill */
-.paydrawer .pdhow .pchip.on,.paydrawer .pother.on{background:transparent;color:var(--tx);border:2px solid var(--green)}
-/* The typed method keeps its height and widens into a rounded end shape only as far as the word needs */
-.paydrawer .pdhow .pother{border-radius:35px;padding:0 6px}
+.paydrawer .pdhow .pchip.on{background:transparent;color:var(--tx);border:2px solid var(--green)}
+/* Paid in, with a blank to fill in: as tall as the circles beside it, and only as wide as the word needs */
+.paydrawer .pdhow .pblank{width:auto;max-width:100%;border-radius:35px;padding:0 16px;gap:6px;cursor:text;box-sizing:border-box;white-space:nowrap}.paydrawer .pblank span{opacity:1}
 /* The amount on a payout row is a plain tappable number */
 .row.pay .pamt{background:none;border:1px solid var(--line);border-radius:50%;width:58px;height:58px;padding:0;margin-right:10px;flex:none;color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.row.pay .pamt.unset{font-size:20px;color:var(--tx)}
 /* Name and role circles inside a sheet are a size down so the sheet and its buttons fit the screen */

@@ -640,7 +640,7 @@ const VIEWS = {
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
-        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n${isTicket(l) ? ' isin' : ''}">${isTicket(l) ? swipe(l.name, { id: l.key, checked_in_at: 1, stroke: '' }) : esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
+        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n${isTicket(l) ? ' isin' : ''}">${isTicket(l) ? swipe(l.name, { id: l.mark ||= 'm' + inkSeed(), checked_in_at: 1, stroke: '' }) : esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           ${isTicket(l) ? `<div class="q"><b>${l.qty > 1 ? l.qty + ' ×' : ''}</b></div>` : `<div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div>`}<div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
@@ -905,7 +905,7 @@ function allAmt(m) {
   return a.length === 1 ? a[0] : null;
 }
 // A payout nobody has given an amount yet shows the bare $. An amount someone set, $0 included, shows as money.
-const unsetAmt = (p) => !p.paid_at && !p.amount_cents && !p.amount_set;
+const unsetAmt = (p) => !p.amount_cents && !p.amount_set && (!p.paid_at || !['cash', 'square'].includes(p.method));
 // A percentage split is worth its percent of the show's ticket money (the server's figure, or the guest list's).
 const splitWorth = (pc) => Math.round((S.money?.split_base ?? ticketCents()) * pc / 100);
 // What a payout's $ circle reads: a split still to pay shows its percent; anything else its dollars.
@@ -920,7 +920,7 @@ function payRows(m) {
   const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : amtLabel(p)}</button>
           ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
-    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · paid ${esc(payName(p.method).toLowerCase())} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           ${S.payDel === p.id ? del(p.id) : payBtns(p)}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
     // A role nobody is on yet (open) shows as the role; tapping its name picks who.
     ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"${x.open ? '' : ` data-pdk="s:${i}"`}><div class="n"${x.open ? ` data-vopen="${i}"` : ''}><b>${esc(roleName(x.open ? x.role : x.name))}</b><small>${x.open ? 'unassigned' : esc(roleName(x.role))}</small></div>${S.payDel === 's:' + i ? del('s:' + i) : `<button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button>`}</div>` })),
@@ -1214,7 +1214,7 @@ function wireCart() {
   on('[data-inc]', (b) => { const l = S.cart[b.dataset.inc]; if (l) l.qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (l && --l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
   on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; render(); });
-  on('#openCart', () => { S.cartOpen = true; render(); });
+  on('#openCart', () => { S.cart.forEach((l) => { delete l.mark; }); S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
   on('#cash', () => (S.cart.length ? needPerson(() => cashSheet()) : nudgeTickets()));
@@ -1313,19 +1313,19 @@ function wire() {
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
   on('[data-psq]', (b) => paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = new Date().toISOString(); }));
-  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
-  // The typed method: tapping it lights it up right away, it grows with what's typed (10 letters at most), and leaving
-  // it empty hands the highlight back to cash.
+  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.parentElement.classList.remove('on'); } });
+  // Paid in, with a blank to type anything into: tapping it lights it up right away and it grows with what's typed.
+  // Left empty it stays picked, and Pay asks for the word instead of marking it paid in cash.
   { const o = document.querySelector('.pother'), chips = () => document.querySelectorAll('[data-phow]');
-    const fit = () => { o.style.width = Math.max(70, 26 + o.value.length * 9) + 'px'; };
+    const fit = () => { o.style.width = Math.max(44, 14 + o.value.length * 8) + 'px'; };
     if (o) { fit();
-      const pick = () => { o.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
-      o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick);
-      o.addEventListener('input', () => { S.payHow = o.value.trim() || 'cash'; pick(); fit(); });
-      o.addEventListener('blur', () => { if (o.value.trim()) return; o.classList.remove('on'); S.payHow = 'cash'; chips().forEach((x) => x.classList.toggle('on', x.dataset.phow === 'cash')); }); } }
+      const pick = () => { if (!o.value.trim()) S.payHow = ''; o.parentElement.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
+      o.addEventListener('focus', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') o.blur(); });
+      o.addEventListener('input', () => { S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase(); pick(); fit(); }); } }
   // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Outvoice can't be
   // paid at the door, so picking it puts the payout on the outvoice list instead.
   on('[data-pgo]', async () => {
+    if (S.payHow === '') { const o = document.querySelector('.pother'); toast('Type what it was paid in'); return o?.focus(); }
     if (S.payOpen === 'all') {
       // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
       if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) { const u = S.money.payouts.concat(S.money.suggest).find((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents); return nudge(document.querySelector(`[data-pamt="${u?.id}"]`), 'Set the amount first'); }
@@ -1673,14 +1673,16 @@ function drawerSheet(kind) {
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
 // What a payout method is called on screen. 'square' (pay later through Square Bill Pay) is called an outvoice.
+// How a payout was paid, in the words on its row: paid in cash, by outvoice, or in whatever was typed in the blank.
+const paidIn = (m) => (m === 'square' ? 'paid by outvoice' : 'paid in ' + (m || 'cash'));
 const payName = (m) => (m === 'square' ? 'Outvoice' : m[0].toUpperCase() + m.slice(1));
 // Ticket money for the show at the top: where a percentage split starts from.
 function ticketCents() {
   return [...(S.guests || []).filter((x) => x.grp === 'tickets'), ...(S.bookings || [])].reduce((a, x) => a + (x.amount_cents || 0), 0);
 }
 function payDrawer() {
-  const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" value="${methods.includes(how) ? '' : esc(how)}"></div>
+  const how = S.payHow ?? 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
+  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<label class="pchip pblank${methods.includes(how) ? '' : ' on'}"><span>Paid in</span><input class="pother" maxlength="20" aria-label="Paid in" autocomplete="off" enterkeyhint="done" value="${methods.includes(how) ? '' : esc(how)}"></label></div>
     <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
