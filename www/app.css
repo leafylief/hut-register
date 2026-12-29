@@ -971,6 +971,6 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 .toast{pointer-events:none}.top #webRefresh:not(.on){color:inherit}
 
 /* Square: its line on the Cash tab opens the night's Square sales; the warning only shows while Square isn't answering */
-button.tsl.sqline{width:100%;cursor:pointer}.sqline>span:first-child::after{content:" ›";color:var(--muted)}.sqline.late>span:first-child{color:var(--bad)}
+button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline::before{content:"";position:absolute;inset:-9px 0}.sqline>span:first-child::after{content:" ›";color:var(--muted)}.sqline.late>span:first-child{color:var(--bad)}
 .mline.sqcash{color:var(--muted);font-size:14px}.sqwarn{margin:0 0 10px;padding:9px 12px;border:1px solid var(--bad);color:var(--ink);font-size:15px;line-height:1.35}
 .btn.sqpay{width:100%;margin-top:10px}.sheet.sqsheet{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}.sqsheet .sqitems{overflow:auto;min-height:0;margin-top:8px}.sqsheet .sqbad{color:var(--bad)}
