@@ -90,7 +90,7 @@ const I = {
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
   money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
-  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gl-tickets .tapin:not(.isin), .tapin:not(.isin)', t: 'Swipe across a name to draw the line yourself, or tap and it draws for you' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
+  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gl-tickets .tapin:not(.isin), .tapin:not(.isin)', t: 'Swipe across a name to draw the line yourself, or tap and it draws for you' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it', n: 1 }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it, or hold its – to delete names', l: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
@@ -102,7 +102,7 @@ const TIPS = {
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
 // It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
 const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
-const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
+const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => (canBook() ? !x.n : !x.l));
 // What of a thing can be seen right now: its box, cut to every scrolling panel it sits in. Nothing when it is scrolled away or covered.
 function tipSeen(el) {
   const r = el.getBoundingClientRect(); let l = r.left, t = r.top, R = r.right, b = r.bottom;
@@ -179,6 +179,8 @@ setInterval(readBattery, 60000);
 const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('simdev', d); } return d; } catch { return 'web'; } })();
 let lastTab = '';
 function render() {
+  if (penOn) { penLate = true; return; }
+  if (S.delMode && (S.tab !== 'list' || S.glView === 'in' || S.glView === 'sales')) S.delMode = S.delAsk = null;
   window.__up = true; // tells the start page these screens started fine (see index.html)
   if (!S.token) return renderLogin();
   if (!tabsNow().some(([k]) => k === S.tab)) S.tab = tabsNow()[0][0];
@@ -627,7 +629,7 @@ const VIEWS = {
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `<div class="glc a">${c.tickets || ''}${c.crew || ''}</div><div class="glc b">${c.guests || ''}${c.friends || ''}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
         const rows = k === 'crew' ? crewRows : of.map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
+        return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -894,92 +896,119 @@ function ticketTotals() {
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 // ---------- the highlighter behind a checked in name ----------
-// A flat, slightly slanted marker tip dragged along a line, solid through the middle and worn at both ends. There are
-// forty ready made strokes, picked by who the person is, so someone keeps the same one through a refresh. A finger
-// dragged across a name draws its own line with the same tip.
+// A flat, slightly slanted marker tip dragged along a line, worn at both ends. There are forty ready made strokes, picked by
+// who the person is, so someone keeps the same one through a refresh. A finger or a mouse dragged across a name draws its own.
+// A line is split into passes where it turns around. Every pass counts the same: over bare paper it inks, over ink it rubs
+// out and leaves thin lines behind (even odd fill over whole passes), so the last pass decides however often it goes back and forth.
 const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 const inkN = (v) => v.toFixed(1);
-// The area the tip covers along the points. Pieces drawn the other way wind the other way, so going back over a line rubs it
-// out and leaves thin hatching, and going over it again fills it back in. Lief likes that, so keep every line of one name in one path.
-function inkNib(p, h, sl) {
-  let d = '';
-  for (let i = 1; i < p.length; i++) {
-    const [a, b] = p[i - 1], [x, y] = p[i], q = [[a + sl, b - h], [x + sl, y - h], [x - sl, y + h], [a - sl, b + h]];
-        d += 'M' + q.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
-  }
-  return d;
-}
-// A worn end: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
+const inkPoly = (p) => 'M' + p.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+// A worn end, from its top to its bottom: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
 function inkFray(r, x, y, h, sl, dir, max) {
-  const n = 8 + Math.floor(r() * 5), cut = [-1]; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
-  let len = max * (0.3 + r() * 0.4), d = `M${inkN(x - dir * 3 + sl)} ${inkN(y - h)}`;
+  const n = 8 + Math.floor(r() * 5), cut = [-1], out = []; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
+  let len = max * (0.3 + r() * 0.4);
   for (let i = 0; i < n; i++) {
     len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
-    d += `L${inkN(x + dir * len - sl * cut[i])} ${inkN(y + h * cut[i] + 0.1)}L${inkN(x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1])} ${inkN(y + h * cut[i + 1])}`;
+    out.push([x + dir * len - sl * cut[i], y + h * cut[i] + 0.1], [x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1], y + h * cut[i + 1]]);
   }
-  return `<path d="${d}L${inkN(x - dir * 3 - sl)} ${inkN(y + h)}Z"/>`;
+  return out;
+}
+// One pass, its points going left to right: the whole shape, the same shape in strips, and the thin lines a rubbed out pass leaves.
+function inkPass(p, h, sl, left, right) {
+  const a = p[0], b = p[p.length - 1], strips = [], lines = [];
+  for (let i = 1; i < p.length; i++) { const [u, v] = p[i - 1], [x, y] = p[i]; strips.push([[u + sl, v - h], [x + sl, y - h], [x - sl, y + h], [u - sl, v + h]]); if ((i * 7919) % 5 > 1) lines.push(`M${inkN(x + sl)} ${inkN(y - h)}L${inkN(x - sl)} ${inkN(y + h)}`); }
+  return { d: inkPoly([...p.map(([x, y]) => [x + sl, y - h]), ...inkFray(inkRnd(right[0]), b[0], b[1], h, sl, 1, right[1]), ...[...p].reverse().map(([x, y]) => [x - sl, y + h]), ...inkFray(inkRnd(left[0]), a[0], a[1], h, sl, -1, left[1]).reverse()]), strips, lines: lines.join('') };
 }
 // Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across, from the left or, with back, from the right.
 function inkReady(k, w, u, back) {
   const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
   const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, lo = back ? x1 - (x1 - x0) * u : x0, hi = back ? x1 : x0 + (x1 - x0) * u;
-  return [inkNib(Array.from({ length: 15 }, (_, i) => { const x = lo + (hi - lo) * i / 14; return [x, at(x)]; }), h, sl), inkFray(inkRnd(k * 17 + 3), lo, at(lo), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), hi, at(hi), h, sl, 1, mb)];
+  return [inkPass(Array.from({ length: 21 }, (_, i) => { const x = lo + (hi - lo) * i / 20; return [x, at(x)]; }), h, sl, [k * 17 + 3, ma], [k * 29 + 5, mb])];
 }
-// A line someone drew, worn at both ends from the first moment. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
-function inkOwn(q, seed) {
-  const a = q[0], b = q[q.length - 1], off = (from, l) => (l.find((p) => Math.abs(p[0] - from[0]) > 8) || from)[0], start = off(a, q) >= a[0] ? -1 : 1, stop = b[0] >= off(b, [...q].reverse()) ? 1 : -1;
-  return [inkNib(q, 7.8, 1.6), inkFray(inkRnd(seed), a[0], a[1], 7.8, 1.6, start, 5) + inkFray(inkRnd(seed + 999), b[0], b[1], 7.8, 1.6, stop, 12)];
+// A line someone drew, f times as wide as it was drawn. It turns where it has gone back at least 8 pixels. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
+function inkOwn(q, seed, f = 1) {
+  const runs = []; let from = 0, far = 0, dir = 0;
+  for (let i = 1; i < q.length; i++) {
+    const go = q[i][0] - q[far][0];
+    if (!dir) { if (Math.abs(q[i][0] - q[0][0]) > 2) { dir = Math.sign(q[i][0] - q[0][0]); far = i; } } else if (go * dir >= 0) far = i; else if (go * dir < -8) { runs.push([from, far, dir]); from = far; far = i; dir = -dir; }
+  }
+  runs.push([from, q.length - 1, dir || 1]);
+  return runs.map(([a, b, d], n) => {
+    let edge = q[a][0]; const p = q.slice(a, b + 1).map(([x, y]) => { edge = d > 0 ? Math.max(edge, x) : Math.min(edge, x); return [edge * f, y]; });
+    const start = [seed + n * 2, n ? 4 : 5], stop = [seed + 999 + n * 2, n < runs.length - 1 ? 4 : 12];
+    return d > 0 ? inkPass(p, 7.8, 1.6, start, stop) : inkPass(p.reverse(), 7.8, 1.6, stop, start);
+  });
 }
-const inkDraw = (lines) => `<path d="${lines.map((l) => l[0]).join('')}"/>${lines.map((l) => l[1]).join('')}`;
+// Rubbing out never takes the whole line: these stretches of a name (about a third of it) keep their ink, so it always reads as in.
+function inkKeeps(k) { const r = inkRnd(k * 7 + 11), cut = []; let x = -12; while (x < 900) cut.push(x, x += 9 + r() * 9, x += 20 + r() * 14); return (v) => { for (let i = 0; i < cut.length; i += 3) if (v < cut[i + 1]) return v >= cut[i]; return false; }; }
+function inkDraw(passes, k) {
+  if (passes.length < 2) return passes.length ? `<path d="${passes[0].d}"/>` : '';
+  const keep = inkKeeps(k); let kept = '';
+  for (const p of passes) for (const s of p.strips) if (keep((s[0][0] + s[2][0]) / 2)) kept += inkPoly(s);
+  return `<path fill-rule="evenodd" d="${passes.map((p) => p.d).join('')}"/><path d="${kept}"/><path class="hat" d="${passes.map((p) => p.lines).join('')}"/>`;
+}
 // Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
-const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){1,240}$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; }).filter(Boolean);
-const inkAdd = (x, s) => { const l = [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')]; while (l.length > 12 || (l.length > 1 && l.join('|').length > 20000)) l.splice(1, 1); return l.join('|'); };
-const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((s, u) => s + u[0], 0) / a.length, a.reduce((s, u) => s + u[1], 0) / a.length]; });
+const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
+// A very long drawing gets its points thinned, turns kept, until it is short enough to store. No line is ever dropped.
+const inkCap = (s) => { while (s.length > 9000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
+const inkAdd = (x, s) => [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')].join('|');
+// The path the tip took: a point every 3 pixels, smoothed a touch, then every other one, in tenths of a pixel. Fast turns keep their full reach.
+function inkPath(raw) {
+  const s = [raw[0]]; let [px, py] = raw[0];
+  for (const [x, y] of raw) for (let d = Math.hypot(x - px, y - py); d >= 3; d = Math.hypot(x - px, y - py)) { px += (x - px) * 3 / d; py += (y - py) * 3 / d; s.push([px, py]); }
+  s.push(raw[raw.length - 1]);
+  return s.map((v, i) => { const a = s.slice(Math.max(0, i - 1), i + 2); return [0, 1].map((n) => Math.round(a.reduce((t, u) => t + u[n], 0) / a.length * 10) / 10); }).filter((v, i) => i % 2 === 0 || i === s.length - 1);
+}
 // Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
-const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - 400))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); } catch {} };
+const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
 const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>${FAKE.rip.includes(nm) ? '<i class="rip">RIP</i>' : ''}`;
 const inkSet = (m, html) => { m.querySelector('.ink:not(.pen)')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
+const inkLines = (own, k, w) => (own.length ? own : [{ ready: 1 }]).flatMap((o) => (o.ready ? inkReady(k, w, 1) : inkOwn(o.q, o.seed, w / o.w)));
 // The strokes go in after the page is drawn, because they are cut to the width of each name: all the widths are read first, then all the strokes are written.
-const inkLines = (own, k, w) => (own.length ? own : [{ ready: 1 }]).map((o) => (o.ready ? inkReady(k, w, 1) : inkOwn(o.q.map(([x, y]) => [x * w / o.w, y]), o.seed)));
 function inkFit(root = document, again) {
   const all = [...root.querySelectorAll('.isin .mk')].filter((m) => again || m.dataset.was !== m.dataset.k + m.dataset.ink), w = all.map((m) => m.lastElementChild.offsetWidth);
-  all.forEach((m, i) => { if (!w[i]) return; const own = inkRead(m.dataset.ink); m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, inkDraw(inkLines(own, +m.dataset.k, w[i]))); });
+  all.forEach((m, i) => { if (!w[i]) return; m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, inkDraw(inkLines(inkRead(m.dataset.ink), +m.dataset.k, w[i]), +m.dataset.k)); });
 }
 addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
 // One name was just checked in or out here. A tap sees the ready made stroke run across from one side or the other, worn tip first.
 function inkPut(el, x) {
-  const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); if (!m) return;
+  const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); el.setAttribute('aria-pressed', on); if (!m) return;
   const s = on ? inkOf(x) : ''; m.dataset.ink = s; const run = m.inkRun = (m.inkRun || 0) + 1;
   if (!on) { delete m.dataset.was; return inkSet(m, ''); }
   if (was || s || matchMedia('(prefers-reduced-motion: reduce)').matches) return inkFit(el);
   const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, back = Math.random() < 0.5, t0 = performance.now(); m.dataset.was = m.dataset.k;
-  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw([inkReady(k, w, 1 - (1 - u) * (1 - u), back)])); if (u < 1) requestAnimationFrame(step); };
+  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw(inkReady(k, w, 1 - (1 - u) * (1 - u), back), k)); if (u < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-let inkAt = 0; // when the last line was finished
-// Follows one finger once it turns out to be moving sideways. The line stays on the button it started on, so the +1 circles are never marked.
+// While someone is drawing nothing redraws the page under them; a redraw that came up waits for the line to end.
+let penOn = false, penLate = false;
+// Follows one finger or the mouse once it turns out to be drawing. The line stays on the button it started on, so the +1 circles are never marked.
 function inkPen(el, x, y) {
-  const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 1e6), raw = []; let q = [], tall = 0;
-  const add = (px, py) => { tall = Math.max(tall, Math.abs(py - y)); const p = [Math.max(b.left + 8, Math.min(b.right - 12, px)) - n.left, Math.max(-14, Math.min(14, py - mid))], l = raw[raw.length - 1]; if (raw.length < 240 && (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 2.5)) raw.push(p); };
-  add(x, y); m.classList.add('live');
-  m.lastElementChild.insertAdjacentHTML('beforebegin', '<svg class="ink pen" aria-hidden="true"></svg>'); const line = m.querySelector('.pen'), under = el.classList.contains('isin') ? inkLines(inkRead(m.dataset.ink), +m.dataset.k, n.width) : [];
+  const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 9e4), k = +m.dataset.k, raw = []; let last = x, went = 0, tall = 0, frame = 0, q = [];
+  const add = (px, py) => { went += Math.abs(px - last); last = px; tall = Math.max(tall, Math.abs(py - y)); const p = [Math.max(b.left + 4, Math.min(b.right - 8, px)) - n.left, Math.max(-12, Math.min(12, py - mid))], l = raw[raw.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1) raw.push(p); };
+  const under = el.classList.contains('isin') ? inkLines(inkRead(m.dataset.ink), k, n.width) : [];
+  m.lastElementChild.insertAdjacentHTML('beforebegin', '<svg class="ink pen" aria-hidden="true"></svg>'); const line = m.querySelector('.pen');
+  const paint = () => { frame = 0; q = inkPath(raw); if (q.length > 1) line.innerHTML = inkDraw([...under, ...inkOwn(q, seed)], k); };
+  add(x, y); m.classList.add('live'); penOn = true;
   return {
-    to(px, py) { add(px, py); q = inkSmooth(raw); line.innerHTML = inkDraw([...under, inkOwn(q, seed)]); },
-    // Only a real line across the name counts: long enough and wider than it is tall. Gives back the line to keep, or nothing. One that misses the name goes with the ready made stroke, so the name is always marked.
+    to(px, py) { add(px, py); if (!frame) frame = requestAnimationFrame(paint); },
+    // Gives back the line to keep, 'tap' when the finger only wobbled, or nothing when it was not a line (keep is false when the page took the finger to scroll).
+    // A line that misses the name goes with the ready made stroke, so the name is always marked.
     end(keep) {
-      m.classList.remove('live'); line.remove(); inkAt = Date.now(); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
-      if (!keep || !(c - a > 34) || tall > c - a) return '';
-      return (Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4) ? 'r|' : '') + [[n.width, seed / 10], ...q].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
+      cancelAnimationFrame(frame); q = inkPath(raw); m.classList.remove('live'); line.remove(); penOn = false; if (penLate) { penLate = false; setTimeout(render, 0); }
+      const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
+      if (!keep || tall > went * 1.5) return ''; if (went < 20) return tall < 14 ? 'tap' : '';
+      return inkCap((Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4) ? 'r|' : '') + [Math.round(n.width * 10) + ',' + seed, ...q.map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10))].join(';'));
     },
   };
 }
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
-  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`}><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
+  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`} aria-pressed="${!!p.checked_in_at}"><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div></button>`;
 }
 // The list only keeps how many of someone's plus ones came, not which circles. So that each +1 circle works as its
 // own switch, this tablet remembers which ones were tapped; when the count from the list doesn't match (another
@@ -991,13 +1020,14 @@ function plusLit(g) {
   return m;
 }
 // Tap the name to check them in. Each plus one has its own button next to the name.
+const delList = (g) => (g.grp === 'permanent' ? 'crew' : g.grp);
 function guestRow(g, tag = '') {
   // Guests show just the name. A paid ticket keeps how it was paid.
   const sub = tag;
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
-  // Lief swiped this row left: a red delete circle stands in for the +1s until it's tapped (that deletes) or she taps elsewhere.
-  const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
-  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${swipe(g.name, g)}</b>
+  // In delete mode a – circle stands in for the +1s; pressed once it turns into Delete, until that is tapped or she taps elsewhere.
+  const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : S.delMode === delList(g) ? `<button class="delmark" data-gask="${g.id}" aria-label="Delete ${esc(g.name)}">–</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
+  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`} aria-pressed="${!!g.checked_in_at}"><div class="n"><b>${swipe(g.name, g)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
@@ -1180,18 +1210,23 @@ function wire() {
   // back when two taps land close together (it is deciding whether that was a double tap). The click that follows is ignored.
   // A hold (half a second without moving) does hold() instead, when one is given, and the tap is skipped.
   // A finger that sets off sideways draws a line instead, when draw is given: ok says whether this row takes one, done gets the line.
-  const fast = (sel, fn, hold, draw) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false, timer = 0, pen = null;
-    const drop = (keep) => { const s = pen ? pen.end(keep) : ''; if (pen) at = Date.now(); pen = null; return s; };
-    el.onpointerdown = (e) => { drop(); down = e.isPrimary; x = e.clientX; y = e.clientY; clearTimeout(timer);
-      if (hold) timer = setTimeout(() => { if (!down) return; down = false; at = Date.now(); tap(); hold(el); }, 500); };
-    el.onpointermove = (e) => { if (!e.isPrimary) return; if (pen) { lastTouch = Date.now(); return pen.to(e.clientX, e.clientY); }
-      const dx = e.clientX - x, dy = e.clientY - y;
-      if (down && draw && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5 && draw.ok(el, dx)) { down = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} return pen.to(e.clientX, e.clientY); }
-      if (down && Math.hypot(e.clientX - x, e.clientY - y) > 14) { down = false; clearTimeout(timer); } };
-    el.onpointercancel = () => { down = false; clearTimeout(timer); drop(); };
-    el.onpointerleave = () => { down = false; clearTimeout(timer); };
-    el.onpointerup = (e) => { clearTimeout(timer); if (pen) { const s = drop(true); if (s) { tap(); draw.done(el, s); } return; } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
-    el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
+  const fast = (sel, fn, hold, draw) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false, may = false, timer = 0, pen = null;
+    // The line is over. Only a finger that hardly moved counts as a tap; a line never undoes a check in.
+    const lift = (keep, e) => { if (!pen) return; const p = pen; pen = null; at = Date.now(); const s = p.end(keep); if (!s) return; tap(); if (s === 'tap') fn(el, e); else draw.done(el, s); };
+    el.onpointerdown = (e) => { lift(true, e); down = may = false; if (S.delMode || !e.isPrimary || e.button) return; down = true; may = !!draw; x = e.clientX; y = e.clientY; clearTimeout(timer);
+      if (draw && e.pointerType === 'mouse') try { el.setPointerCapture(e.pointerId); } catch {}
+      if (hold) timer = setTimeout(() => { if (!down) return; down = may = false; at = Date.now(); tap(); hold(el); }, 500); };
+    // A mouse draws from the first few pixels. A finger has to set off more sideways than up or down, because up and down scrolls the list (the browser takes those over and cancels).
+    el.onpointermove = (e) => { if (!e.isPrimary) return; const dx = e.clientX - x, dy = e.clientY - y;
+      if (!pen && may && draw.ok(el) && (e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 6 : Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 0.8)) { down = may = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} }
+      if (pen) { lastTouch = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pen.to(c.clientX, c.clientY); return; }
+      if (down && Math.hypot(dx, dy) > 14) { down = false; clearTimeout(timer); } };
+    el.onpointercancel = (e) => { down = may = false; clearTimeout(timer); lift(false, e); };
+    el.onlostpointercapture = (e) => { if (pen) lift(true, e); };
+    el.onpointerleave = () => { if (!pen) { down = false; clearTimeout(timer); } };
+    el.onpointerup = (e) => { clearTimeout(timer); may = false; if (pen) { pen.to(e.clientX, e.clientY); return lift(true, e); } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+    el.ondragstart = () => false;
+    el.onclick = (e) => { if (S.delMode || Date.now() - at < 700) return; tap(); fn(el, e); }; });
   // Payouts: Lief swipes a row left for its delete circle; tapping it takes that person off tonight's payouts.
   if (canBook()) document.querySelectorAll('.row.pay[data-pdk]').forEach((row) => {
     let x0 = 0, y0 = 0;
@@ -1206,16 +1241,10 @@ function wire() {
     try { const j = await api('payout/' + S.eventId + '/hide', body); if (j.error) throw new Error(j.error); S.money = j; render(); } catch (e) { toast(e.message, true); loadTab(); }
   });
   on('[data-vopen]', (b) => { const x = S.money.suggest[+b.dataset.vopen]; personPaySheet(/^(dj|artist)/i.test(x.role) ? 'Artists' : x.role); });
-  // Lief only: swipe a name left to bring up its delete circle. Tapping that circle takes the name off tonight's list.
-  if (canBook()) document.querySelectorAll('.glrow').forEach((row) => {
-    let x0 = 0, y0 = 0;
-    row.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
-    row.addEventListener('pointerup', (e) => {
-      const dx = e.clientX - x0, dy = e.clientY - y0, id = row.querySelector('[data-gin],[data-gundo]'); if (!id) return;
-      if (dx < -60 && Math.abs(dy) < 40 && Date.now() - inkAt > 400) { tap(); S.delAsk = id.dataset.gin || id.dataset.gundo; render(); }
-    });
-  });
+  // Delete mode (Lief only): every name on that list shows a – circle. The first press turns it into Delete, and Delete takes the name off tonight's list.
+  on('[data-gask]', (b) => { S.delAsk = b.dataset.gask; askAt = Date.now(); render(); });
   on('[data-gdel]', async (b) => {
+    if (Date.now() - askAt < 450) return; // a double press on the – doesn't reach Delete
     const g = G(b.dataset.gdel); S.delAsk = null; if (!g) return render();
     S.guests = S.guests.filter((x) => x.id !== g.id); render();
     try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); loadGuests(true); }
@@ -1224,7 +1253,7 @@ function wire() {
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
-  const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
+  const mark = (x, s) => { s = inkCap(s); x.stroke = s; inkKeep(x.id, s); };
   // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines.
   const over = (x, s, paint, path, body) => { mark(x, inkAdd(x, s)); paint(x); if (S.inkSync) api(path, { ...body, stroke: x.stroke }).catch(() => {}); };
   const guestIn = (g, s) => {
@@ -1237,8 +1266,8 @@ function wire() {
     if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${first(g.name)} is out`);
     guestIn(g, '');
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
-  // Draw a line across a name to check them in with it. Lief's swipe to the left stays the one that brings up delete.
-  { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
+  // Draw a line across a name to check them in with it, or to add to the line of someone who is in.
+  { ok: (b) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g; }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
   { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${first(x.name)} is in`); } });
@@ -1765,7 +1794,7 @@ async function saveLater(oid) {
 }
 let handPicked = false; // the test register opens on Glow until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -1994,7 +2023,7 @@ function checkinStage() {
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
       <div id="cires"></div></div>
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${swipe(b.name || 'Walk up', b)}</b><small>${esc(payLabel(viaOf(b)))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}" aria-pressed="${!!b.checked_in_at}"><div class="n"><b>${swipe(b.name || 'Walk up', b)}</b><small>${esc(payLabel(viaOf(b)))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
@@ -2210,13 +2239,28 @@ document.addEventListener('keydown', (e) => {
 // tap somewhere else. It runs after the tapped thing's own handler, so a tap on another button still does its job.
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
+// Holding the – on a list turns on its delete mode (Lief only). It ends with a tap on done, after 10 seconds without a touch, or on the way to another screen.
+let askAt = 0, delHold = 0, delFrom = null, delIdle = 0, holdSkip = false;
+const delOff = () => { clearTimeout(delIdle); if (!S.delMode) return; S.delMode = null; S.delAsk = null; render(); };
+const delStay = () => { clearTimeout(delIdle); delIdle = setTimeout(delOff, 10000); };
+document.addEventListener('pointerdown', (e) => {
+  holdSkip = false; clearTimeout(delHold); if (S.delMode) delStay();
+  const f = e.target instanceof Element && e.target.closest('.glcols .hrow')?.querySelector('[data-fold]'); if (!f || S.delMode || !canBook() || !e.isPrimary || e.button) return;
+  const r = f.getBoundingClientRect(); if (e.clientX < r.right - 80) return;
+  delFrom = [e.clientX, e.clientY]; const k = f.dataset.fold.slice(2);
+  delHold = setTimeout(() => { tap(); holdSkip = true; if (!S.guests.some((g) => delList(g) === k)) return toast(k === 'tickets' ? 'Bought tickets can\'t be deleted here' : 'No names here to delete'); S.delMode = k; S.delAsk = null; S.fold = { ...(S.fold || {}), ['gl' + k]: false }; delStay(); render(); }, 500);
+}, true);
+document.addEventListener('pointermove', (e) => { if (delFrom && Math.hypot(e.clientX - delFrom[0], e.clientY - delFrom[1]) > 12) { clearTimeout(delHold); delFrom = null; } }, true);
+['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, () => { clearTimeout(delHold); delFrom = null; }, true));
+document.addEventListener('contextmenu', (e) => { if (e.target instanceof Element && e.target.closest('.glcols .hrow')) e.preventDefault(); });
+document.addEventListener('click', (e) => { if (holdSkip) { holdSkip = false; e.stopPropagation(); e.preventDefault(); } else if (S.delMode && e.target instanceof Element && e.target.closest('.delmode .hrow')) { e.stopPropagation(); tap(); delOff(); } }, true);
 // With tooltips on, a tap closes them and does nothing else, but a drag still scrolls the page under them.
 let tipTap = null;
 const tipEnd = (e) => { if (!tipTap) return; const still = Math.hypot(e.clientX - tipTap[0], e.clientY - tipTap[1]) < 10; tipTap = null; e.stopPropagation(); delSwallow = Date.now() + 400; if (still && e.type === 'pointerup') { S.tipsOpen = false; clearTimeout(swallowDraw); swallowDraw = setTimeout(render, 400); } };
 ['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, tipEnd, true));
 document.addEventListener('pointerdown', (e) => {
   if (S.tipsOpen && !S.delAsk && !S.payDel && !(e.target instanceof Element && e.target.closest('#tipsBtn'))) { tipTap = [e.clientX, e.clientY]; return e.stopPropagation(); }
-  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn'))) return;
+  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],[data-gask],.delmode .hrow,#tipsBtn'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
   e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) S.tipsOpen = false; delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
@@ -2343,13 +2387,14 @@ function tapCounts() {
   const ci = document.querySelectorAll('.cistats b'), bk = S.ci?.bookings || []; if (ci.length === 3 && S.ci.loaded === S.ci.occ) [bk.length, here(bk), bk.length - here(bk)].forEach((v, i) => put(ci[i], v));
 }
 function softList() {
+  if (penOn) return;
   const pg = document.querySelector('.glpage'); if (!pg || S.tab !== 'list') return render();
   const t = document.createElement('div'); t.innerHTML = VIEWS.list();
   const id = (el) => el.dataset.gin || el.dataset.gundo || el.dataset.bin || el.dataset.bout || el.dataset.gplus + ':' + el.dataset.pi;
   for (const sel of ['.tapin', '.plusbtn']) {
     const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)];
     if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return Date.now() - lastTouch > 2500 ? render() : undefined;
-    a.forEach((x, i) => { b[i].classList.toggle('isin', x.classList.contains('isin')); const m = x.querySelector('.mk'), n = b[i].querySelector('.mk'); if (m) n.dataset.ink = m.dataset.ink; });
+    a.forEach((x, i) => { b[i].classList.toggle('isin', x.classList.contains('isin')); if (x.ariaPressed) b[i].ariaPressed = x.ariaPressed; const m = x.querySelector('.mk'), n = b[i].querySelector('.mk'); if (m) n.dataset.ink = m.dataset.ink; });
   }
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
   inkFit(pg);

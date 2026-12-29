@@ -940,3 +940,7 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 @media (min-width:1000px) and (max-width:1250px) and (min-height:600px) and (max-aspect-ratio:17/10) and (orientation:landscape){.stage>.grid.narrow.tcol{width:150px}.fpanel:has(>.flycol):not(.pastp){grid-template-columns:fit-content(42%) minmax(0,1fr)}}
 /* A long line stops at the edge of its own name button, so it never runs under the +1 circles */
 .glrow .gname,.row.tapin{clip-path:inset(-6px 0 -6px -16px)}
+.ink .hat{fill:none}.glrow .gname,.row.tapin,.glcols .hrow{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.glcols [data-fold]{-webkit-touch-callout:none}
+/* Delete mode, from holding the – on a list */
+.delmark{flex:none;align-self:center;width:44px;height:44px;border-radius:50%;border:1px solid #ff8a8a;background:#4a1820;color:#ffb3b3;font-size:20px;font-weight:700;line-height:1;cursor:pointer}html:not(.dark) .delmark{background:#ffe1e1;color:#a3121b;border-color:#a3121b}
+.glcols .card.delmode{outline:2px solid #ff8a8a;outline-offset:-2px}.glcols .delmode [data-fold]::after{content:'done';color:#ff8a8a;font-weight:700}.delmode .glrow .gname{opacity:.75}html:not(.dark) .glcols .card.delmode{outline-color:#a3121b}html:not(.dark) .glcols .delmode [data-fold]::after{color:#a3121b}
