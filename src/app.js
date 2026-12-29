@@ -843,7 +843,7 @@ async function loadSales() {
 function foldHead(e) {
   const t = e.target; if (!(t instanceof Element)) return null;
   const card = t.closest('.card'), f = card?.querySelector('[data-fold]'); if (!f) return null;
-  if (t.closest('button,input,select,textarea,a') && !t.closest('[data-fold]')) return null;
+  if (t.closest('button,input,select,textarea,a,summary') && !t.closest('[data-fold]')) return null;
   const bottom = f.getBoundingClientRect().bottom;
   return e.clientY <= bottom + 6 ? f : null;
 }
@@ -965,7 +965,7 @@ function drawerHist(d) {
   if (S.histEd && !d.entries.some((e) => e.id === S.histEd.id)) S.histEd = null;
   const h = S.histEd; if (!d.entries.length) return '';
   return `<details class="dhist"${S.histOpen ? ' open' : ''}><summary>History</summary>${d.entries.map((e) => { const on = h?.id === e.id, name = histNote(e);
-    return `<div class="row hrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div><div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
+    return `<div class="row dhrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div><div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
 }
 function histWire() {
   const dh = document.querySelector('.dhist'); if (!dh) return; let hold = 0, at = 0, sent = false;
