@@ -2,6 +2,7 @@
 <script>
 const Q=new URLSearchParams(location.search), REF=Q.get('ref'), ROOT=location.pathname.split('/').slice(0,3).join('/')+'/'+REF+'/www/';
 if(Q.get('live')!=='1')window.RQ_TEST=1;
+const PADS=Math.min(innerWidth,innerHeight)>=700&&Math.max(innerWidth,innerHeight)<=1376&&Math.max(innerWidth,innerHeight)/Math.min(innerWidth,innerHeight)<1.56&&Q.get('ipad')!=='0';if(PADS){Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});Object.defineProperty(navigator,'userAgent',{get:()=>'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15'})}
 const FIX=Q.get('fix')?fetch('fixture.json').then(r=>r.json()):null;
 if(FIX){const RD=Date;let off=0;FIX.then(f=>{off=f.now-RD.now()});window.Date=class extends RD{constructor(...a){a.length?super(...a):super(RD.now()+off)}static now(){return RD.now()+off}}}
 const fixed=async(u,o={})=>{const f=await FIX,p=u.replace(/^.*\/api\/pos\//,'').split('?')[0],J=(x,s=200)=>new Response(JSON.stringify(x),{status:s}),b=o.body?JSON.parse(o.body):null;(window.CALLS||=[]).push(p+' '+(o.body||'').slice(0,120));await new Promise(r=>setTimeout(r,40));
