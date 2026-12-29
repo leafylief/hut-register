@@ -919,7 +919,7 @@ function Ink(W, H, ln, ex, seed, pal, buf) {
   const { COL, rgba, deep } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const N = W * H, w = buf ? buf.w.subarray(0, N).fill(0) : new Uint8Array(N), on = buf ? buf.on.subarray(0, N).fill(0) : new Uint16Array(N), was = buf ? buf.was.subarray(0, N).fill(0) : new Uint8Array(N), HH = 15.6, SL = 3.2, lat = []; for (let i = 0; i < 4096; i++) lat.push(rnd());
   const nz = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, U = u * u * (3 - 2 * u), V = v * v * (3 - 2 * v), L = (i, j) => lat[(i & 127) + (j & 31) * 128]; return (L(a, b) * (1 - U) + L(a + 1, b) * U) * (1 - V) + (L(a, b + 1) * (1 - U) + L(a + 1, b + 1) * U) * V; };
-  let raw = [], q = [], dir = 0, ext = 0, ey = 0, id = 0, sx = 0, js = [], inking = true, te = 0, be = 0, ew = .8, eo = 0, k = 0;
+  let raw = [], q = [], dir = 0, ext = 0, ey = 0, id = 0, sx = 0, js = [], inking = true, T = 0, wet = [], te = 0, be = 0, ew = .8, eo = 0, k = 0;
   const worn = (max) => { const o = [], n = 8 + (rnd() * 5 | 0); let v = max * (.3 + rnd() * .4), r = 0; for (let i = 0; i < n; i++) { v = Math.max(0, Math.min(max, v + (rnd() - .5) * max * .95)); const e = i === n - 1 ? 40 : (i + 1 + (rnd() - .5) * .7) / n * 33, g = (rnd() - .5) * 2; for (; r < e; r++) o[r] = v + g * (r - e) / 6; } return o; };
   function tip(x, yy, d) { const j = worn(inkEdge(x, W) ? 21 : 14); for (let r = 0; r < 32; r++) { const y = Math.round(yy - HH + r); if (y < 0 || y >= H) continue; const s0 = x + SL * (H / 2 - y) / HH; for (let c = -3; c <= j[r]; c++) { const X = Math.round(s0 + d * c); if (X >= 0 && X < W) w[y * W + X] = 1; } } }
   const pass = (d, x) => { sx = x; js = worn(12); dir = d; id++; te = rnd() * 300; be = rnd() * 300; k = rnd() * 3 - 1.2; ew = .74 + rnd() * .14; eo = (rnd() - .5) * 4; };
@@ -936,20 +936,22 @@ function Ink(W, H, ln, ex, seed, pal, buf) {
     inking = rub < all * .12; cut(ln, a, b, 1); cut(ex, a, b, 4); if (inking) { box(ln, a, b, 0); ln.fillStyle = COL; ln.fill(); ln.lineWidth = .8; ln.strokeStyle = COL; ln.stroke(); return true; }
     rim(a, b); const yt = top(b[0]), yb = bot(b[0]); up1(b, yt, yb); if (Math.abs(b[0] - a[0]) > 13) up1([a[0] + (b[0] - a[0]) * (.35 + rnd() * .3), (a[1] + b[1]) / 2], yt, yb); if (rnd() < .25) up1([b[0] - d * (3 + rnd() * 4), b[1]], yt, yb); return false;
   }
-  function pool(c, p, wd, o, f) { const l = SL + f * .9, h = HH + .4; c.beginPath(); c.moveTo(p[0] + l - wd, p[1] - h); c.lineTo(p[0] + l + wd * .8, p[1] - h); c.lineTo(p[0] - l + wd, p[1] + h); c.lineTo(p[0] - l - wd * .7, p[1] + h); c.closePath(); c.fillStyle = deep(o); c.fill(); }
-  function mark(c, i) { const r = raw[i], p = q[i] || r; if (r.h) { pool(c, p, 4 + r.h * 3.5, .24 + r.h * .12, -r.f); pool(c, p, 2.2 + r.h * 2.4, .36 + r.h * .2, r.f); pool(c, [p[0] - 1.5, p[1]], 1 + r.h, .35, -r.f); } else if (r.sl) { pool(c, p, 2 + r.sl * 2.6, .14 + r.sl * .12, -r.f); pool(c, p, .9 + r.sl * 1.2, .42 + r.sl * .33, r.f); } }
+  const soak = (r) => { if (!T) return 1; const v = Math.min(1, Math.max(0, (T - (r.at || T)) / 400)); return v * v * (3 - 2 * v); };
+function pool(c, p, wd, o, f, st) { const l = SL + f * .9, h = HH + .4; c.beginPath(); c.moveTo(p[0] + l - wd, p[1] - h); c.lineTo(p[0] + l + wd * .8, p[1] - h); c.lineTo(p[0] - l + wd, p[1] + h); c.lineTo(p[0] - l - wd * .7, p[1] + h); c.closePath(); c.fillStyle = st || deep(o); c.fill(); }
+function mark(c, i, z = 1, st) { const r = raw[i], p = q[i] || r; if (r.h) { pool(c, p, 4 + r.h * 3.5, (.24 + r.h * .12) * z, -r.f, st); pool(c, p, 2.2 + r.h * 2.4, (.36 + r.h * .2) * z, r.f, st); pool(c, [p[0] - 1.5, p[1]], 1 + r.h, .35 * z, -r.f, st); } else if (r.sl) { pool(c, p, 2 + r.sl * 2.6, (.14 + r.sl * .12) * z, -r.f, st); pool(c, p, .9 + r.sl * 1.2, (.42 + r.sl * .33) * z, r.f, st); } }
   const avg = (i) => { let x = 0, y = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) { x += raw[j][0]; y += raw[j][1]; c++; } return [x / c, y / c]; };
-  const push = (z) => { const n = q.length, clean = seg(q[n - 1], z); q.push(z); if (clean) mark(ex, n - 1); };
+  const push = (z) => { const n = q.length, clean = seg(q[n - 1], z); q.push(z); if (clean) { mark(ex, n - 1); if (T && raw[n - 1].at && soak(raw[n - 1]) < 1) wet.push(n - 1); } else wet = []; };
   // The faint film a rubbed out spot keeps.
   const film = (i) => 8 + nz(i % W / 40, (i / W | 0) / 22) * 16;
   return {
-    film, w, was, nz, down(p) { raw = [p.slice()]; raw[0].f = 0; q = [p]; dir = 0; },
+    film, w, was, nz, tick(t) { T = t; }, get wet() { return wet.length > 0 || T && raw.slice(-4).some((r) => r.at && soak(r) < 1); },
+dry(c) { wet = wet.filter((i) => { const v = 1 - soak(raw[i]); if (v > 0) mark(c, i, 1, rgba(v)); return v > 0; }); }, down(p) { wet = []; raw = [p.slice()]; raw[0].f = 0; q = [p]; dir = 0; },
     // dt is how long the finger took from the last point, in milliseconds. A tap's own stroke has none, so it is never slow.
-    move(p, dt) { const l = raw[raw.length - 1], D = Math.hypot(p[0] - l[0], p[1] - l[1]); if (D < 5) return false; const v = D / Math.max(1, dt || 0); const r = p.slice(); r.f = rnd() * 2 - 1; if (dt !== undefined && v < .55 && rnd() < .62) r.sl = Math.min(1, (.55 - v) * 2.8) * (.55 + rnd() * .45); raw.push(r); while (q.length - 1 < raw.length - 3) push(avg(q.length)); return true; },
-    hold(h) { const r = raw[raw.length - 1]; return r.h = Math.max(r.h || 0, h); },
+    move(p, dt) { const l = raw[raw.length - 1], D = Math.hypot(p[0] - l[0], p[1] - l[1]); if (D < 5) return false; const v = D / Math.max(1, dt || 0); const r = p.slice(); r.f = rnd() * 2 - 1; if (dt !== undefined && v < .55 && rnd() < .62) r.sl = Math.min(1, (.55 - v) * 2.8) * (.55 + rnd() * .45); if (T && r.sl) r.at = T; raw.push(r); while (q.length - 1 < raw.length - 3) push(avg(q.length)); return true; },
+    hold(h) { const r = raw[raw.length - 1]; if (T && !r.h) r.at = T; return r.h = Math.max(r.h || 0, h); },
     flush() { const e = raw[raw.length - 1]; while (q.length < raw.length) push(q.length === raw.length - 1 ? e : avg(q.length)); },
-    stop(d, shape, r) { const e = raw[raw.length - 1], k2 = e.h || 0, c = ex; c.save(); shape(c); c.clip(); for (const [o, b, al] of [[11, 8, .24], [6, 6, .26], [1, 4, .28]]) { const x = e[0] - d * (o + k2 * 3); c.beginPath(); c.moveTo(x + SL - d * b * r() * .6, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] + HH + 1); c.lineTo(x - SL - d * b * r() * .6, e[1] + HH + 1); c.quadraticCurveTo(x - d * b * (.4 + r()), e[1], x + SL - d * b * r() * .6, e[1] - HH - 1); c.closePath(); c.fillStyle = deep(al + k2 * .08); c.fill(); } c.restore(); },
-    get inking() { return inking; }, pending(c) { if (inking) for (let i = Math.max(1, q.length - 1); i < raw.length; i++) mark(c, i); }, ends() { return [raw[0], q[q.length - 1], raw[raw.length - 1], q, raw]; },
+    stop(c, d, shape, r, z = 1) { const e = raw[raw.length - 1], k2 = e.h || 0; c ||= ex; c.save(); shape(c); c.clip(); for (const [o, b, al] of [[11, 8, .24], [6, 6, .26], [1, 4, .28]]) { const x = e[0] - d * ((o + k2 * 3) * z - 9 * (1 - z)); c.beginPath(); c.moveTo(x + SL - d * b * r() * .6, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] + HH + 1); c.lineTo(x - SL - d * b * r() * .6, e[1] + HH + 1); c.quadraticCurveTo(x - d * b * (.4 + r()), e[1], x + SL - d * b * r() * .6, e[1] - HH - 1); c.closePath(); c.fillStyle = deep((al + k2 * .08) * z); c.fill(); } c.restore(); },
+    get inking() { return inking; }, pending(c) { if (inking) for (let i = Math.max(1, q.length - 1); i < raw.length; i++) mark(c, i, soak(raw[i])); }, ends() { return [raw[0], q[q.length - 1], raw[raw.length - 1], q, raw]; },
   };
 }
 // One name's drawing in the making: A holds the flat ink, B the lines, E the dark spots and C the tip that still moves.
@@ -967,11 +969,13 @@ function inkHand(W, seed, pal, [A, B, E, C], buf) {
   return {
     m, paint, get dist() { return dist; }, set dist(v) { dist = v; },
     down(p) { n++; s1 = (seed * 977 + n * 104729 + 1) % 1e9; const R = inkRnd(s1); cs = inkCuts(R); ct = inkCuts(R); sq = R() * 90; dist = 0; let v = 4; sl0 = cs.slice(1).map(() => v = Math.max(0, Math.min(10, v + (R() - .5) * 9))); m.down(p); },
-    live() { C.clearRect(0, 0, W, IH); draw(C, now0(), true); paint(); },
+    live() { m.tick(performance.now()); C.clearRect(0, 0, W, IH); m.dry(C); draw(C, now0(), true); paint(); },
+get wet() { return m.wet; },
     // The line is over: the end wears in, by how fast it was going. Gives back a function that draws the end that far in (0 to 1); at 1 it is part of the drawing.
     done(spd) {
       m.flush(); if (m.ends()[4].length < 2) return () => {}; const from = now0(), R = inkRnd((seed * 1373 + n * 7919 + 7) % 1e9), edge = inkEdge(m.ends()[2][0], W), own = m.inking ? 4 + Math.min(19, spd * 13) : 3 + Math.min(8, spd * 6), reach = edge ? Math.min(20, own + 9) : own; let v = reach * (.3 + R() * .4); const to = from.map((x) => { v = Math.max(0, Math.min(reach, v + (R() - .5) * reach * 1.1)); return x * .6 + v; }), rate = to.map(() => .6 + R() * .7), sr = R() * 1e6 | 0, d1 = dirs()[1];
-      return (u) => { C.clearRect(0, 0, W, IH); if (u < 1) return draw(C, from.map((x, i) => { const k = Math.min(1, u / rate[i] * 1.1); return x + (to[i] - x) * (1 - (1 - k) * (1 - k)); }), false); draw(B, to, false); const e = m.ends()[2]; m.stop(d1, (c) => inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, to, m.inking ? 26 : 4), inkRnd(sr)); };
+      const e = m.ends()[2], stop = (c, lens, z) => m.stop(c, d1, (c) => inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, m.inking ? 26 : 4), inkRnd(sr), z);
+return (u, z = 1) => { C.clearRect(0, 0, W, IH); if (u >= 1 && z >= 1) { draw(B, to, false); return stop(0, to); } m.tick(performance.now()); m.dry(C); const at = u >= 1 ? to : from.map((x, i) => { const k = Math.min(1, u / rate[i] * 1.1); return x + (to[i] - x) * (1 - (1 - k) * (1 - k)); }); draw(C, at, false); stop(C, at, z * z * (3 - 2 * z)); };
     },
   };
 }
@@ -1040,7 +1044,7 @@ function inkLayers(m, W, z) { const box = document.createElement('span'); box.cl
 // The end of a line wears in over a moment, then the finished drawing takes its place.
 function inkSettle(m, L, strokes, W, z, end, key) {
   const run = m.inkRun = (m.inkRun || 0) + 1, t0 = performance.now(); const over = () => { end(1); inkStore(key, inkPress(L.cs, strokes, W)); L.box.remove(); if (m.inkRun !== run || !m.isConnected) return; m.classList.remove('live'); if (m.closest('.isin')) { m.dataset.was = key; inkSet(m, inkDone.get(key), z); } };
-  if (inkStill()) return over(); const step = (now) => { if (!m.isConnected || m.inkRun !== run) return over(); const u = Math.max(0, (now - t0) / 150); if (u >= 1) return over(); end(u); requestAnimationFrame(step); }; requestAnimationFrame(step);
+  if (inkStill()) return over(); const step = (now) => { if (!m.isConnected || m.inkRun !== run) return over(); const u = Math.max(0, (now - t0) / 150), z = Math.max(0, (now - t0) / 400); if (z >= 1) return over(); end(Math.min(1, u), z); requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
 // One name was just checked in or out here. A tap sees its stroke run across from one side or the other.
 function inkPut(el, x) {
@@ -1069,7 +1073,7 @@ function inkPen(el, x, y) {
     const X = Math.max(lim.l, Math.min(lim.r, u)), wob = lim.h * (1 + Math.sin(X / lim.c + lim.f)) / 1.4; return [Math.round(X), Math.round(Math.max(T + wob, Math.min(F - wob, v)))];
   };
   let lx = x, went = 0, tall = 0, frame = 0, spd = 0, dist = 0, a = at(x, y), last = a, prev = [a, performance.now()], when = prev[1]; const pts = [a];
-  const paint = () => { frame = 0; hand.dist = dist; hand.live(); }, ask = () => { frame ||= requestAnimationFrame(paint); };
+  const paint = () => { frame = 0; hand.dist = dist; hand.live(); if (hand.wet) ask(); }, ask = () => { frame ||= requestAnimationFrame(paint); };
   hand.down(a.slice()); m.classList.add('live'); penOn = true;
   const held = setInterval(() => { const d = performance.now() - when; if (d > 140 && d < 900 && pts.length > 1) { spd = 0; const h = Math.round(Math.min(1, d / 700) * 20); pts[pts.length - 1][3] = hand.m.hold(h / 20) * 20; ask(); } }, 60);
   return {
