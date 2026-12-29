@@ -981,3 +981,6 @@ button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline:
 .pinsay .btn{width:auto!important;min-width:0;height:auto;min-height:44px;padding:10px 24px!important;display:inline-grid;place-items:center;text-align:center;border-radius:0}
 @media (max-height:760px) and (orientation:portrait){.sheet:has(>.pinsay)>img{height:44px!important}.sheet:has(>.pinsay)>h2{display:none}}
 @media (max-height:600px) and (orientation:portrait){.sheet:has(>.pinsay)>img,.sheet:has(>.keys~.pcirc)>img{display:none}.sheet:has(>.pinsay)>.pinsay~p,.sheet>.keys~.pcirc~p{display:none}}
+
+/* A payout that has been paid: the same highlighter over the name as someone who is in, and the row itself stays plain */
+.row.pay .n b,.row.pay .n{overflow:visible}.row.pay.paid{background:none;padding-left:0;padding-right:0}html.dark .row.pay .isin .mk{color:#fff}.row.pay .n small{position:relative;z-index:1}
