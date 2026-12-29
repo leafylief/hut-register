@@ -630,6 +630,8 @@ function color(s) { const c = ['#1f5f4f', '#8f5371', '#2d6f8f', '#7a5a2f', '#4a5
 
 // The review bar is a highlighter stroke: a new one when it shows up or its count changes.
 let barInk = null;
+// What the review bar calls the sale: tickets alone are door sales, anything else is items.
+const saleWords = (n) => (S.cart.every(isTicket) ? `${n > 1 ? n + ' ' : ''}door sale` : `${n} item`) + (n === 1 ? '' : 's');
 const barMark = (n) => (barInk?.n === n ? barInk : barInk = { n, k: inkSeed() }).k;
 const VIEWS = {
   buy() { return VIEWS.sell(); },
@@ -652,7 +654,7 @@ const VIEWS = {
             <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
-      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><b class="isin"><span class="mk" data-k="${barMark(t.count)}" data-ink=""><span class="mt">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</span></span></b></button>` : ''}`;
+      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><b class="isin"><span class="mk" data-k="${barMark(t.count)}" data-ink=""><span class="mt">${saleWords(t.count)} · Review ${money(t.total)}</span></span></b></button>` : ''}`;
   },
 
   list() {
@@ -729,7 +731,7 @@ const VIEWS = {
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
       </div>
-      ${ticketTotals()}</div>${m.revenue ? `<div class="mcol sums">${drinkTotals(m)}${revTotals(m)}</div>` : ''}<div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
+      ${m.revenue && padWide() ? drinkTotals(m) : ticketTotals()}</div>${m.revenue ? `<div class="mcol sums">${padWide() ? ticketTotals() : drinkTotals(m)}${revTotals(m)}</div>` : ''}<div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : inCirc(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${salesCard()}</div></div></div>`;
@@ -964,6 +966,11 @@ function ticketWays() {
   for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; by.set(k, w); }
   const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.c).sort((a, b) => at(a[0]) - at(b[0]));
 }
+// An iPad held sideways has drink sales under the drawer and ticket sales over revenue. Everything else has them the other way around.
+const IPAD = NATIVE || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), padSide = matchMedia('(min-width:1000px) and (orientation:landscape)');
+if (IPAD) document.documentElement.classList.add('ipad');
+const padWide = () => IPAD && padSide.matches;
+padSide.addEventListener?.('change', () => { if (IPAD && S.tab === 'money' && S.token) render(); });
 function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], rows = ticketRows();
@@ -1027,6 +1034,13 @@ function inkPalette() {
   const pal = (id, [r, g, b], dark) => ({ id, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})`, coat: (k) => `rgb(${[r, g, b].map((n) => Math.round(n * (n / 255) ** k))})` });
   return inkPal = pal(v, [r, g, b], dark);
 }
+function inkHeap(c, F, ym, d, L, sd, back, coat, HH = 15.6, SL = 3.2) {
+    const R = inkRnd(sd % 1e9), wd = 3 + 37 * L ** 1.3, cw = wd * .45, un = F.map(([x, y]) => (x + SL * (y - ym) / HH) * d), mid = un.reduce((s, v) => s + v, 0) / un.length, y0 = F[0][1], y1 = F[F.length - 1][1], X = (v, y) => v * d - SL * (y - ym) / HH, floor = mid - Math.min(wd + 12, back + 4);
+    c.save(); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineTo(X(floor, y1), y1); c.lineTo(X(floor, y0), y0); c.closePath(); c.clip();
+    c.fillStyle = coat(1.25); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); for (let i = F.length - 1, z = 0; i >= 0; i--) { if (i % 3 === 0) z = (R() - .5) * (1 + 4 * L); c.lineTo(X(un[i] + Math.min(0, mid - un[i]) * Math.min(1, L * 2.2) - cw + z, F[i][1]), F[i][1]); } c.closePath(); c.fill();
+    for (let i = 0; i < 7; i++) { const v = mid - cw - (wd - cw) * ((i + .3 + R() * .7) / 7) ** 1.15, t = (1 - i / 8) * (.5 + 1.5 * R()) * Math.min(1.4, wd / 18), t2 = t * (.4 + R()), a = y0 + R() ** 2 * 9, b = y1 - R() ** 2 * 9; if (wd < 7) continue; c.beginPath(); c.moveTo(X(v, a) - t, a); c.lineTo(X(v, a) + t, a); c.lineTo(X(v, b) + t2, b); c.lineTo(X(v, b) - t2, b); c.closePath(); c.fill(); }
+    c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineWidth = 1.6 + 5 * L; c.strokeStyle = coat(2.2); c.stroke(); c.restore();
+  }
 function Ink(W, H, ln, ex, seed, pal, buf) {
   const { COL, rgba, deep, coat } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const N = W * H, w = buf ? buf.w.subarray(0, N).fill(0) : new Uint8Array(N), on = buf ? buf.on.subarray(0, N).fill(0) : new Uint16Array(N), was = buf ? buf.was.subarray(0, N).fill(0) : new Uint8Array(N), HH = 15.6, SL = 3.2, lat = []; for (let i = 0; i < 4096; i++) lat.push(rnd());
@@ -1038,13 +1052,7 @@ function Ink(W, H, ln, ex, seed, pal, buf) {
   // The ink a point has in front of the tip: a slow stroke pushes a lot of it along, a flick next to none, a long one a little more.
   const full = (r) => Math.min(1, (r.L || 0) + (r.h || 0) * .35);
   // That ink where the tip stops, turns or still is: solid along the ragged front, whose outer line is the darkest, then uneven upright streaks behind it.
-  function heap(c, F, ym, d, L, sd, back) {
-    const R = inkRnd(sd % 1e9), wd = 3 + 37 * L ** 1.3, cw = wd * .45, un = F.map(([x, y]) => (x + SL * (y - ym) / HH) * d), mid = un.reduce((s, v) => s + v, 0) / un.length, y0 = F[0][1], y1 = F[F.length - 1][1], X = (v, y) => v * d - SL * (y - ym) / HH, floor = mid - Math.min(wd + 12, back + 4);
-    c.save(); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineTo(X(floor, y1), y1); c.lineTo(X(floor, y0), y0); c.closePath(); c.clip();
-    c.fillStyle = coat(1.25); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); for (let i = F.length - 1, z = 0; i >= 0; i--) { if (i % 3 === 0) z = (R() - .5) * (1 + 4 * L); c.lineTo(X(un[i] + Math.min(0, mid - un[i]) * Math.min(1, L * 2.2) - cw + z, F[i][1]), F[i][1]); } c.closePath(); c.fill();
-    for (let i = 0; i < 7; i++) { const v = mid - cw - (wd - cw) * ((i + .3 + R() * .7) / 7) ** 1.15, t = (1 - i / 8) * (.5 + 1.5 * R()) * Math.min(1.4, wd / 18), t2 = t * (.4 + R()), a = y0 + R() ** 2 * 9, b = y1 - R() ** 2 * 9; if (wd < 7) continue; c.beginPath(); c.moveTo(X(v, a) - t, a); c.lineTo(X(v, a) + t, a); c.lineTo(X(v, b) + t2, b); c.lineTo(X(v, b) - t2, b); c.closePath(); c.fill(); }
-    c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineWidth = 1.6 + 5 * L; c.strokeStyle = coat(2.2); c.stroke(); c.restore();
-  }
+  const heap = (...o) => inkHeap(...o, coat);
   const pass = (d, x) => { sx = x; js = worn(12); dir = d; id++; te = rnd() * 300; be = rnd() * 300; k = rnd() * 3 - 1.2; ew = .74 + rnd() * .14; eo = (rnd() - .5) * 4; };
   const top = (x) => HH + (nz(x / 70 + te, 3) - .5) * .7 + k * .1, bot = (x) => HH + (nz(x / 60 + be, 12) - .5) * .7 - k * .1;
   function box(c, a, b, m) { c.beginPath(); c.moveTo(a[0] + SL, a[1] - HH - m); c.lineTo(b[0] + SL, b[1] - HH - m); c.lineTo(b[0] - SL, b[1] + HH + m); c.lineTo(a[0] - SL, a[1] + HH + m); c.closePath(); }
@@ -1146,36 +1154,28 @@ function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) {
 const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (inkDone.size > 160) { const [k, o] = inkDone.entries().next().value; if (!o.isConnected) { inkDone.delete(k); o.width = 0; } else { inkDone.delete(k); inkDone.set(k, o); } } };
 const inkLast = {}; // the last drawing of a mark that takes its shape from the name's width, so a redraw of the page finds it again
 const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
-// The stroke behind the review words. It is far bigger than one behind a name, so it is drawn for its own size and at the screen's own
-// sharpness: a flat body, chisel ends that lean a little and wander softly, a few dry hairs, and at most a breath of extra ink at an end.
+// The stroke behind the review words: the same pen as behind a name with a wider tip. Its frays and its dark ink are as fine as they are there, only
+// more of them, and it is drawn for its own size at the screen's own sharpness, never blown up.
 function inkBarDraw(seed, nw, z, pal, res = Math.max(2, Math.min(4, window.devicePixelRatio || 1))) {
-  const R = inkRnd((seed * 7717 + 13) % 1e9), W = inkW(IO + nw + 46), pts = inkTapPts(seed, nw, W), p = z / 2, xs = pts.map((q) => q[0]), l = Math.min(...xs), r = Math.max(...xs), h = 15.6 * p, sl = 3.2 * p;
-  const x0 = Math.max(0, l - 24), wide = Math.min(W, r + 24) - x0, c = document.createElement('canvas'); c.width = Math.ceil(wide * p * res); c.height = Math.ceil(IH * p * res); c.className = 'ink'; c.x0 = x0; c.wide = wide; c.setAttribute('aria-hidden', 'true');
-  const g = c.getContext('2d'); g.scale(res, res); g.lineJoin = g.lineCap = 'round';
+  const R = inkRnd((seed * 7717 + 13) % 1e9), W = inkW(IO + nw + 46), pts = inkTapPts(seed, nw, W), rev = pts[0][0] > pts[1][0], xs = pts.map((q) => q[0]), l = Math.min(...xs), r = Math.max(...xs), h = 15.6 * z, sl = 3.2 * z;
+  const x0 = Math.max(0, l - 24), wide = Math.min(W, r + 24) - x0, c = document.createElement('canvas'), k = res / 2; c.width = Math.ceil(wide * z * k); c.height = Math.ceil(IH * z * k); c.className = 'ink'; c.x0 = x0; c.wide = wide; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = pal.COL;
   const wave = () => { const a = Array.from({ length: 64 }, () => R() * 2 - 1); return (t) => { const i = Math.floor(t), u = t - i, s = u * u * (3 - 2 * u), at = (j) => a[((j % 64) + 64) % 64]; return at(i) * (1 - s) + at(i + 1) * s; }; };
-  const line = [...pts].sort((a, b) => a[0] - b[0]), mid = (x) => { const u = Math.max(0, Math.min(1, (x / p + x0 - l) / (r - l))) * (line.length - 1), i = Math.min(line.length - 2, Math.floor(u)); return (line[i][1] + (line[i + 1][1] - line[i][1]) * (u - i)) * p; };
-  // One end: where the ink stops at each height v, from -1 at the top to 1 at the bottom.
-  const end = (d, x) => { const n1 = wave(), n2 = wave(), lean = (R() - .5) * 3.4, a = 1.1 + R() * .9; return { d, x, at: (v) => x - sl * v + d * (lean * v + n1(v * 1.25 + 9) * a + n2(v * 3.6 + 20) * .45 - 1.9 * Math.abs(v) ** 9), ink: R() < .34 ? 0 : .35 + R() * .65 }; };
-  const L = end(-1, (l - x0 - 5) * p), E = end(1, (r - x0 + 6) * p), top = wave(), low = wave(), up = (x) => mid(x) - h + top(x / 52) * .55, dn = (x) => mid(x) + h + low(x / 47) * .55;
-  const path = []; const a0 = L.at(-1), a1 = E.at(-1), b0 = L.at(1), b1 = E.at(1), N = 26;
-  for (let x = a0 + 2; x < a1 - 2; x += 5) path.push([x, up(x)]); for (let i = 0; i <= N; i++) { const v = -1 + 2 * i / N; path.push([E.at(v), mid(E.x) + v * h]); }
-  for (let x = b1 - 2; x > b0 + 2; x -= 5) path.push([x, dn(x)]); for (let i = 0; i <= N; i++) { const v = 1 - 2 * i / N; path.push([L.at(v), mid(L.x) + v * h]); }
-  g.beginPath(); path.forEach((q, i) => { const n = path[(i + 1) % path.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; i ? g.quadraticCurveTo(q[0], q[1], m[0], m[1]) : g.moveTo(m[0], m[1]); }); g.quadraticCurveTo(path[0][0], path[0][1], (path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2); g.closePath(); g.fillStyle = pal.COL; g.fill();
-  const dark = pal.rgb.map((n) => Math.round(n * .86));
-  for (const e of [L, E]) {
-    const y = mid(e.x);
-    if (e.ink) { g.save(); g.globalCompositeOperation = 'source-atop'; g.transform(1, 0, -sl / h, 1, sl / h * y, 0); const w = 3 + 5 * e.ink, s = g.createLinearGradient(e.x + e.d * 2.5, 0, e.x - e.d * w, 0); s.addColorStop(0, `rgba(${dark},${e.ink})`); s.addColorStop(.45, `rgba(${dark},${e.ink * .55})`); s.addColorStop(1, `rgba(${dark},0)`); g.fillStyle = s; g.fillRect(e.x - 14, y - h - 4, 28, 2 * h + 8); g.restore(); }
-    // Dry streaks: a few places where the tip ran short of ink. Each is a small bundle of hairs thinner than a pixel, faint, open at the edge and gone further in.
-    const n = 2 + (R() < .5 ? 1 : 0); let v = -.66 + R() * .3;
-    for (let i = 0; i < n; i++, v += (1.35 / n) * (.7 + R() * .6)) { if (v > .84) break; const hairs = 2 + Math.floor(R() * 3), deep = 7 + R() * 14, dry = .2 + R() * .26;
-      for (let k = 0; k < hairs; k++) { const vv = v + (k - hairs / 2) * .95 / h, len = deep * (.35 + R() * .65), t = .22 + R() * .26, x = e.at(vv), yy = y + vv * h, tilt = (R() - .5) * .8, s = g.createLinearGradient(x + e.d, 0, x - e.d * len, 0); s.addColorStop(0, `rgba(0,0,0,${dry + R() * .2})`); s.addColorStop(.5, `rgba(0,0,0,${dry * .6})`); s.addColorStop(1, 'rgba(0,0,0,0)');
-        g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = s; g.beginPath(); g.moveTo(x + e.d * 3, yy - t); g.quadraticCurveTo(x - e.d * len * .5, yy - t * .8 + tilt * .5, x - e.d * len, yy + tilt); g.quadraticCurveTo(x - e.d * len * .5, yy + t * .8 + tilt * .5, x + e.d * 3, yy + t); g.closePath(); g.fill(); g.restore(); } }
+  const line = [...pts].sort((a, b) => a[0] - b[0]), mid = (x) => { const u = Math.max(0, Math.min(1, (x / z + x0 - l) / (r - l))) * (line.length - 1), i = Math.min(line.length - 2, Math.floor(u)); return (line[i][1] + (line[i + 1][1] - line[i][1]) * (u - i)) * z; };
+  const a = (l - x0) * z, b = (r - x0) * z, top = wave(), low = wave(); g.beginPath();
+  for (let x = a; x < b + 9; x += 9) g.lineTo(Math.min(x, b) + sl, mid(Math.min(x, b)) - h + top(x / 105) * .9); for (let x = b; x > a - 9; x -= 9) g.lineTo(Math.max(x, a) - sl, mid(Math.max(x, a)) + h + low(x / 94) * .9); g.closePath(); g.fill();
+  // The worn tip of a stroke behind a name, with as many more frays as this tip is taller.
+  for (const [x, d, last] of [[a, -1, rev], [b, 1, !rev]]) {
+    const n = Math.round((9 + R() * 5) * z), cut = [-1]; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (R() - .5) * .7) / n); cut.push(1);
+    const far = (last ? 15 : 11) + R() * 3; let v = far * (.3 + R() * .4); const lens = cut.slice(1).map(() => { v = Math.max(0, Math.min(far, v + (R() - .5) * far * 1.1)); return v + R() * 3; }), y = mid(x);
+    inkTip(g, x, y, h, sl, d, cut, lens, 4); g.fillStyle = pal.COL; g.fill();
+    inkHeap(g, lens.flatMap((q, i) => [[x + d * q - sl * cut[i], y + h * cut[i]], [x + d * (q + ((i * 7) % 5 - 2) * .45) - sl * cut[i + 1], y + h * cut[i + 1]]]), y, d, last ? .3 + R() * .16 : .07 + R() * .1, (seed * 977 + n) % 1e9, 400, pal.coat, h, sl);
   }
   return c;
 }
 function inkShow(m, w) {
   const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
-  let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
+  let c = inkDone.get(key); if (!c || !c.width) c = m.closest('.mini-cart') ? inkBarDraw(+m.dataset.k, nw, z, pal) : inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
 }
 // Only names on the screen, or about to be, are drawn: a list of hundreds costs no more than the ones in view.
 let inkQ = new Set(), inkGo = 0, inkEyes = null;
