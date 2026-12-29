@@ -1199,7 +1199,8 @@ function wire() {
       if (pen) { lastTouch = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pen.to(c.clientX, c.clientY); return; }
       if (down && Math.hypot(dx, dy) > 14) { down = false; clearTimeout(timer); } };
     el.onpointercancel = (e) => { down = may = false; clearTimeout(timer); lift(false, e); };
-    el.onlostpointercapture = (e) => { if (pen) lift(true, e); };
+    // A finger starts out held by the words inside the row. When the row takes it over, the words losing it is not the line ending.
+    el.onlostpointercapture = (e) => { if (pen && e.target === el) lift(true, e); };
     el.onpointerleave = () => { if (!pen) { down = false; clearTimeout(timer); } };
     el.onpointerup = (e) => { clearTimeout(timer); may = false; if (pen) { pen.to(e.clientX, e.clientY); return lift(true, e); } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
     el.ondragstart = () => false;

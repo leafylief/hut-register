@@ -205,7 +205,7 @@ if (!pen && may && draw.ok(el) && (e.pointerType === 'mouse' ? Math.hypot(dx, dy
 if (pen) { lt = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pen.to(c.clientX, c.clientY); return; }
 if (down && Math.hypot(dx, dy) > 14) { down = false; clearTimeout(timer); } };
 el.onpointercancel = (e) => { down = may = false; clearTimeout(timer); lift(false, e); };
-el.onlostpointercapture = (e) => { if (pen) lift(true, e); };
+el.onlostpointercapture = (e) => { if (pen && e.target === el) lift(true, e); };
 el.onpointerleave = () => { if (!pen) { down = false; clearTimeout(timer); } };
 el.onpointerup = (e) => { clearTimeout(timer); may = false; if (pen) { pen.to(e.clientX, e.clientY); return lift(true, e); } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); Q(); fn(el, e); };
 el.ondragstart = () => false;
