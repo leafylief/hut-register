@@ -1405,7 +1405,7 @@ function wire() {
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
   on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
   on('#ciPast', () => { S.ci.past = !S.ci.past; if (!S.ci.past) S.ci.occ = null; render(); ciLoad(); });
-  on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
+  on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); if (S.tab === 'cin') S.tab = 'buy'; S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => { if (Date.now() - dragDone > 600) addItem(b.dataset.add); });
   on('#editItems', () => itemsSheet());
@@ -2498,7 +2498,7 @@ async function ciSearch() {
     if (r.error) { b.disabled = false; return toast(r.error, true); }
     toast(`${r.customer?.name || 'Checked in'} · ${r.balance ?? 0} tokens left`); S.ci.q = ''; ciLoad();
   });
-  box.querySelectorAll('[data-cisell]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.cisell); addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); });
+  box.querySelectorAll('[data-cisell]').forEach((b) => b.onclick = () => { S.customer = j.results.find((c) => c.id === b.dataset.cisell); addItem('occ:' + S.ci.occ); if (S.tab === 'cin') S.tab = 'buy'; S.cartOpen = true; render(); });
 }
 function checkinStage() {
   const { gs, g } = ciCur();
