@@ -89,8 +89,8 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
-  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it', n: 1 }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it, or hold its – to delete names', l: 1 }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  list: [{ s: '#gq', t: 'Type a name, then add it to the list' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
@@ -101,38 +101,58 @@ const TIPS = {
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
 // It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
-const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
+const PULL = { t: 'Pull down from the top to refresh and get the newest version', foot: 1 };
 const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => (canBook() ? !x.n : !x.l));
-const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+// What of a thing can be seen right now: its box, cut to every scrolling panel it sits in. Nothing when it is scrolled away or covered.
+function tipSeen(el) {
+  const r = el.getBoundingClientRect(); let l = r.left, t = r.top, R = r.right, b = r.bottom;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); R = Math.min(R, q.right); b = Math.min(b, q.bottom); } }
+  l = Math.max(l, 0); t = Math.max(t, 0); R = Math.min(R, innerWidth); b = Math.min(b, innerHeight);
+  if (R - l < Math.min(24, r.width * 0.6) || b - t < Math.min(24, r.height * 0.6) || !r.width) return null;
+  const on = document.elementFromPoint((l + R) / 2, (t + b) / 2);
+  return on && (el.contains(on) || on.contains(el)) ? { left: l, top: t, right: R, bottom: b, width: R - l, height: b - t } : null;
+}
 // The thing a tip points at: the first one sitting well inside the screen, so the tip has room around it.
-const roomy = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top > 70 && r.bottom < innerHeight - 190; };
-const anchorOf = (x) => { const all = [...document.querySelectorAll(x.s)]; return all.find(roomy) || all.find(vis); };
+const roomy = (r) => r.top > 70 && r.bottom < innerHeight - 190;
+const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const q = el.getBoundingClientRect(); if (!q.width || q.bottom < 0 || q.top > innerHeight) continue; const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
+let tipLive = [];
 // Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
-// and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show.
+// and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show, and one with
+// no free spot waits until scrolling makes room for it.
 function placeTips() {
-  document.querySelector('.tiplayer')?.remove();
-  if (!S.tipsOpen || locked) return;
-  const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
+  document.querySelector('.tiplayer')?.remove(); tipLive = [];
+  if (!S.tipsOpen || locked || document.querySelector('.veil')) return;
+  const layer = document.createElement('div'); layer.className = 'tiplayer';
   const items = [];
-  tipsNow().forEach((x) => { if (x.foot) return layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
+  const foot = tipsNow().find((x) => x.foot); tipsNow().forEach((x) => { if (x.foot) return; const a = anchorOf(x); if (a) items.push({ x, ...a }); });
+  document.body.appendChild(layer); if (foot) { const x = foot; layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); }
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
   // The refresh line sits across the top; nothing else may land on it.
   const ft = layer.querySelector('.tipfoot')?.getBoundingClientRect(); if (ft) taken.push({ l: ft.left - 6, r: ft.right + 6, t: ft.top - 6, b: ft.bottom + 6 });
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
-  for (const { x, r } of items) {
+  for (const { x, el, r } of items) {
     layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
-    const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
+    const b = layer.lastElementChild, ring = b.previousElementSibling, w = b.offsetWidth, h = b.offsetHeight;
     const cx = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
     const spots = [[cx, r.bottom + G], [cx, r.top - h - G], [r.right + G, cy], [r.left - w - G, cy]];
     const fits = ([l, t]) => l >= 8 && l + w <= innerWidth - 8 && t >= top0 && t + h <= bot0;
     let pick = spots.find((p) => fits(p) && !hits({ l: p[0], r: p[0] + w, t: p[1], b: p[1] + h }));
     // Nothing free right beside it: step down the screen below it until a free spot turns up.
     if (!pick) for (let t = r.bottom + G; t + h <= bot0 && !pick; t += 12) if (!hits({ l: cx, r: cx + w, t, b: t + h })) pick = [cx, t];
-    pick = pick || spots.find(fits) || [cx, Math.max(top0, Math.min(bot0 - h, r.bottom + G))];
+    if (!pick) { ring.remove(); b.remove(); continue; }
     b.style.left = pick[0] + 'px'; b.style.top = pick[1] + 'px'; taken.push({ l: pick[0] - 4, r: pick[0] + w + 4, t: pick[1] - 4, b: pick[1] + h + 4 });
+    tipLive.push({ el, ring, b, r, x: pick[0], y: pick[1], h, w });
   }
 }
+// While anything scrolls, each tip moves with its button and goes when the button does. Once it stops they are laid out again for what is on screen then.
+let tipRest = 0, tipTick = 0;
+function tipsFollow() {
+  if (!S.tipsOpen) return; clearTimeout(tipRest); tipRest = setTimeout(placeTips, 160);
+  if (!tipTick) tipTick = requestAnimationFrame(() => { tipTick = 0; for (const p of tipLive) { const n = p.el.isConnected && tipSeen(p.el), y = n ? p.y + (p.r.top === n.top ? n.bottom - p.r.bottom : n.top - p.r.top) : 0, x = n ? p.x + n.left - p.r.left : 0, ok = n && y >= 60 && y + p.h <= innerHeight - 56 && x >= 0 && x + p.w <= innerWidth;
+    p.b.style.visibility = p.ring.style.visibility = ok ? '' : 'hidden'; if (ok) { p.b.style.left = x + 'px'; p.b.style.top = y + 'px'; Object.assign(p.ring.style, { left: n.left - 4 + 'px', top: n.top - 4 + 'px', width: n.width + 8 + 'px', height: n.height + 8 + 'px' }); } } });
+}
+document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }); addEventListener('resize', tipsFollow);
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
@@ -570,12 +590,11 @@ const VIEWS = {
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
-        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
+        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n${isTicket(l) ? ' isin' : ''}">${isTicket(l) ? swipe(l.name, { id: l.key, checked_in_at: 1, stroke: '' }) : esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           ${isTicket(l) ? `<div class="q"><b>${l.qty > 1 ? l.qty + ' ×' : ''}</b></div>` : `<div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div>`}<div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
-        
-        <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
+            <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
@@ -601,7 +620,7 @@ const VIEWS = {
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${doorLine()}${paid.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), doorLine(), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${[doorLine(), ...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
       // Three stacks: tickets on their own, guests, and friends with crew under them. Narrow screens put the last two under each other.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `${c.tickets ? `<div class="glc a">${c.tickets}</div>` : ''}<div class="glc b">${c.guests}</div><div class="glc c">${c.friends}${c.crew}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
@@ -624,8 +643,7 @@ const VIEWS = {
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div>${canBook() ? '<button class="btn main" id="addSet">Add artist</button>' : ''}</div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r) => `<div class="rolerow"><div class="rleft"><span class="rname">${esc(r.role)}</span>${r.people.length ? `<span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}">${esc(firstOf(n))}</button>`).join('')}</span>` : ''}</div><button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></div>`).join('')}</div>
         <button class="btn main" id="assignBtn">Add role</button>
-        
-</div>
+    </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
   },
@@ -642,12 +660,13 @@ const VIEWS = {
   // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
   sales() { return `<div class="page sales">${salesCard()}<p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`; },
 
+  // Two columns that stack on their own, so nothing on one side ever waits for the height of the other.
   money() {
     const m = S.money;
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    return `<div class="showcols"><div class="page money">
+    return `<div class="showcols"><div class="page money"><div class="mcol">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -655,10 +674,10 @@ const VIEWS = {
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
+      ${ticketTotals()}</div><div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
-        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
+        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${salesCard()}</div></div></div>`;
   },
 
   vibe() {
@@ -1165,7 +1184,7 @@ function wire() {
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   // On the website only (no pull down with a mouse): the refresh circle lights up, then says Refreshed.
-  on('#webRefresh', async (b) => { b.classList.add('on'); try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
+  on('#webRefresh', async (b) => { b.classList.add('on'); try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
   // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
   // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
@@ -1895,7 +1914,7 @@ function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
+  sheet(`<h2>Pick a night</h2><div class="evgrid${shows.length < 3 || shows.length === 4 ? ' two' : ''}">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
     ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
       <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
     const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
@@ -2124,7 +2143,7 @@ function checkinStage() {
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pastpick="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
+  sheet(`<h2>Past shows</h2><div class="evgrid${[1, 2, 4].includes(S.catalog?.past?.length) ? ' two' : ''}">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
     v.querySelectorAll('[data-pastpick]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pastpick); });
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
@@ -2259,17 +2278,25 @@ let hiddenAt = 0;
 async function reloadApp() {
   try { sessionStorage.removeItem('rq_local'); } catch {}
   if (!locked && S.token) await saveP('openUntil', String(Date.now() + 30000)).catch(() => {});
+  try { sessionStorage.setItem('rq_tab', S.tab); } catch {}
   if (NATIVE) location.reload(); else location.replace(location.pathname + '?fresh=' + Date.now());
 }
 // The installed app picks up new screens by itself when it comes back from the background, as long as no sale is under way.
 // In a browser the page reads the version it is running off its own stylesheet, so a saved old copy knows it is old. It
 // starts over once per new version, never in a loop.
-const webV = Number(document.querySelector('link[href*="app.css?v="]')?.href.split('v=')[1]) || 0;
-async function freshCheck() {
-  if (S.cart.length) return;
+const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split('v=')[1]) || 0;
+// A sale is under way when anything is in the cart beyond the one ticket every sale starts with, or when a customer or pop up screen is open.
+const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
+async function freshCheck(asked) {
+  if (NATIVE ? S.cart.length : midSale()) return;
   try {
-    const j = await (await fetch((TEST ? location.origin : S.server) + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (!NATIVE) { if (webV && j?.v > webV && sessionStorage.getItem('rq_tried') !== String(j.v)) { sessionStorage.setItem('rq_tried', j.v); reloadApp(); } return; }
+    // In a browser, what counts is what this very page would load if it was opened now, so the page itself is asked, live and test alike.
+    if (!NATIVE) {
+      const v = Number(((await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text()).match(/\bV = '(\d+)'/) || [])[1]);
+      if (webV && v > webV && !midSale() && (asked || sessionStorage.getItem('rq_tried') !== String(v))) { sessionStorage.setItem('rq_tried', v); await reloadApp(); return true; }
+      return;
+    }
+    const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
 }
@@ -2342,7 +2369,12 @@ document.addEventListener('pointermove', (e) => { if (delFrom && Math.hypot(e.cl
 ['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, () => { clearTimeout(delHold); delFrom = null; }, true));
 document.addEventListener('contextmenu', (e) => { if (e.target instanceof Element && e.target.closest('.glcols .hrow')) e.preventDefault(); });
 document.addEventListener('click', (e) => { if (holdSkip) { holdSkip = false; e.stopPropagation(); e.preventDefault(); } else if (S.delMode && e.target instanceof Element && e.target.closest('.delmode .hrow')) { e.stopPropagation(); tap(); delOff(); } }, true);
+// With tooltips on, a tap closes them and does nothing else, but a drag still scrolls the page under them.
+let tipTap = null;
+const tipEnd = (e) => { if (!tipTap) return; const still = Math.hypot(e.clientX - tipTap[0], e.clientY - tipTap[1]) < 10; tipTap = null; e.stopPropagation(); delSwallow = Date.now() + 400; if (still && e.type === 'pointerup') { S.tipsOpen = false; clearTimeout(swallowDraw); swallowDraw = setTimeout(render, 400); } };
+['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, tipEnd, true));
 document.addEventListener('pointerdown', (e) => {
+  if (S.tipsOpen && !S.delAsk && !S.payDel && !(e.target instanceof Element && e.target.closest('#tipsBtn'))) { tipTap = [e.clientX, e.clientY]; return e.stopPropagation(); }
   // A press anywhere outside the list being deleted from ends its delete mode, and does nothing else.
   const away = S.delMode && e.target instanceof Element && !e.target.closest('.delmode'); if (away) { clearTimeout(delIdle); S.delMode = null; holdSkip = true; }
   if (!(away || S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],[data-gask],.delmode .hrow,#tipsBtn'))) return;
@@ -2514,7 +2546,7 @@ document.addEventListener('touchend', async () => {
   const away = () => { el.classList.add('rest'); el.style.transform = ''; el.classList.remove('go'); };
   if (!go) return setTimeout(away, 250);
   // All three go out together: is there a newer app (it loads here unless a sale is in the cart), the shows, and this tab.
-  try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
+  try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
   setTimeout(away, 200);
 });
 // The app keeps itself current while it sits open. The guest list catches up every 15 seconds (other tablets' check
@@ -2613,6 +2645,8 @@ async function boot() {
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
   // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
   if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
+  // After a refresh the page opens again on the tab it was on.
+  try { const t = sessionStorage.getItem('rq_tab'); sessionStorage.removeItem('rq_tab'); if (t && tabsNow().some(([k]) => k === t)) S.tab = t; } catch {}
   if (!NATIVE) freshCheck();
   if (!S.token) return render();
   if (S.pinOn == null) {
