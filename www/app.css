@@ -944,3 +944,16 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 /* Delete mode, from holding the – on a list */
 .delmark{flex:none;align-self:center;width:44px;height:44px;border-radius:50%;border:1px solid #ff8a8a;background:#4a1820;color:#ffb3b3;font-size:20px;font-weight:700;line-height:1;cursor:pointer}html:not(.dark) .delmark{background:#ffe1e1;color:#a3121b;border-color:#a3121b}
 .glcols .card.delmode{outline:2px solid #ff8a8a;outline-offset:-2px}.glcols .delmode [data-fold]::after{content:'done';color:#ff8a8a;font-weight:700}.delmode .glrow .gname{opacity:.75}html:not(.dark) .glcols .card.delmode{outline-color:#a3121b}html:not(.dark) .glcols .delmode [data-fold]::after{color:#a3121b}
+/* Front page on shorter phones held upright: the flyer gives up a little width so the discounts fit without scrolling. */
+@media (max-width:700px) and (max-height:720px) and (orientation:portrait){
+.fpanel:has(>.flycol):not(.pastp){grid-template-columns:minmax(0,35%) minmax(0,1fr);padding:10px 14px 8px}.fpanel:not(.pastp) .flycol .fwhen{font-size:11.5px;margin-top:5px;white-space:nowrap;overflow:visible}.fpanel:not(.pastp)>.pextras{margin-top:4px;padding-top:6px}
+}
+/* The shortest ones (a small iPhone with the browser bars showing): the discounts sit beside the flyer, under the count. */
+@media (max-width:700px) and (max-height:600px) and (orientation:portrait){
+.fpanel:has(>.flycol):not(.pastp){grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);padding:8px 14px 6px}.fpanel:not(.pastp)>.flycol{grid-row:1/4}.fpanel:not(.pastp)>.flycol~h2{font-size:18px;line-height:1.15}.fpanel:not(.pastp)>.flycol~.frow{margin-top:2px}.fpanel:not(.pastp)>.flycol~.frow .fhint{display:none}
+.fpanel:not(.pastp)>.flycol~.pextras{grid-column:2;grid-row:3;margin:4px 0 0;padding:0;border:0}.fpanel:not(.pastp)>.pextras h3{display:none}.fpanel:not(.pastp)>.pextras .cdisc{display:grid;grid-template-columns:repeat(3,minmax(0,60px));gap:5px;justify-content:start}
+}
+/* A small phone on its side: a slimmer sale column, so the discounts have room for their words. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:740px){
+.reg>.cart{width:212px}.fpanel:has(>.flycol):not(.pastp){grid-template-columns:96px minmax(0,1fr);column-gap:12px}.fpanel>.flycol~.frow .fhint{display:none}.fpanel .cdisc.big .chip{font-size:9px;line-height:1}.fpanel .cdisc.big .chip i{font-size:8px}
+}
