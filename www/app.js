@@ -173,7 +173,7 @@ return (u) => { C.clearRect(0, 0, W, IH); if (u < 1) return draw(C, from.map((x,
 };
 }
 const inkW = (w) => Math.max(160, Math.min(900, Math.round(w)));
-const inkTapPts = (seed, w, W) => { const R = inkRnd(seed * 31 + 5), rev = R() < .5, l = IO - 8, e = Math.min(W - IE - 3, l + w + 28), x0 = rev ? e : l, x1 = rev ? l : e, y0 = 48 + R() * 5, dy = (R() - .5) * 9, bow = (R() - .5) * 5, N = Math.max(16, Math.round((w + 28) / 14)); return Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return [Math.round(x0 + (x1 - x0) * u), Math.round(y0 + dy * (u - .5) + bow * 4 * u * (1 - u))]; }); };
+const inkTapPts = (seed, w, W) => { const R = inkRnd(seed * 31 + 5), rev = R() < .5, l = IO - 3 - R() * 15, e = Math.min(W - IE - 3 - R() * 9, IO + w + 8 + R() * 26), x0 = rev ? e : l, x1 = rev ? l : e, y0 = 46 + R() * 8, dy = (R() - .5) * 13, bow = (R() - .5) * 8, N = Math.max(16, Math.round((w + 28) / 14)); return Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return [Math.round(x0 + (x1 - x0) * u), Math.round(y0 + dy * (u - .5) + bow * 4 * u * (1 - u))]; }); };
 function inkRead(str, k, nw) {
 const tap = { seed: k % 1e6, w: nw, W: inkW(nw + 200), pts: inkTapPts(k % 1e6, nw, inkW(nw + 200)), spd: .8 };
 const out = String(str || '').split('|').map((one) => {
