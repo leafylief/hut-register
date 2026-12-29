@@ -3,11 +3,12 @@
 const Q=new URLSearchParams(location.search), REF=Q.get('ref'), ROOT=location.pathname.split('/').slice(0,3).join('/')+'/'+REF+'/www/';
 window.RQ_TEST=1;
 const T='https://requiem-test.lief-darling.workers.dev', real=window.fetch.bind(window);
-window.fetch=(u,o)=>{u=String(u?.url||u);
+window.REAL=real;window.fetch=(u,o)=>{u=String(u?.url||u);
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
   if(Q.get('pin')==='1'&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
   if((o?.method||'GET')==='POST'&&/\/api\/pos\/(show|drawer|payout|money|door\/(guest(add|in|del|plus)|permanent))/.test(u)&&Q.get('rw')!=='1')return Promise.reject(new Error('audit: no writes'));
+  if(/\/door\/guests$/.test(u))window.ASK=[u,o];
   if((window.SLOW||window.FAIL)&&/\/door\//.test(u))return new Promise((ok,no)=>setTimeout(()=>window.FAIL&&o?.method==='POST'&&!/guests$/.test(u)?no(new TypeError('Failed to fetch')):real(u,o).then(ok,no),+window.SLOW||300));
   return real(u,o)};
 window.ERR=[];addEventListener('error',e=>ERR.push(e.message));

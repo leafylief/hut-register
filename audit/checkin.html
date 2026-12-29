@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>check in audit</title><style>body{margin:8px;background:#777;font:12px monospace}iframe{border:0;background:#000}pre{background:#fff;padding:8px;white-space:pre-wrap}</style><div id="b"></div><pre id="o">working</pre>
+<script>
+// Goes through check in on the test register and after every step compares the line on the name, the numbers, the message and what the server kept.
+const Q=new URLSearchParams(location.search), wait=(n)=>new Promise(r=>setTimeout(r,n)), out=[], say=(t)=>{out.push(t);o.textContent=out.join('\n')};
+let bad=0;
+async function run(size){
+  const [W,H]=size.split('x').map(Number), mk=()=>{const f=document.createElement('iframe');f.width=W;f.height=H;f.src='frame.html?ref='+Q.get('ref')+'&rw=1';b.append(f);return f};
+  const f=mk(); let w,D; const boot=async(fr)=>{const w=fr.contentWindow,D=()=>w.document;
+    const until=async(fn,ms=15000)=>{const t=Date.now();while(Date.now()-t<ms){try{const r=fn();if(r)return r}catch{}await wait(60)}throw new Error('waited too long: '+fn)};
+    await until(()=>D().querySelector('.pinpad button,.numpad button,[data-tab]'));
+    if(!D().querySelector('[data-tab="list"]')){for(const k of ['1','2','3','4','→'])[...D().querySelectorAll('button')].find(x=>x.textContent.trim()===k)?.click();await until(()=>D().querySelector('[data-tab="list"]'))}
+    await wait(1800); D().querySelector('[data-tab="list"]').click(); await until(()=>w.ASK&&D().querySelectorAll('.gl-tickets .tapin').length>20); await wait(900); return [w,D,until]};
+  let until; [w,D,until]=await boot(f);
+  const server=async()=>{const [u,op]=w.ASK;return (await w.REAL(u,op)).json()};
+  const row=(id,d=D)=>d().querySelector(`.tapin[data-gin="${id}"],.tapin[data-gundo="${id}"],.tapin[data-bin="${id}"],.tapin[data-bout="${id}"]`);
+  const pe=(e,t,x,y)=>{const r=e.getBoundingClientRect();e.dispatchEvent(new w.PointerEvent(t,{bubbles:true,cancelable:true,pointerId:5,pointerType:'touch',isPrimary:true,clientX:r.left+x,clientY:r.top+y}))};
+  const tap=(e)=>{pe(e,'pointerdown',24,12);pe(e,'pointerup',24,12);e.click()};
+  const draw=async(e,pts)=>{pe(e,'pointerdown',...pts[0]);for(let j=1;j<pts.length;j++)for(let i=1;i<=14;i++){const t=i/14;pe(e,'pointermove',pts[j-1][0]+(pts[j][0]-pts[j-1][0])*t,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*t);await wait(3)}pe(e,'pointerup',...pts.at(-1));e.click()};
+  const door=()=>+D().querySelector('[data-glv="in"] b').textContent;
+  const see=(id,d=D)=>{const e=row(id,d);return e?{in:e.classList.contains('isin'),ink:(e.querySelector('.ink:not(.pen) path')?.getAttribute('d')||'').length}:null};
+  // want: in or out. msg: the words expected in the message. now: also compare with the server.
+  const check=async(what,id,want,{msg,kept=true,n}={})=>{const p=[],s=see(id);if(!s)p.push('row gone');else{if(s.in!==want)p.push(want?'no highlight':'still highlighted');if(want&&s.ink<200)p.push('line missing ('+s.ink+')');if(!want&&s.ink)p.push('line left behind')}
+    const t=D().querySelector('.toast')?.textContent||'';if(msg&&t!==msg)p.push('message "'+t+'" not "'+msg+'"');if(n!=null&&door()!==n)p.push('count '+door()+' not '+n);
+    if(kept){const j=await server(),all=[...j.guests,...j.bookings],g=all.find(x=>x.id===id),c=j.guests.reduce((a,x)=>a+(x.checked_in_at?1:0)+(x.plus_in||0),0)+j.bookings.filter(x=>x.checked_in_at).length;if(!!g?.checked_in_at!==want)p.push('server says '+(g?.checked_in_at?'in':'out'));if(c!==door())p.push('server count '+c+', screen '+door())}
+    if(p.length)bad++;say((p.length?'BROKE ':'ok    ')+size+' '+what+(p.length?': '+p.join(', '):''))};
+  const settle=()=>until(()=>true).then(()=>wait(2600));
+  const j0=await server(), first=n=>n.split(' ')[0];
+  const pick={online:j0.bookings.find(x=>x.method==='card'&&!x.checked_in_at),card:j0.bookings.find(x=>x.method==='pos'&&!x.checked_in_at),cash:j0.bookings.find(x=>x.method==='cash'&&x.checked_in_at),venmo:j0.guests.find(x=>x.grp==='tickets'&&!x.checked_in_at),guest:j0.guests.find(x=>x.grp==='guests'&&!x.checked_in_at&&x.name.includes(' ')),friend:j0.guests.find(x=>x.grp==='friends'&&!x.checked_in_at),crew:j0.guests.find(x=>['crew','permanent'].includes(x.grp)&&!x.checked_in_at)};
+  for(const [k,x] of Object.entries(pick)){if(!x){say('-     no '+k+' to try');continue}
+    const nm=k==='cash'?(row(x.id)?.querySelector('.mt').textContent||''):first(x.name),n0=door();
+    if(k==='cash'){tap(row(x.id));await check(k+' tapped out',x.id,false,{msg:nm+' is out',kept:false,n:n0-1});await settle();await check(k+' after the refresh',x.id,false);tap(row(x.id));await check(k+' tapped back in',x.id,true,{msg:nm+' is in',kept:false,n:n0});await settle();await check(k+' after the refresh',x.id,true);continue}
+    tap(row(x.id));await wait(330);await check(k+' tapped in',x.id,true,{msg:nm+' is in',kept:false,n:n0+1});await settle();await check(k+' after the refresh',x.id,true);
+    tap(row(x.id));await check(k+' tapped out',x.id,false,{msg:nm+' is out',kept:false,n:n0});await settle();await check(k+' after the refresh',x.id,false);
+    tap(row(x.id));await wait(330);await check(k+' tapped back in',x.id,true,{msg:nm+' is in',kept:false,n:n0+1});await settle();await check(k+' after the refresh',x.id,true);
+    tap(row(x.id));await wait(40);tap(row(x.id));await wait(40);tap(row(x.id));await check(k+' three fast taps',x.id,false,{kept:false,n:n0});await settle();await check(k+' after the refresh',x.id,false);
+    await draw(row(x.id),[[12,14],[110,18]]);await check(k+' swiped in',x.id,true,{msg:nm+' is in',kept:false,n:n0+1});const a=see(x.id).ink;await settle();await check(k+' after the refresh',x.id,true);if(see(x.id).ink!==a){bad++;say('BROKE '+size+' '+k+' line changed over a refresh')}
+    await draw(row(x.id),[[14,10],[120,14],[16,18],[118,22]]);await check(k+' scribbled over',x.id,true,{kept:false,n:n0+1});if(see(x.id).ink<=a){bad++;say('BROKE '+size+' '+k+' scribble not added')}await settle();await check(k+' after the refresh',x.id,true);
+    if(D().querySelector('.delgo')){bad++;say('BROKE '+size+' '+k+' scribble brought up delete')}
+    tap(row(x.id));await settle();await check(k+' out again',x.id,false,{n:n0});
+    await draw(row(x.id),[[20,14],[90,12],[10,20]]);await wait(60);if(D().querySelector('.delgo')){bad++;say('BROKE '+size+' '+k+' scribble back past the start brought up delete')}await check(k+' scribbled in',x.id,true,{n:n0+1,kept:false});await settle();await check(k+' after the refresh',x.id,true);
+    pe(row(x.id),'pointerdown',30,12);for(let i=1;i<9;i++)pe(row(x.id),'pointermove',30+i,12+i*12);pe(row(x.id),'pointerup',38,110);await check(k+' scrolled over',x.id,true,{kept:false,n:n0+1});
+  }
+  const x=pick.online,nm=first(x.name);
+  // other tab and back, then another show and back
+  D().querySelector('[data-tab="sell"]').click();await wait(500);D().querySelector('[data-tab="list"]').click();await wait(1500);await check('online after another tab',x.id,true);
+  // a second register
+  const f2=mk();const [w2,D2]=await boot(f2);{const s=see(x.id,D2);if(!s?.in||s.ink<200){bad++;say('BROKE '+size+' second device does not show '+nm+' in')}else say('ok    '+size+' second device shows the check in'+(s.ink===see(x.id).ink?' with the same line':' with the ready made line'))}
+  f2.remove();
+  // slow and failing
+  w.SLOW=2500;let n=door();tap(row(x.id));await check('slow connection, tapped out',x.id,false,{msg:nm+' is out',kept:false,n:n-1});tap(row(x.id));await wait(300);await check('slow connection, back in',x.id,true,{msg:nm+' is in',kept:false,n});await wait(9500);await check('slow connection, settled',x.id,true,{n});
+  w.SLOW=400;w.FAIL=1;tap(row(x.id));await check('no connection, tapped out',x.id,false,{kept:false,n:n-1});await wait(900);await check('no connection, put back',x.id,true,{n});const t=D().querySelector('.toast.bad')?.textContent;if(!/didn't save/.test(t||'')){bad++;say('BROKE no word that it did not save')}w.FAIL=0;w.SLOW=0;await settle();await check('connection back',x.id,true,{n});
+  // plus one circle
+  const pb=D().querySelector('.gl-friends .plusbtn:not(.isin),.gl-guests .plusbtn:not(.isin)');if(pb){const gid=pb.dataset.gplus,g=j0.guests.find(y=>y.id===gid);n=door();tap(pb);const m=D().querySelector('.toast')?.textContent,ok=m===first(g.name)+"'s +1 is in"&&door()===n+1;await settle();const j=await server(),sv=j.guests.find(y=>y.id===gid).plus_in>0,lit=D().querySelector(`[data-gplus="${gid}"].isin`);if(!ok||!sv||!lit){bad++;say('BROKE '+size+' plus one: '+m+' '+door()+' '+sv)}else say('ok    '+size+' plus one in: '+m);tap(D().querySelector(`[data-gplus="${gid}"].isin`));await settle();say((door()===n?'ok    ':'BROKE ')+size+' plus one out again')}
+  // reload the page
+  f.src=f.src;await wait(700);[w,D,until]=await boot(f);await check('online after a reload',x.id,true);
+  for(const y of Object.values(pick))if(y&&y!==pick.cash&&see(y.id)?.in){tap(row(y.id));await wait(120)}await wait(3500);
+  if(w.ERR.length){bad++;say('BROKE errors: '+w.ERR.join(' | '))}
+  f.remove();
+}
+(async()=>{await Promise.all(Q.get('sizes').split(',').map(async s=>{try{await run(s)}catch(e){bad++;say('BROKE '+s+' stopped: '+e.message)}}));say('DONE, '+bad+' broke')})();
+</script>
