@@ -6,6 +6,7 @@ const T='https://requiem-test.lief-darling.workers.dev', real=window.fetch.bind(
 window.fetch=(u,o)=>{u=String(u?.url||u);
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
+  if(Q.get('pin')&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
   if((o?.method||'GET')==='POST'&&/\/api\/pos\/(show|drawer|payout|money|door\/(guest(add|in|del|plus)|permanent))/.test(u)&&!window.ALLOW)return Promise.reject(new Error('audit: no writes'));
   return real(u,o)};
 window.ERR=[];addEventListener('error',e=>ERR.push(e.message));

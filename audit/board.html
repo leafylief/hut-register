@@ -29,8 +29,9 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
   return out}
 async function one(sz){const [W,H]=sz.split('x').map(Number),land=W>H,big=Math.min(W,H)>=600;
   const safe=!notch||big||Math.max(W,H)<700?'0,0,0,0':land?'0,59,21,59':'59,0,34,0';
-  const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}"></iframe></div>`;b.appendChild(f);
+  const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}${Q.get('pin')?'&pin=1':''}"></iframe></div>`;b.appendChild(f);
   const w=f.querySelector('iframe').contentWindow,D=()=>w.document;
+  if(Q.get('pin')){await until(()=>D().querySelector('.keys'));await wait(1500);return '== '+sz+'\n'+audit(w).map(x=>'  '+x).join('\n')}
   if(!await until(()=>D().querySelector('.tabs button')))return sz+': never started';
   await until(()=>D().querySelector('.fpanel,.itile,.page')); await wait(1500);
   const t=D().querySelector(`.tabs [data-tab="${tab}"]`);if(t){t.click();await until(()=>!/Loading/.test(D().querySelector('.main').innerText),8000);await wait(1200)}
