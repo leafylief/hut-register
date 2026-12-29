@@ -978,3 +978,6 @@ button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline:
 /* When nothing answers: said on the PIN pad, or in place of a page that never loaded */
 .pinsay{margin-top:12px}.pinsay p{margin:0 0 10px;font-size:14px;line-height:1.4;color:var(--ink)}
 .nolist{margin:auto;max-width:420px;padding:24px;text-align:center}.nolist h2{margin:0 0 8px}.nolist p{margin:0 0 16px;line-height:1.45;color:var(--muted)}
+.pinsay .btn{width:auto!important;min-width:0;height:auto;min-height:44px;padding:10px 24px!important;display:inline-grid;place-items:center;text-align:center;border-radius:0}
+@media (max-height:760px) and (orientation:portrait){.sheet:has(>.pinsay)>img{height:44px!important}.sheet:has(>.pinsay)>h2{display:none}}
+@media (max-height:600px) and (orientation:portrait){.sheet:has(>.pinsay)>img{display:none}.sheet:has(>.pinsay)>.pinsay~p{display:none}}
