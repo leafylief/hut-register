@@ -6,7 +6,7 @@ const T='https://requiem-test.lief-darling.workers.dev', real=window.fetch.bind(
 window.fetch=(u,o)=>{u=String(u?.url||u);
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
-  if(Q.get('pin')&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
+  if(Q.get('pin')==='1'&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
   if((o?.method||'GET')==='POST'&&/\/api\/pos\/(show|drawer|payout|money|door\/(guest(add|in|del|plus)|permanent))/.test(u)&&!window.ALLOW)return Promise.reject(new Error('audit: no writes'));
   return real(u,o)};
 window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
@@ -14,7 +14,7 @@ window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
 <script>
 (async()=>{
   let css=await(await real(ROOT+'app.css')).text();
-  css=css.replace(/url\((['"]?)(?!data:|https?:|\/)/g,(m,q)=>'url('+q+ROOT);
+  css=css.replace(/url\((['"]?)(?!['"]|data:|https?:|\/)/g,(m,q)=>'url('+q+ROOT);
   const [t,r,b,l]=(Q.get('safe')||'0,0,0,0').split(',');
   css=css.replace(/env\(safe-area-inset-top\)/g,t+'px').replace(/env\(safe-area-inset-right\)/g,r+'px').replace(/env\(safe-area-inset-bottom\)/g,b+'px').replace(/env\(safe-area-inset-left\)/g,l+'px');
   const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);

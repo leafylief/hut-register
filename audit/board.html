@@ -29,14 +29,16 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
   return out}
 async function one(sz,tab=TAB,steps=STEPS,pin=Q.get('pin')){const [W,H]=sz.split('x').map(Number),land=W>H,big=Math.min(W,H)>=600;
   const safe=!notch||big||Math.max(W,H)<700?'0,0,0,0':land?'0,59,21,59':'59,0,34,0';
-  const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz} ${tab} ${steps.slice(-1)}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}${pin?'&pin=1':''}"></iframe></div>`;b.appendChild(f);
+  const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz} ${tab} ${steps.slice(-1)}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}${pin?'&pin='+pin:''}"></iframe></div>`;b.appendChild(f);
   const w=f.querySelector('iframe').contentWindow,D=()=>w.document;
   if(pin){await until(()=>D().querySelector('.keys'));await wait(1500);return '== '+sz+'\n'+audit(w).map(x=>'  '+x).join('\n')}
+  if(await until(()=>D().querySelector('.login .keys')||D().querySelector('.tabs button'))&&D().querySelector('.login .keys')){for(const k of ['1','2','3','4','→']){D().querySelector(`.login [data-k="${k}"]`).click();await wait(40)}}
   if(!await until(()=>D().querySelector('.tabs button')))return sz+': never started';
   await until(()=>D().querySelector('.fpanel,.itile,.page')); await wait(1500);
   const t=D().querySelector(`.tabs [data-tab="${tab}"]`);if(t){t.click();await until(()=>!/Loading/.test(D().querySelector('.main').innerText),8000);await wait(1200)}
   const log=[];
   for(const s of steps){const m=s.match(/^(.*?)(?:~(\d+))?$/),q=m[1];if(/^wait\d+$/.test(q)){await wait(+q.slice(4));continue}
+    if(q.startsWith('swipe:')){const [,sel,a]=s.match(/^swipe:(.*)@(.*)$/),k=sel.match(/^(.*?)(?:~(\d+))?$/),e=D().querySelectorAll(k[1])[+(k[2]||0)],[x0,y0,x1,y1,wob=0,nolift=0]=a.split(',').map(Number);if(!e){log.push('no '+s);continue}const r=e.getBoundingClientRect(),P=w.PointerEvent,ev=(t,x,y)=>e.dispatchEvent(new P(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:r.left+x,clientY:r.top+y}));ev('pointerdown',x0,y0);for(let i=1;i<=24;i++){const t=i/24;ev('pointermove',x0+(x1-x0)*t,y0+(y1-y0)*t+Math.sin(t*9)*wob);await wait(8)}if(!nolift)ev('pointerup',x1,y1);await wait(300);continue}
     if(q.startsWith('scroll:')){const e=D().querySelector(q.slice(7));if(e)e.scrollTop=1e6;await wait(300);continue}
     if(q.startsWith('html:')){D().documentElement.className=q.slice(5).replace(/\+/g,' ');continue}
     if(q.startsWith('text:')){const e=[...D().querySelectorAll('button')].filter(x=>x.offsetParent!==null&&x.innerText.trim().toLowerCase().startsWith(q.slice(5).toLowerCase())).pop();if(e)e.click();else log.push('no '+q);await wait(700);continue}
