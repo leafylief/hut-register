@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>pay</title><body style="background:#0b1430;color:#fff"><pre id="p" style="font:13px monospace;white-space:pre-wrap"></pre><script>
+const Q=new URLSearchParams(location.search),ROOT=location.pathname.split('/').slice(0,3).join('/')+'/'+Q.get('ref'),P=document.getElementById('p'),say=(m)=>{P.textContent+=m+'\n'},wait=(n)=>new Promise(r=>setTimeout(r,n));
+const real=setTimeout;
+async function run(name,text,build){
+  // one pretend server and one pretend reader, the way the real ones answer
+  const W={orders:{},n:0,charges:0,offCancel:0,offOrder:0,lateOrder:0,offComplete:0,reader:[],log:[],sold:0,toasts:[]};
+  const net=()=>{throw new TypeError('Failed to fetch')},bad=(st,m,d)=>{throw Object.assign(new Error(m),{status:st,data:d})};
+  const S={reader:{},cart:[{product_id:'p',unit:2000,qty:1}],info:{etiquette:[]},catalog:{items:[],rate_bp:81875},server:'',tipMode:'usd'};
+  const api=async(path,body)=>{await wait(3);if(path==='order'){if(W.offOrder){W.offOrder--;net()}const id=body.key?'pos_'+body.key:'pos_'+(++W.n);if(!W.orders[id]){W.orders[id]={id,status:body.method==='cash'?'done':'pending',paid:false};if(body.method==='cash')W.charges++}if(W.lateOrder){W.lateOrder--;net()}return{order_id:id,total_cents:2164,client_secret:id,done:body.method==='cash',publishable_key:'pk'}}
+    if(path==='cancel'){if(W.offCancel){W.offCancel--;net()}const o=W.orders[body.order_id];if(!o)return{ok:true};if(o.paid||o.status==='done')return{ok:true,paid:true,total_cents:2164};o.status='cancelled';return{ok:true}}
+    if(path==='complete'){if(W.offComplete){W.offComplete--;net()}const o=W.orders[body.order_id];if(!o.paid)bad(409,'not yet',{status:'requires_payment_method'});o.status='done';return{status:'done'}}return{}};
+  const term={collectPaymentMethod:async({paymentIntent})=>{term.o=W.orders[paymentIntent]},cancelCollectPaymentMethod:async()=>{},confirmPaymentIntent:async()=>{const k=W.reader.shift()||'ok';if(k==='ok'){term.o.paid=true;W.charges++;return}if(k==='paidlost'){term.o.paid=true;W.charges++;net()}if(k==='lost')net();throw new Error('Card declined')}};
+  window.Stripe=()=>({elements:()=>({create:()=>({mount(){},on(k,f){W.cardOk=()=>f({complete:true})}})}),confirmCardPayment:async(cs)=>{const o=W.orders[cs],k=W.reader.shift()||'ok';if(o.paid)return{error:{message:'already',payment_intent:{status:'succeeded'}}};if(k==='ok'){o.paid=true;W.charges++;return{}}if(k==='paidlost'){o.paid=true;W.charges++;throw new Error('net')}if(k==='lost')return{error:{type:'api_connection_error',message:'net'}};return{error:{message:'Card declined'}}}});
+  const sheet=(h,b)=>{const v=document.createElement('div');v.className='veil';v.innerHTML='<div class="sheet">'+h+'</div>';document.body.appendChild(v);b?.(v,()=>v.remove());return v},done=(t,m)=>{W.sold++;W.log.push('sold '+m)},toast=(m)=>W.toasts.push(m);
+  const F=build(text,{S,api,sheet,done,toast,StripeTerminal:term});
+  const $=(q)=>document.querySelector('.paysc '+q)||document.querySelector('.veil '+q),clear=()=>{document.querySelectorAll('.paysc,.veil').forEach(e=>e.remove());Object.assign(W,{charges:0,sold:0,reader:[],toasts:[],log:[],offCancel:0,offOrder:0,lateOrder:0,offComplete:0})};
+  let ok=0,no=0;const check=(l,c,s,x='')=>{const g=W.charges===c&&W.sold===s;g?ok++:no++;say((g?'ok   ':'BAD  ')+l.padEnd(62)+` charged ${W.charges} sold ${W.sold} ${x}`);clear()};
+  const open=async()=>{F.payScreen();await wait(40);$('#confirmPay').click();await wait(60)};
+  say('== '+name);
+  await open();check('first card, all fine',1,1);
+  W.reader=['paidlost'];await open();$('#retryCard').click();await wait(60);check('paid but the answer was lost, Try again',1,1);
+  W.reader=['paidlost'];await open();W.offCancel=1;$('#retryCard').click();await wait(60);const t1=document.querySelector('#st').textContent;const a=W.sold;$('#retryCard').click();await wait(60);check('paid, lost, Try again without wifi, then again with',1,1,`(first said: ${t1.slice(0,48)}..., sold then ${a})`);
+  W.reader=['lost'];await open();$('#retryCard').click();await wait(60);check('lost before paying, Try again',1,1);
+  W.reader=['declined'];await open();$('#retryCard').click();await wait(60);check('declined, Try again',1,1);
+  W.reader=['paidlost'];await open();$('#retryCard').click();$('#retryCard')?.click();await wait(80);check('paid, lost, Try again pressed twice fast',1,1);
+  W.reader=['paidlost'];await open();$('[data-cx]').click();await wait(60);check('paid, lost, Back to sale',1,1);
+  W.reader=['paidlost'];await open();$('[data-ck]').click();await wait(60);check('paid, lost, Type card',1,1,document.querySelector('.cardel')?'TYPE CARD OPEN':'');
+  W.reader=['paidlost'];await open();$('[data-retip]').click();await wait(60);check('paid, lost, Change tip',1,1);
+  W.reader=['paidlost'];await open();W.offCancel=1;$('[data-ck]').click();await wait(60);const tc=!!document.querySelector('.cardel');check('paid, lost, Type card without wifi: stays, no new charge',1,0,tc?'TYPE CARD OPEN':'');
+  W.reader=['paidlost'];await open();W.offCancel=2;$('[data-cx]').click();await wait(60);const st=!!$('#retryCard');$('[data-cx]').click();await wait(60);check('paid, lost, Back twice without wifi: leaves and says where to look',1,0,`stayed first ${st}, left ${!document.querySelector('.paysc')}, "${(W.toasts[0]||'').slice(0,30)}"`);
+  await open();await open();check('a different sale right after, same amount',2,2);
+  const typed=async()=>{F.keyedCharge(0);await wait(40);W.cardOk();$('[data-ok]').click();await wait(60)};
+  await typed();check('typed card, all fine',1,1);
+  W.reader=['paidlost'];await typed();$('[data-ok]').click();await wait(60);check('typed card paid, answer lost, Charge again',1,1);
+  W.reader=['paidlost'];await typed();$('[data-back]').click();await wait(60);check('typed card paid, answer lost, Back',1,1);
+  W.reader=['paidlost'];await typed();W.offCancel=1;$('[data-back]').click();await wait(60);check('typed card paid, lost, Back without wifi: stays',1,0,document.querySelector('.cardel')?'stays':'LEFT');
+  W.reader=['declined'];await typed();$('[data-ok]').click();await wait(60);check('typed card declined, Charge again',1,1);
+  const cash=async()=>{F.cashSheet();await wait(5);$('[data-ok]').click();await wait(40)};
+  await cash();check('cash, all fine',1,1);
+  W.lateOrder=1;await cash();$('[data-ok]').click();await wait(40);check('cash saved, answer lost, Paid again',1,1);
+  W.lateOrder=1;await cash();$('[data-x]').click();await wait(40);check('cash saved, answer lost, Cancel',1,1);
+  W.offOrder=1;await cash();$('[data-ok]').click();await wait(40);check('cash never arrived, Paid again',1,1);
+  F.cashSheet();await wait(5);$('[data-ok]').click();$('[data-ok]').click();await wait(40);check('cash double tap',1,1);
+  await cash();await cash();check('two cash sales in a row, same amount',2,2);
+  say(`== ${name}: ${ok} right, ${no} wrong\n`);
+}
+const common="const money=(c)=>'$'+(c/100).toFixed(2),esc=(s)=>String(s),tap=()=>{},cartTotals=()=>({total:2164,sub:2000,off:0,tax:164,count:1}),classMode=()=>false,nudge=()=>{},orderBody=(m)=>({method:m,lines:[]});";
+(async()=>{
+  const a=await(await fetch(ROOT+'/src/app.js')).text(),b=await(await fetch(ROOT+'/www/app.js')).text();
+  await run('readable copy',a.slice(a.indexOf('// Stops a card payment that was started.'),a.indexOf('let handPicked')),(t,d)=>new Function(...Object.keys(d),common+"let simOk=null;const NATIVE=true,TEST=false,discChips=()=>'',simDev='x',autoConnect=async()=>{};"+t+';return{payScreen,keyedCharge,cashSheet}')(...Object.values(d)));
+  await run('the copy the app runs',b.slice(b.indexOf('const settled = '),b.indexOf('var ms=!1')),(t,d)=>new Function('a','O','ae','Ke','C','Z',common+"let $e=null;const F=money,y=esc,Q=tap,ot=cartTotals,he=classMode,it=orderBody,Y=true,_e=false,ls=()=>'',wn='x',_a=async()=>{},nudgeX=0;"+t+';return{payScreen:Yr,keyedCharge:Bn,cashSheet:Vr}')(d.S,d.api,d.sheet,d.done,d.toast,d.StripeTerminal));
+  say('DONE');
+})().catch(e=>say('ERR '+e.stack));
+</script>
