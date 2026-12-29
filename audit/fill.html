@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>fill</title><pre id="o">working</pre><script>
+// Rings up nameless cash door sales for Glow on the test server, through the register's own order call.
+const T='https://requiem-test.lief-darling.workers.dev/api/pos/',G='occ_440a1f5v3z665i2y',say=x=>o.textContent+='\n'+x;
+(async()=>{const l=await(await fetch(T+'login',{method:'POST',headers:{'content-type':'application/json'},body:'{"pin":""}'})).json();
+const H={'content-type':'application/json',authorization:'Bearer '+l.token};const api=async(p,b)=>{const r=await fetch(T+p,b?{method:'POST',headers:H,body:JSON.stringify(b)}:{headers:H});return r.json()};
+const c=await api('catalog');say('login '+Object.keys(l));say(JSON.stringify((c.items||[]).filter(i=>i.occurrence_id===G)).slice(0,600));
+const g=await api('door/guests?x=1',{occurrence_id:G});say('bookings now '+g.bookings.length);
+if(new URLSearchParams(location.search).get('go')==='1'&&g.bookings.length<20){const door=c.items.find(i=>i.occurrence_id===G&&/door/i.test(i.name));for(const q of [1,2,1,1,3,2,1,2,1,2,4,1,2,1,2,1,2,1,2,3,1,2,1,2,1,2]){const r=await api('order',{method:'cash',ctx:'show:'+G,lines:[{product_id:door.product_id,qty:q}]});if(r.error)say(r.error)}}
+const m=await api('money/'+G);say(JSON.stringify(m.drawer).slice(0,700));say(JSON.stringify(m.suggest).slice(0,600));say(JSON.stringify(m.payouts).slice(0,900));say('DONE')})().catch(e=>say('failed '+e.message));
+</script>
