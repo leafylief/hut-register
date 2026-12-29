@@ -622,7 +622,7 @@ const VIEWS = {
     // The bar at the bottom adds names: guests, friends and crew say which list the next name goes on, +1 gives it a plus one.
     const bar = `<div class="glbar${canBook() ? ' four' : ''}"><input class="search" id="gq" type="search" enterkeyhint="go" autocomplete="off" placeholder="${addHint()}" value="${esc(S.guestQ)}">${ADDTO().map((g) => `<button class="btn${addTo() === g ? ' main' : ''}" data-qg="${g}">${g}</button>`).join('')}<button class="btn${S.addPlus ? ' main' : ''}" id="addPlus">+1</button></div>`;
     return `<div class="showcols"><div class="page glpage">
-      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
+      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>${sqWarn()}
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${doorLine()}${paid.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
@@ -675,7 +675,7 @@ const VIEWS = {
     return `<div class="showcols"><div class="page money"><div class="mcol">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
-        ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
+        ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}${m.square?.cash.c ? `<div class="mline sqcash"><span>Cash taken on Square, not counted here</span><span>${money(m.square.cash.c)}</span></div>` : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
@@ -720,6 +720,7 @@ const VIEWS = {
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
+        ${S.sq?.on ? `<p><span class="netdot ${sqLate() ? 'off' : 'on'}"></span>${esc(sqSays(S.sq))}</p>` : ''}
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button><button class="btn o sm" id="reloadApp">Refresh app</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:12px;color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
@@ -729,7 +730,7 @@ const VIEWS = {
   },
 };
 
-const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp' };
+const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'Online', venmo: 'Venmo', zelle: 'Zelle', token: 'Tokens', comp: 'Comp', square: 'Square', squarecash: 'Square cash' };
 // Ticket sales for the night on the Cash tab: online vs in person, by payment, guests and who's in.
 // Transactions: one search bar on the Cash tab. Classes show past sales with nothing typed.
 const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners', jcb: 'JCB', unionpay: 'UnionPay', eftpos_au: 'eftpos', interac: 'Interac' };
@@ -738,8 +739,8 @@ function saleRows() {
   const rows = S.sales;
   if (rows == null) return '<p class="sub">Looking…</p>';
   if (!rows.length) return '<p class="sub">No sales yet.</p>';
-  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}</small></div>
-    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small></div>
+    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // Tap the card to open it over the whole page and read down the list.
 function salesCard() {
@@ -801,6 +802,7 @@ function wireSales() {
   const box = document.getElementById('saleRes');
   if (box) box.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return; tap();
+    if (b.dataset.sqoff) { const id = b.dataset.sqoff; if (S.refundAsk !== id) { S.refundAsk = id; box.innerHTML = saleRows(); return; } b.disabled = true; S.refundAsk = null; try { await api('square/unmanual', { order_id: id }); } catch (err) { toast(err.message, true); } await loadSales(); await loadGuests(true).catch(() => {}); const sh = S.eventId, m = await api('money/' + sh).catch(() => null); if (m && S.eventId === sh && S.tab === 'money') { S.money = m; render(); } return; }
     if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); }
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
@@ -886,14 +888,14 @@ function ticketTotals() {
   const g = S.guests || [], b = S.bookings || [];
   const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })),
     ...b.map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
-  const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', door: (r) => !['Cash', 'Online'].includes(payLabel(r.via)) };
+  const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', sq: (r) => r.via === 'square', sqc: (r) => r.via === 'squarecash', door: (r) => !['Cash', 'Online', 'Square', 'Square cash'].includes(payLabel(r.via)) }, q = S.money?.square;
   const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
   const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
   const all = sum('all');
   // One plain line per count, like the drawer: label on the left, how many and how much on the right.
   const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
+    <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${q && (q.on || q.items.length) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}` : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
@@ -1315,6 +1317,7 @@ function wire() {
   on('#addPlus', () => { S.addPlus = !S.addPlus; addMarks()?.focus(); });
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-ds]', () => doorSheet(quick));
+  on('[data-sq]', () => sqSheet());
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
@@ -1731,13 +1734,57 @@ function done(total, method) {
 const settled = (oid) => api('cancel', { order_id: oid }).then((r) => (r.error ? null : !!r.paid), () => null);
 const UNSURE = "No answer, so it isn't clear if the card was charged. Check the wifi, then try again. It looks first and never charges twice.", LOOK = 'It may have gone through. Look under Transactions in Cash before ringing this up again.';
 const saleKey = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => (b % 36).toString(36)).join('');
+// ---------- the Square reader ----------
+// Sales taken on Square show here by themselves: the server reads them from Square and this asks every 15 seconds what's new.
+// Tickets are people in the door, the money has its own lines, and none of it is ever part of the cash drawer.
+let sqMark = '', sqAsk = false, sqTick = 0;
+const sqLate = () => !!(S.sq && S.sq.on && S.sq.due && !S.sq.ok);
+const sqTime = (t) => when(new Date(t).toISOString(), { hour: 'numeric', minute: '2-digit' });
+const sqSays = (q) => (!q.on ? 'Not connected. Sales marked by hand only.' : q.last ? (q.due && !q.ok ? `Square hasn't answered since ${sqTime(q.last)}. Sales made there since then aren't counted yet.` : `Last heard from Square at ${sqTime(q.last)}.`) : q.due ? "Square hasn't answered yet, so sales made there aren't counted." : 'Connected. It starts reading 3 hours before the show.');
+async function sqPoll() {
+  const id = S.eventId; if (sqAsk || !S.token || !id || classMode() || document.visibilityState !== 'visible') return;
+  if (S.sq && !S.sq.on && ++sqTick % 8) return; // not connected: look again every two minutes
+  sqAsk = true;
+  try {
+    const j = await api('square/' + id); if (S.eventId !== id) return;
+    const was = sqLate(), old = S.sq; S.sq = j; const late = sqLate(), mark = id + ' ' + (j.mark || ''), moved = !!j.on && mark !== sqMark && !(sqMark === '' && j.mark === '0:0'); sqMark = mark;
+    if (late && !was) toast(sqSays(j), true); else if (was && !late && old) toast('Square is back and caught up');
+    if (moved && !quickN) await loadGuests(true);
+    if (S.tab === 'money' && (moved || late !== was) && calm() && !payN) { const m = await api('money/' + id); if (S.eventId === id && S.tab === 'money' && !payN && calm()) { S.money = m; loadSales(); render(); } }
+    else if (S.tab === 'list' && late !== was && calm()) render();
+  } catch {} finally { sqAsk = false; }
+}
+setInterval(sqPoll, 15000); setTimeout(sqPoll, 1500);
+const sqWarn = () => (sqLate() ? `<p class="sqwarn">${esc(sqSays(S.sq))}</p>` : '');
+// What came in on Square tonight, and which of its items are people. A tap changes an item between a person and only money.
+function sqSheet() {
+  const row = (l, n, c) => `<div class="mline"><span>${l}</span><span>${n == null ? '' : n + ' · '}${money(c)}</span></div>`;
+  const body = () => { const q = S.money?.square; if (!q) return ''; const st = S.sq || q;
+    return `<h2>Square</h2><p class="sub${st.on && st.due && !st.ok ? ' sqbad' : ''}">${esc(sqSays({ ...q, ...st }))}</p>${row('Card sales', q.card.n, q.card.c)}${row('Cash taken on Square', q.cash.n, q.cash.c)}${q.tips ? row('Tips, in the card sales', null, q.tips) : ''}${q.back ? row('Refunded', null, q.back) : ''}<div class="mline count"><span>People in from Square</span><span>${q.people}</span></div>
+    <div class="sqitems">${q.items.map((x, i) => `<div class="row"><div class="n"><b>${esc(x.name)}${x.sub ? ' · ' + esc(x.sub) : ''}</b><small>${x.qty} × ${money(x.each)}</small></div><button class="btn o sm" data-sqk="${i}">${x.person ? 'A person each' : 'Only money'}</button></div>`).join('') || '<p class="sub">No sales on Square yet.</p>'}</div>
+    <div class="acts"><button class="btn main" data-x>Done</button></div>`; };
+  const v = sheet(body()); v.querySelector('.sheet').classList.add('sqsheet'); const box = v.querySelector('.sheet');
+  box.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) return v.remove(); if (b.disabled) return; tap();
+    const x = S.money?.square?.items[+b.dataset.sqk], id = S.eventId; if (!x) return; b.disabled = true;
+    try { await api('square/kind', { key: x.key, person: !x.person }); const m = await api('money/' + id); if (S.eventId !== id) return v.remove(); S.money = m; await loadGuests(true); render(); if (v.isConnected) box.innerHTML = body(); }
+    catch (err) { b.disabled = false; toast(err.status ? err.message : 'No connection, so that was not saved', true); }
+  };
+}
+// The spare way: a door ticket paid on the Square reader, marked by hand. Only there while Square isn't being read.
+const sqSpare = () => !classMode() && S.eventId && S.cart.some(isTicket) && !(S.sq && S.sq.on && S.sq.due && S.sq.ok);
+async function sqPaid(btn, key, close) {
+  btn.disabled = true;
+  try { const j = await api('square/manual', { ...orderBody('card'), occurrence_id: S.eventId, key }); if (j.error) throw Object.assign(new Error(j.error), { status: 400 }); close(); done(j.total_cents, 'square'); sqMark = ''; loadGuests(true).catch(() => {}); }
+  catch (err) { btn.disabled = false; toast(err.status ? err.message : 'No answer, so it may have saved already. Press it again, it only counts once.', true); }
+}
 function cashSheet() {
   const key = saleKey(); let sent = false;
   // Cash: no GRT, and a discounted cash total rounds down to the dollar. Just the total; staff make change.
   const t0 = cartTotals(), total = t0.off ? Math.floor(t0.sub / 100) * 100 : t0.sub;
   sheet(`<h2>Cash</h2><div class="big-total">${money(total)}</div>
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Paid</button></div>`, (v, close) => {
-    const x = v.querySelector('[data-x]');
+    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Paid</button></div>${sqSpare() ? '<button class="btn o sqpay" data-sqpay>Paid on Square · ' + money(t0.total) + '</button>' : ''}`, (v, close) => {
+    const x = v.querySelector('[data-x]'), sq = v.querySelector('[data-sqpay]'); if (sq) sq.onclick = () => { if (!sent) sqPaid(sq, key, close); };
     x.onclick = async () => {
       if (!sent) return close(); x.disabled = true;
       const r = await api('cancel', { order_id: 'pos_' + key }).catch(() => null); close();
