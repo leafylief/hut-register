@@ -1002,3 +1002,6 @@ html .page.money .dsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex
 @media (max-width:480px){.exsheet .prow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;gap:8px 4px;margin:0}.sheet.exsheet .prow .chip.big{width:62px;height:62px;margin:0;font-size:12px}.exbox{margin-top:8px}.exbox .chip.big{width:62px;height:62px;font-size:11px}.exsheet h2{margin-bottom:8px}}
 @media (max-height:500px){.sheet.exsheet .prow{flex-wrap:nowrap;gap:6px}.sheet.exsheet .prow .chip.big{width:54px;height:54px;margin:0;font-size:11px}.exbox{margin-top:8px}.exbox .chip.big{width:54px;height:54px;font-size:10px}.exsheet:has(#exn) .acts{margin-top:6px}
 .dssheet:not(:has(#exn)){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);column-gap:18px}.dssheet:not(:has(#exn)) .dshead{grid-column:1/-1}.dssheet:not(:has(#exn)) .dslist{margin:6px 0 0}.dssheet:not(:has(#exn)) .acts{margin:0;align-self:end;position:static}}
+.sheet.exsheet:has(#exn){max-height:calc(100dvh - 32px)}
+@media (max-width:480px),(max-height:500px){.exsheet:has(>.numpad) .prow{display:none}}
+@media (max-height:500px){.sheet.exsheet:has(>.numpad){display:grid}}
