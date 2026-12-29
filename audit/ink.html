@@ -1,0 +1,184 @@
+<!doctype html><meta charset=utf-8><title>ink</title><style>body{background:#0f1830;color:#fff;font:400 17px Montserrat,sans-serif;margin:14px}
+.g{display:grid;grid-template-columns:repeat(3,450px);gap:6px 14px}.c{height:96px;position:relative;zoom:1}.mk{position:absolute;left:24px;top:34px;transform:scale(2.2);transform-origin:0 50%;display:inline-block;isolation:isolate}
+.ink{position:absolute;z-index:-1;left:0;top:50%;width:1px;height:1px;overflow:visible}.ink path{fill:#5B8AE0;stroke:#5B8AE0;stroke-width:.7}.t .ink .hat{stroke:none}h4{margin:0;font-size:13px}</style><div class=g id=g><h4>0959</h4><h4>now</h4><h4>new</h4></div>
+<script>const esc=x=>x,TEST=1,PK=x=>x,FAKE={rip:[]};
+const O=(()=>{const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+const inkN = (v) => v.toFixed(1);
+// The area the tip covers along the points. Pieces drawn the other way wind the other way, so going back over a line rubs it
+// out and leaves thin hatching, and going over it again fills it back in. Lief likes that, so keep every line of one name in one path.
+function inkNib(p, h, sl) {
+  let d = '';
+  for (let i = 1; i < p.length; i++) {
+    const [a, b] = p[i - 1], [x, y] = p[i], q = [[a + sl, b - h], [x + sl, y - h], [x - sl, y + h], [a - sl, b + h]];
+        d += 'M' + q.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+  }
+  return d;
+}
+// A worn end: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
+function inkFray(r, x, y, h, sl, dir, max) {
+  const n = 8 + Math.floor(r() * 5), cut = [-1]; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
+  let len = max * (0.3 + r() * 0.4), d = `M${inkN(x - dir * 3 + sl)} ${inkN(y - h)}`;
+  for (let i = 0; i < n; i++) {
+    len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
+    d += `L${inkN(x + dir * len - sl * cut[i])} ${inkN(y + h * cut[i] + 0.1)}L${inkN(x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1])} ${inkN(y + h * cut[i + 1])}`;
+  }
+  return `<path d="${d}L${inkN(x - dir * 3 - sl)} ${inkN(y + h)}Z"/>`;
+}
+// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across.
+function inkReady(k, w, u) {
+  const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
+  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, xe = x0 + (x1 - x0) * u;
+  return [inkNib(Array.from({ length: 15 }, (_, i) => { const x = x0 + (xe - x0) * i / 14; return [x, at(x)]; }), h, sl), inkFray(inkRnd(k * 17 + 3), x0, at(x0), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), xe, at(xe), h, sl, 1, mb)];
+}
+// A line someone drew, worn at both ends from the first moment. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
+function inkOwn(q, seed) {
+  const a = q[0], b = q[q.length - 1], off = (from, l) => (l.find((p) => Math.abs(p[0] - from[0]) > 8) || from)[0], start = off(a, q) >= a[0] ? -1 : 1, stop = b[0] >= off(b, [...q].reverse()) ? 1 : -1;
+  return [inkNib(q, 7.8, 1.6), inkFray(inkRnd(seed), a[0], a[1], 7.8, 1.6, start, 5) + inkFray(inkRnd(seed + 999), b[0], b[1], 7.8, 1.6, stop, 12)];
+}
+const inkDraw = (lines) => `<path d="${lines.map((l) => l[0]).join('')}"/>${lines.map((l) => l[1]).join('')}`;
+// Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
+const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){1,240}$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; }).filter(Boolean);
+const inkAdd = (x, s) => { const l = [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), s].slice(-6); while (l.length > 1 && l.join('|').length > 6000) l.shift(); return l.join('|'); };
+const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((s, u) => s + u[0], 0) / a.length, a.reduce((s, u) => s + u[1], 0) / a.length]; });
+// Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
+;return (q,s,k,w)=>{q=inkSmooth(q).filter((p,i)=>i%2==0||i==q.length-1);return inkDraw([inkOwn(q,s)])}})();
+const N=(()=>{const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+const inkN = (v) => v.toFixed(1);
+const inkPoly = (p) => 'M' + p.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+// A worn end, from its top to its bottom: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
+function inkFray(r, x, y, h, sl, dir, max) {
+  const n = 8 + Math.floor(r() * 5), cut = [-1], out = []; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
+  let len = max * (0.3 + r() * 0.4);
+  for (let i = 0; i < n; i++) {
+    len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
+    out.push([x + dir * len - sl * cut[i], y + h * cut[i] + 0.1], [x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1], y + h * cut[i + 1]]);
+  }
+  return out;
+}
+// One pass, its points going left to right: the whole shape, the same shape in strips, and the thin lines a rubbed out pass leaves.
+function inkPass(p, h, sl, left, right) {
+  const a = p[0], b = p[p.length - 1], strips = [], lines = [];
+  for (let i = 1; i < p.length; i++) { const [u, v] = p[i - 1], [x, y] = p[i]; strips.push([[u + sl, v - h], [x + sl, y - h], [x - sl, y + h], [u - sl, v + h]]); if ((i * 7919) % 5 > 1) lines.push(`M${inkN(x + sl)} ${inkN(y - h)}L${inkN(x - sl)} ${inkN(y + h)}`); }
+  return { d: inkPoly([...p.map(([x, y]) => [x + sl, y - h]), ...inkFray(inkRnd(right[0]), b[0], b[1], h, sl, 1, right[1]), ...[...p].reverse().map(([x, y]) => [x - sl, y + h]), ...inkFray(inkRnd(left[0]), a[0], a[1], h, sl, -1, left[1]).reverse()]), strips, lines: lines.join('') };
+}
+// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across, from the left or, with back, from the right.
+function inkReady(k, w, u, back) {
+  const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
+  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, lo = back ? x1 - (x1 - x0) * u : x0, hi = back ? x1 : x0 + (x1 - x0) * u;
+  return [inkPass(Array.from({ length: 21 }, (_, i) => { const x = lo + (hi - lo) * i / 20; return [x, at(x)]; }), h, sl, [k * 17 + 3, ma], [k * 29 + 5, mb])];
+}
+// A line someone drew, f times as wide as it was drawn. It turns where it has gone back at least 8 pixels. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
+function inkOwn(q, seed, f = 1) {
+  const runs = []; let from = 0, far = 0, dir = 0;
+  for (let i = 1; i < q.length; i++) {
+    const go = q[i][0] - q[far][0];
+    if (!dir) { if (Math.abs(q[i][0] - q[0][0]) > 2) { dir = Math.sign(q[i][0] - q[0][0]); far = i; } } else if (go * dir >= 0) far = i; else if (go * dir < -8) { runs.push([from, far, dir]); from = far; far = i; dir = -dir; }
+  }
+  runs.push([from, q.length - 1, dir || 1]);
+  return runs.map(([a, b, d], n) => {
+    let edge = q[a][0]; const p = q.slice(a, b + 1).map(([x, y]) => { edge = d > 0 ? Math.max(edge, x) : Math.min(edge, x); return [edge * f, y]; });
+    const start = [seed + n * 2, n ? 4 : 5], stop = [seed + 999 + n * 2, n < runs.length - 1 ? 4 : 12];
+    return d > 0 ? inkPass(p, 7.8, 1.6, start, stop) : inkPass(p.reverse(), 7.8, 1.6, stop, start);
+  });
+}
+// Rubbing out never takes the whole line: these uneven streaks (about a third of it) keep their ink, so it always reads as in.
+function inkKeeps(k) { const rows = [0, 1, 2, 3, 4].map((n) => { const r = inkRnd(k * 7 + n * 101 + 11), cut = []; let x = -14 - r() * 14; while (x < 900) cut.push([x, x += 7 + r() * 17]), x += 12 + r() * 24; return cut; }); return (v, n) => { for (const [a, b] of rows[n]) if (v < b) return v >= a; return false; }; }
+function inkDraw(passes, k) {
+  if (passes.length < 2) return passes.length ? `<path d="${passes[0].d}"/>` : '';
+  const keep = inkKeeps(k); let kept = '';
+  for (const p of passes) for (const [a, b, c, d] of p.strips) for (let n = 0; n < 5; n++) if (keep((a[0] + c[0]) / 2, n)) { const at = (u, v, t) => [u[0] + (v[0] - u[0]) * t / 5, u[1] + (v[1] - u[1]) * t / 5]; kept += inkPoly([at(a, d, n), at(b, c, n), at(b, c, n + 1), at(a, d, n + 1)]); }
+  return `<path fill-rule="evenodd" d="${passes.map((p) => p.d).join('')}"/><path d="${kept}"/><path class="hat" d="${passes.map((p) => p.lines).join('')}"/>`;
+}
+// Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
+const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
+// A very long drawing gets its points thinned, turns kept, until it is short enough to store. No line is ever dropped.
+const inkCap = (s) => { while (s.length > 9000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
+const inkAdd = (x, s) => [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')].join('|');
+// The path the tip took: a point every 3 pixels, smoothed a touch, then every other one, in tenths of a pixel. Fast turns keep their full reach.
+function inkPath(raw) {
+  const s = [raw[0]]; let [px, py] = raw[0];
+  for (const [x, y] of raw) for (let d = Math.hypot(x - px, y - py); d >= 3; d = Math.hypot(x - px, y - py)) { px += (x - px) * 3 / d; py += (y - py) * 3 / d; s.push([px, py]); }
+  s.push(raw[raw.length - 1]);
+  return s.map((v, i) => { const a = s.slice(Math.max(0, i - 1), i + 2); return [0, 1].map((n) => Math.round(a.reduce((t, u) => t + u[n], 0) / a.length * 10) / 10); }).filter((v, i) => i % 2 === 0 || i === s.length - 1);
+}
+// Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
+;return (q,s,k,w)=>inkDraw(inkOwn(inkPath(q),s),k)})();
+const T=(()=>{const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+const inkN = (v) => v.toFixed(1);
+const inkPoly = (p) => 'M' + p.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+// A worn end, from its top to its bottom: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
+function inkFray(r, x, y, h, sl, dir, max) {
+  const n = 8 + Math.floor(r() * 5), cut = [-1], out = []; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
+  let len = max * (0.3 + r() * 0.4);
+  for (let i = 0; i < n; i++) {
+    len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
+    out.push([x + dir * len - sl * cut[i], y + h * cut[i] + 0.1], [x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1], y + h * cut[i + 1]]);
+  }
+  return out;
+}
+// One pass, its points going left to right: the shape it covers, worn at both ends.
+function inkPass(p, h, sl, left, right) {
+  const a = p[0], b = p[p.length - 1];
+  return { p, h, d: inkPoly([...p.map(([x, y]) => [x + sl, y - h]), ...inkFray(inkRnd(right[0]), b[0], b[1], h, sl, 1, right[1]), ...[...p].reverse().map(([x, y]) => [x - sl, y + h]), ...inkFray(inkRnd(left[0]), a[0], a[1], h, sl, -1, left[1]).reverse()]) };
+}
+// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across, from the left or, with back, from the right.
+function inkReady(k, w, u, back) {
+  const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
+  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, lo = back ? x1 - (x1 - x0) * u : x0, hi = back ? x1 : x0 + (x1 - x0) * u;
+  return [inkPass(Array.from({ length: 21 }, (_, i) => { const x = lo + (hi - lo) * i / 20; return [x, at(x)]; }), h, sl, [k * 17 + 3, ma], [k * 29 + 5, mb])];
+}
+// A line someone drew, f times as wide as it was drawn. It turns where it has gone back at least 8 pixels. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
+function inkOwn(q, seed, f = 1) {
+  const runs = []; let from = 0, far = 0, dir = 0;
+  for (let i = 1; i < q.length; i++) {
+    const go = q[i][0] - q[far][0];
+    if (!dir) { if (Math.abs(q[i][0] - q[0][0]) > 2) { dir = Math.sign(q[i][0] - q[0][0]); far = i; } } else if (go * dir >= 0) far = i; else if (go * dir < -8) { runs.push([from, far, dir]); from = far; far = i; dir = -dir; }
+  }
+  runs.push([from, q.length - 1, dir || 1]);
+  return runs.map(([a, b, d], n) => {
+    let edge = q[a][0]; const p = q.slice(a, b + 1).map(([x, y]) => { edge = d > 0 ? Math.max(edge, x) : Math.min(edge, x); return [edge * f, y]; });
+    const start = [seed + n * 2, n ? 4 : 5], stop = [seed + 999 + n * 2, n < runs.length - 1 ? 4 : 12];
+    return d > 0 ? inkPass(p, 7.8, 1.6, start, stop) : inkPass(p.reverse(), 7.8, 1.6, stop, start);
+  });
+}
+// What a rubbing out pass leaves behind: thin dry streaks, always the same ones for one name, so they never pile up into ink again however long someone scribbles.
+function inkDregs(passes, k) {
+  const a = Math.min(...passes.map((s) => s.p[0][0])), b = Math.max(...passes.map((s) => s.p[s.p.length - 1][0]));
+  const on = (x, y) => passes.some(({ p, h }) => { if (x < p[0][0] - 1 || x > p[p.length - 1][0] + 1) return false; let i = 1; while (i < p.length - 1 && p[i][0] < x) i++; const [u, v] = p[i - 1], [s, t] = p[i]; return Math.abs(y - (s > u ? v + (t - v) * Math.max(0, Math.min(1, (x - u) / (s - u))) : t)) < h - 0.4; });
+  let d = '', y = -23;
+  for (let n = 0; y < 23; n++) {
+    const r = inkRnd(k * 53 + n * 197 + 13), q = r(); y += 1.1 + r() * 1.5;
+    for (let x = -30 - r() * 40; x < b + 10;) {
+      const long = 9 + r() * r() * 95, fat = 0.25 + q * 0.5 + r() * r() * 0.7, tilt = (r() - 0.5) * 0.035, wob = r() * 6; let run = [];
+      const put = () => { if (run.length > 2) d += inkPoly([...run.map(([u, v, t]) => [u, v - t]), ...run.reverse().map(([u, v, t]) => [u, v + t])]); run = []; };
+      for (let u = 0; u <= long; u += 3) { const c = x + u, v = y + tilt * u + Math.sin(c / 9 + wob) * 0.35; if (c > a - 4 && on(c, v)) run.push([c, v, fat * Math.min(1, u / 5, (long - u) / 7) * (0.75 + 0.35 * Math.sin(c / 4.3 + wob * 3)) + 0.05]); else put(); }
+      put(); x += long + 2 + r() * r() * 34;
+    }
+  }
+  return d;
+}
+function inkDraw(passes, k) {
+  if (passes.length < 2) return passes.length ? `<path d="${passes[0].d}"/>` : '';
+  return `<path fill-rule="evenodd" d="${passes.map((s) => s.d).join('')}"/><path class="hat" d="${inkDregs(passes, k)}"/>`;
+}
+// Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
+const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
+// A very long drawing gets its points thinned, turns kept, until it is short enough to store. No line is ever dropped.
+const inkCap = (s) => { while (s.length > 9000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
+const inkAdd = (x, s) => [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')].join('|');
+// The path the tip took: a point every 3 pixels, smoothed a touch, then every other one, in tenths of a pixel. Fast turns keep their full reach.
+function inkPath(raw) {
+  const s = [raw[0]]; let [px, py] = raw[0];
+  for (const [x, y] of raw) for (let d = Math.hypot(x - px, y - py); d >= 3; d = Math.hypot(x - px, y - py)) { px += (x - px) * 3 / d; py += (y - py) * 3 / d; s.push([px, py]); }
+  s.push(raw[raw.length - 1]);
+  return s.map((v, i) => { const a = s.slice(Math.max(0, i - 1), i + 2); return [0, 1].map((n) => Math.round(a.reduce((t, u) => t + u[n], 0) / a.length * 10) / 10); }).filter((v, i) => i % 2 === 0 || i === s.length - 1);
+}
+// Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
+;return (q,s,k,w)=>inkDraw(inkOwn(inkPath(q),s),k)})();
+const J=(i)=>Math.sin(i*1.7)*.5;
+const Z=(turns,dy=[])=>{const q=[];for(let j=1;j<turns.length;j++){const y0=dy[j-1]||0,y1=dy[j]||0,m=Math.max(6,Math.abs(turns[j]-turns[j-1])/5|0);for(let i=0;i<m;i++){const t=i/m;q.push([turns[j-1]+(turns[j]-turns[j-1])*t,y0+(y1-y0)*t+J(q.length)])}}q.push([turns.at(-1),dy.at(-1)||0]);return q};
+const S=[['ben watt',Z([-6,100],[-1,1])],['ben watt',Z([-6,100,30],[0,1,0])],['danny tenaglia',Z([-8,140,-8],[-2,2,-1])],['danny tenaglia',Z([-8,140,20,120],[-4,1,5,-2])],['kerri chandler',Z([-6,130,-6,130,-6,130,-6],[-3,0,2,-2,3,-3,1])],['ben watt',Z([-8,120,-10,125,-5,118,-8,122,40],[-10,-4,6,8,-6,-9,4,9,2])],['louie vega',Z([-4,30,5,60,20,80,40,100],[-5,5,-5,5,-5,5,-5,5])]];
+S.forEach(([nm,q],i)=>[O,N,T].forEach((f,j)=>{const c=document.createElement('div');c.className='c'+(j==2?' t':'');c.innerHTML=`<span class=mk><svg class=ink>${f(q,1234+i*77,i*5+3,80)}</svg><span>${nm}</span></span>`;g.append(c)}));</script>
