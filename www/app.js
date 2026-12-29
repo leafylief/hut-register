@@ -257,7 +257,8 @@ let INK = {}; try { INK = JSON.parse(localStorage.getItem(Xn('ink')) || '{}'); }
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; if (a.inkSync) return; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(Xn('ink'), JSON.stringify(INK)); return; } catch {} } };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
 const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 1e6}" data-ink="${x.checked_in_at ? y(inkOf(x)) : ''}"><span class="mt">${y(nm)}</span></span>${FK.rip.includes(nm)?'<i class="rip">RIP</i>':""}`;
-const inkZ = (t) => (parseFloat(getComputedStyle(t).fontSize) || 17) / 17;
+const inkZ = (t) => (parseFloat(getComputedStyle(t).fontSize) || 17) / 17 * (t.closest('.mini-cart') ? 1.35 : 1);
+function barFit() { const b = document.querySelector('.mini-cart'), t = b?.querySelector('.mt'); if (!t) return; t.style.fontSize = ''; const w = t.scrollWidth, room = b.clientWidth - 40; if (room > 0 && w > room) t.style.fontSize = Math.floor((parseFloat(getComputedStyle(t).fontSize) || 26) * room / w * 10) / 10 + 'px'; }
 const inkSit = (c, z) => { c.style.cssText = `left:${(c.x0 - IO) / 2 * z}px;margin-top:${-25 * z}px;width:${c.width / 2 * z}px;height:${50 * z}px`; };
 const inkDone = new Map(); // finished drawings by name and line, newest last, so a redraw of the page puts them straight back
 function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z); m.prepend(c); } }
@@ -273,7 +274,7 @@ const inkSlice = () => { inkGo = 0; const t0 = performance.now(); for (const m o
 const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice); };
 function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
 function inkFit(root = document, again) {
-if (root === document) inkWatch(root);
+if (root === document) { barFit(); inkWatch(root); }
 for (const m of root.querySelectorAll('.mk')) {
 const pal = inkPalette().id, own = m.closest('.cart,.mini-cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
 if (again) delete m.dataset.was; const old = inkOld(m.dataset.ink), key = old ? inkLast[m.dataset.k + '|' + pal + '|' + m.dataset.ink] : m.dataset.k + '|' + pal + '||' + m.dataset.ink, c = !again && inkDone.get(key);
