@@ -98,7 +98,7 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Expenses is where you add what the show cost' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Under expenses, tap one to fill it in or add another' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
@@ -1007,7 +1007,7 @@ function revTotals(m) {
   const each = (label, c, note, n) => `<div class="tsl each"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${n ? `<small>${n}</small>` : ''}<b>${money(c)}</b></span></div>`, late = (n) => (n ? `${n} not in yet` : '');
   const fees = [['Stripe', v.fees.stripe], ['Square', v.fees.square]].filter(([, f]) => f.c || f.wait), sumOf = (k) => fees.reduce((a, [, f]) => a + f[k], 0), who = m.payouts.filter((p) => p.amount_cents || !unsetAmt(p));
   const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n)), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n));
-  const costs = [...(m.expenses || []).map((x) => each(esc(x.name), x.cents)), '<button class="tsl each sqline" data-exp><span>Add or change</span></button>'];
+  const costs = [...exRows().map((x) => `<button class="tsl each sqline" data-exp="${x.id}"><span>${esc(x.name)}</span><span>${x.cents ? `<b>${money(x.cents)}</b>` : '<small>$</small>'}</span></button>`), '<button class="tsl each sqline" data-exp=""><span>Add another</span><span><b>+</b></span></button>'];
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Revenue${sum1(v.total ? money(v.total) : 0)}</h2>
     <div class="tslist">${row('tix', 'Ticket sales', v.tickets, ways.length > 1 ? ways : [], '', 0)}${row('bar', 'Drink sales', v.drinks, poured, '', 0)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fees.length ? row('fees', 'Fees', sumOf('c'), fees.length > 1 ? fees.map(([n, f]) => each(n, f.c, late(f.wait))) : [], late(sumOf('wait'))) : ''}${row('pay', 'Payouts', out, who.length > 1 ? who.map((p) => each(esc(p.name), p.amount_cents)) : [])}${row('exp', 'Expenses', m.spent || 0, costs)}${line('The warehouse keeps', Math.abs(left), left < 0, ' key')}</div></div>`;
 }
@@ -1457,7 +1457,7 @@ function wire() {
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-ds]', () => doorSheet(quick));
   on('[data-sq]', () => sqSheet());
-  on('[data-exp]', () => expSheet());
+  on('[data-exp]', (b) => expSheet(b.dataset.exp));
   on('[data-rev]', (b) => { S.revOpen = S.revOpen === b.dataset.rev ? null : b.dataset.rev; render(); });
   on('[data-drow]', (b) => { S.barOpen = S.barOpen === b.dataset.drow ? null : b.dataset.drow; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
@@ -1760,14 +1760,16 @@ function amountSheet(title, cents, save, extra = '', split = false) {
     };
   });
 }
+// Cash taken out is an expense, one record that the drawer and the expenses both read. Only cash moved to the safe is not.
 function drawerSheet(kind) {
-  const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', out: 'Take cash out of the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
+  if (kind === 'out') return expSheet('', 1);
+  const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
   const key = saleKey(); // one sheet is one entry, however often Set is pressed
   amountSheet(t, kind === 'start' ? S.money?.drawer.start || null : null, async (c, v) => {
     if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
     S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
-  }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
+  }, kind === 'in' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
 // What a payout method is called on screen. 'square' is one to send later through Square Bill Pay. The app never sends it.
 // How a payout was paid, in the words on its row: paid in cash, by square, or in whatever was typed in the blank.
@@ -1884,34 +1886,37 @@ const saleKey = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) =>
 // ---------- what the show cost besides its payouts ----------
 // Each expense is one record with a name and an amount. One "from the drawer" is that night's cash taken out as well: the
 // drawer reads the same record, so changing or deleting it follows on both sides. With no amount yet it counts as nothing.
-const EXPS = ['Flyers', 'Ads', 'Drinks', 'Ice', 'Cups', 'Supplies'];
+const EXSET = ['Flyer design', 'Prints', 'Ads'], EXPS = ['Drinks', 'Ice', 'Cups', 'Supplies'], exAre = (a, b) => a.trim().toLowerCase() === b.toLowerCase();
+// Every show starts with the same three. One with no amount yet is only a row on the screen, nothing is kept until an amount is typed.
+function exRows() { const l = [...(S.money?.expenses || [])], set = EXSET.map((n) => { const i = l.findIndex((x) => exAre(x.name, n)); return i < 0 ? { id: n, name: n, blank: 1 } : l.splice(i, 1)[0]; }); return [...set, ...l]; }
 let expDraw = null; // the open list, so it follows what other tablets add
-function expSheet() {
+function expSheet(first, take) {
   const show = S.eventId; let form = null, ask = null, at = 0, hold = 0, last = '';
   const v = sheet(''), box = v.querySelector('.sheet'); box.classList.add('dssheet', 'exsheet');
-  const list = () => S.money?.expenses || [], bad = (e) => toast(e.status ? e.message : 'No connection, so that was not saved', true);
+  const bad = (e) => toast(e.status ? e.message : 'No connection, so that was not saved', true);
   const took = (j) => { if (S.eventId === show) { S.money = j; if (S.tab === 'money') render(); } };
   const draw = expDraw = () => {
     if (!v.isConnected || S.eventId !== show) { v.remove(); return void (expDraw = null); }
     if (form) return;
-    const h = `<div class="dshead"><h2>Expenses</h2><p class="sub">${money(S.money?.spent || 0)}</p></div><div class="dslist">${list().map((x) => `<div class="row pay"><button class="n" data-exe="${x.id}"><b>${esc(x.name)}</b><small>${[x.drawer ? 'from the drawer' : '', esc(x.by || ''), esc(when(x.at, { hour: 'numeric', minute: '2-digit' }))].filter(Boolean).join(' · ')}</small></button>${ask === x.id ? `<button class="btn delgo" data-exgo="${x.id}">Delete</button>` : `<button class="pamt${x.cents ? '' : ' unset'}" data-exe="${x.id}">${x.cents ? inCirc(x.cents) : '$'}</button>${canBook() ? `<button class="delmark" data-exd="${x.id}" aria-label="Hold to delete ${esc(x.name)}">–</button>` : ''}`}</div>`).join('')}<button class="row pay addrow" data-exe=""><div class="n"><b>New expense</b></div><span class="pamt unset">+</span></button></div><div class="acts"><button class="btn main" data-x>Done</button></div>`;
+    const h = `<div class="dshead"><h2>Expenses</h2><p class="sub">${money(S.money?.spent || 0)}</p></div><div class="dslist">${exRows().map((x) => `<div class="row pay"><button class="n" data-exe="${x.id}"><b>${esc(x.name)}</b><small>${x.blank ? '' : [x.drawer ? 'from the drawer' : '', esc(x.by || ''), esc(when(x.at, { hour: 'numeric', minute: '2-digit' }))].filter(Boolean).join(' · ')}</small></button>${ask === x.id ? `<button class="btn delgo" data-exgo="${x.id}">Delete</button>` : `<button class="pamt${x.cents ? '' : ' unset'}" data-exe="${x.id}">${x.cents ? inCirc(x.cents) : '$'}</button>${canBook() && !x.blank ? `<button class="delmark" data-exd="${x.id}" aria-label="Hold to delete ${esc(x.name)}">–</button>` : ''}`}</div>`).join('')}<button class="row pay addrow" data-exe=""><div class="n"><b>New expense</b></div><span class="pamt unset">+</span></button></div><div class="acts"><button class="btn main" data-x>Done</button></div>`;
     if (h === last) return; last = h; const y0 = box.querySelector('.dslist')?.scrollTop || 0; box.innerHTML = h; box.querySelector('.dslist').scrollTop = y0;
   };
-  const edit = (x) => {
-    form = { id: x?.id || '', key: saleKey() }; last = ''; ask = null; let out = !!x?.drawer, sent = false;
-    box.innerHTML = `<h2>${x ? 'Expense' : 'New expense'}</h2><div class="prow">${EXPS.map((n) => `<button class="chip big" data-exn="${n}">${n}</button>`).join('')}<button class="chip big" data-exn="">Other</button></div><div class="assplit extwo"><input id="exn" maxlength="40" placeholder="Name" autocomplete="off" value="${esc(x?.name || '')}"><input id="exa" data-num="decimal" inputmode="none" placeholder="Amount" value="${x?.cents ? (x.cents / 100).toFixed(2) : ''}"></div><div class="exbox"><button class="chip big${out ? ' on' : ''}" data-exbox aria-pressed="${out}">From the drawer</button><p class="sub">Paid with cash out of the drawer</p></div><div class="acts"><button class="btn o" data-exback>Cancel</button><button class="btn main" data-ok>${x ? 'Save' : 'Add'}</button></div>`;
+  const edit = (x, names = EXPS) => {
+    form = { id: x?.blank ? '' : x?.id || '', key: saleKey() }; last = ''; ask = null; const set = !!x && EXSET.some((n) => exAre(x.name, n)); let out = !!(x?.drawer || take), safe = false, sent = false;
+    box.innerHTML = `<h2>${take ? 'Take out cash' : set ? esc(x.name) : x ? 'Expense' : 'New expense'}</h2>${take ? '<p class="sub">What is it for? It goes into the show’s expenses.</p>' : ''}<div class="prow"${set ? ' hidden' : ''}>${names.map((n) => `<button class="chip big" data-exn="${n}">${n}</button>`).join('')}<button class="chip big" data-exn="">Other</button>${take ? '<button class="chip big" data-exsafe>To the safe</button>' : ''}</div><div class="assplit extwo${set ? ' one' : ''}"><input id="exn"${set ? ' hidden' : ''} maxlength="40" placeholder="Name" autocomplete="off" value="${esc(x?.name || '')}"><input id="exa" data-num="decimal" inputmode="none" placeholder="Amount" value="${x?.cents ? (x.cents / 100).toFixed(2) : ''}"></div><div class="exbox"${take ? ' hidden' : ''}><button class="chip big${out ? ' on' : ''}" data-exbox aria-pressed="${out}">From the drawer</button><p class="sub">Paid with cash out of the drawer</p></div><div class="acts"><button class="btn o" data-exback>Cancel</button><button class="btn main" data-ok>${take ? 'Take out' : x ? 'Save' : 'Add'}</button></div>`;
     const nm = box.querySelector('#exn'), am = box.querySelector('#exa'), chips = [...box.querySelectorAll('[data-exn]')], ok = box.querySelector('[data-ok]'), bx = box.querySelector('[data-exbox]');
-    let other = !!x && !EXPS.some((n) => n.toLowerCase() === x.name.toLowerCase());
-    const lit = () => { const n = nm.value.trim().toLowerCase(); chips.forEach((b) => b.classList.toggle('on', b.dataset.exn ? b.dataset.exn.toLowerCase() === n : (other || !!n) && !EXPS.some((e) => e.toLowerCase() === n))); };
+    const sf = box.querySelector('[data-exsafe]'), known = (n) => names.some((e) => exAre(n, e)); let other = !!x && !known(x.name);
+    const lit = () => { const n = nm.value.trim().toLowerCase(); chips.forEach((b) => b.classList.toggle('on', b.dataset.exn ? b.dataset.exn.toLowerCase() === n : !safe && (other || !!n) && !known(n))); sf?.classList.toggle('on', safe); nm.disabled = safe; };
     lit(); nm.oninput = lit;
-    chips.forEach((b) => b.onclick = () => { tap(); other = !b.dataset.exn; if (!other) nm.value = b.dataset.exn; else if (EXPS.some((e) => e.toLowerCase() === nm.value.trim().toLowerCase())) nm.value = ''; lit(); (other ? nm : am).focus(); });
+    chips.forEach((b) => b.onclick = () => { tap(); safe = false; other = !b.dataset.exn; if (!other) nm.value = b.dataset.exn; else if (known(nm.value)) nm.value = ''; lit(); (other ? nm : am).focus(); });
+    if (sf) sf.onclick = () => { tap(); safe = !safe; other = false; nm.value = ''; lit(); if (safe) am.focus(); };
     bx.onclick = () => { tap(); out = !out; bx.classList.toggle('on', out); bx.setAttribute('aria-pressed', out); };
-    box.querySelector('[data-exback]').onclick = () => { tap(); form = null; draw(); };
+    box.querySelector('[data-exback]').onclick = () => { tap(); if (take) return v.remove(); form = null; draw(); };
     ok.onclick = async () => {
-      if (sent) return; const name = nm.value.trim(), c = am.value.trim() ? dollars(am.value) : 0;
-      if (!name) return toast('Pick or type a name', true); if (!(c >= 0)) return toast('Type an amount', true);
+      if (sent) return; const name = nm.value.trim() || (take ? 'Cash taken out' : ''), c = am.value.trim() ? dollars(am.value) : 0;
+      if (set && !form.id && !c && c === 0) { tap(); form = null; return draw(); } if (!name) return toast('Pick or type a name', true); if (!(c >= 0) || (take && !c)) return toast('Type an amount', true);
       tap(); sent = ok.disabled = true;
-      try { const j = await api('expense/' + (form.id || show), { name, cents: c, drawer: out, key: form.key, by: myName() }); form = null; took(j); draw(); }
+      try { const j = await (safe ? api('drawer/' + show, { kind: 'out', cents: c, note: 'To the safe', by: myName(), key: form.key }) : api('expense/' + (form.id || show), { name, cents: c, drawer: out, key: form.key, by: myName() })); form = null; took(j); if (take) { v.remove(); return toast(safe ? 'Moved to the safe' : 'Taken out and added to expenses'); } draw(); }
       catch (e) { sent = ok.disabled = false; bad(e); }
     };
   };
@@ -1925,9 +1930,9 @@ function expSheet() {
     if (ask) { ask = null; return draw(); }
     if ('x' in d) { tap(); return v.remove(); }
     if ('exd' in d) return toast('Hold the – to delete it');
-    if ('exe' in d) { tap(); edit(list().find((x) => x.id === d.exe)); }
+    if ('exe' in d) { tap(); edit(exRows().find((x) => x.id === d.exe)); if (form && !form.id && d.exe) box.querySelector('#exa').focus(); }
   };
-  draw();
+  if (take) edit(null, [...EXSET, ...EXPS]); else draw(); const one = first && exRows().find((x) => x.id === first); if (one) edit(one);
   api('money/' + show).then((j) => { if (!payN && v.isConnected) { took(j); draw(); } }).catch(() => {});
 }
 // What another tablet paid, took out or added shows here by itself, every half a minute while the Cash page is open.

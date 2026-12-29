@@ -1013,3 +1013,5 @@ html .page.money .rsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex
 html .dkline i{color:var(--plum);font-weight:600;font-size:19px;line-height:1;display:inline-block;width:18px;text-align:center;margin-left:8px}
 html.ipad .cart .line .n .mk{font-size:17px;line-height:1.3}
 html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
+.exsheet [hidden]{display:none!important}.exsheet .extwo.one{grid-template-columns:1fr}html .page.money .rsales button.tsl.each{width:100%;cursor:pointer;text-align:left}.rsales .tsl.each.sqline>span:last-child>b{white-space:nowrap}
+.exsheet input:disabled{opacity:.35}
