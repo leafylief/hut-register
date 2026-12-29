@@ -38,6 +38,7 @@ async function one(sz,tab=TAB,steps=STEPS,pin=Q.get('pin')){const [W,H]=sz.split
   const log=[];
   for(const s of steps){const m=s.match(/^(.*?)(?:~(\d+))?$/),q=m[1];if(/^wait\d+$/.test(q)){await wait(+q.slice(4));continue}
     if(q.startsWith('scroll:')){const e=D().querySelector(q.slice(7));if(e)e.scrollTop=1e6;await wait(300);continue}
+    if(q.startsWith('html:')){D().documentElement.className=q.slice(5).replace(/\+/g,' ');continue}
     if(q.startsWith('text:')){const e=[...D().querySelectorAll('button')].filter(x=>x.offsetParent!==null&&x.innerText.trim().toLowerCase().startsWith(q.slice(5).toLowerCase())).pop();if(e)e.click();else log.push('no '+q);await wait(700);continue}
     const e=await until(()=>D().querySelectorAll(q)[+(m[2]||0)],4000);if(e){e.click()}else log.push('no '+s);await wait(700)}
   await wait(500);
