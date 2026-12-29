@@ -727,7 +727,7 @@ const VIEWS = {
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
       </div>
-      ${ticketTotals()}</div><div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
+      ${ticketTotals()}</div>${m.revenue ? `<div class="mcol sums">${drinkTotals(m)}${revTotals(m)}</div>` : ''}<div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : inCirc(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${salesCard()}</div></div></div>`;
@@ -955,6 +955,20 @@ function ticketTotals() {
   const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
     <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${q && (q.on || q.items.length) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}` : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
+}
+// Drinks sold at the show, on the register and on Square: how they were paid, the total, then every drink with the most sold first.
+const tsLine = (label, o, cls = '') => `<div class="tsl${cls}"><span>${esc(label)}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
+function drinkTotals(m) {
+  const v = m.revenue, b = v.bar, n = b.cash.n + b.card.n + b.square.n;
+  return `<div class="card tsales dsales${shut('dsales')}"><h2 data-fold="dsales">Drink sales${sum1(n ? n + (n === 1 ? ' drink' : ' drinks') + ' · ' + money(v.drinks) : 0)}</h2>
+    <div class="tslist">${tsLine('Cash', b.cash)}${tsLine('Card', b.card)}${m.square?.on || b.square.n ? tsLine('Square', b.square) : ''}${tsLine('All drink sales', { n, c: v.drinks }, ' key')}${b.items.map((x) => tsLine(x.name, x, ' sub')).join('')}</div></div>`;
+}
+// What the night took in, then the tax and the card fees out of it. Every line is worked out by the server and adds up to the cent.
+function revTotals(m) {
+  const v = m.revenue, line = (label, c, minus, cls = '', note = '') => `<div class="tsl${cls}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></div>`;
+  const fee = (label, f) => line(label, f.c, 1, '', f.wait ? `${f.wait} not in yet` : '');
+  return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Total revenue${sum1(v.total ? money(v.total) : 0)}</h2>
+    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Total revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('After tax and fees', v.left, 0, ' key')}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
