@@ -1626,7 +1626,7 @@ async function saveLater(oid) {
 }
 let handPicked = false; // the test register opens on the most recent show until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -2121,14 +2121,14 @@ function permissionHelp(e) {
 }
 
 // ---------- loading ----------
-// The test register only: the show it opens on gets a packed, half finished night of made up people, sales, pay and
+// The test register only: every show opened on it gets a packed, half finished night of made up people, sales, pay and
 // crew, once per show, so every section is full and has something left to do. Names are invented.
-let practiced = '';
+const practiced = new Set();
 const FAKE_FIRST = 'Juniper Otis Wren Felix Marigold Silas Priya Bodhi Clementine Hugo Sable Theo Ines Rowan Dot Lucian Odette'.split(' ');
 const FAKE_LAST = 'Vale Marlowe Castellan Okonjo Finch Thorne Lark Quill Rue Bellweather Marsh Calloway Pike'.split(' ');
 async function practiceNight(id) {
-  if (!TEST || practiced === id) return;
-  practiced = id;
+  if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
+  practiced.add(id);
   const load = async () => (await api('door/guests', { occurrence_id: id })).guests || [], kind = (all, g) => all.filter((x) => x.grp === g);
   // Several at a time, so a couple hundred people take seconds.
   const each = async (list, fn) => { const q = [...list]; await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) await fn(q.shift()).catch(() => {}); })); };
