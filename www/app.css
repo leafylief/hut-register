@@ -1020,6 +1020,7 @@ html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 .hform{padding:2px 0 12px}.hform .extwo{margin-top:4px}.hform input{min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:inherit;font-size:16px}.hform #hna{flex:2 1 0;width:0}.hform #hnn{flex:3 1 0;width:0}.hform .numpad{margin-top:8px}.hacts{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}.hacts .btn{width:64px;height:64px;min-width:0;border-radius:50%;padding:4px;font-size:13px;flex:none}.hacts .delmark{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin-right:auto}.hacts .delgo{margin-right:auto}
 /* text size, in Settings */
 .tzrow{display:flex;align-items:center;gap:14px;margin:4px 0 14px}html .tzrow .btn{width:60px;height:60px;min-width:0;border-radius:50%;padding:0;font-size:24px;flex:none}.tzrow .btn:disabled{opacity:.35}.tzat{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px}.tzat small{color:var(--muted);font-size:13px}.tzdots{display:flex;gap:7px;align-items:center}.tzdots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--line);box-sizing:border-box}.tzdots i.on{background:var(--green);border-color:var(--green)}
+/* A long role still fits its circle */html .glook .rolechips .chip[data-lw]{font-size:8.4px;letter-spacing:-.2px}
 /* Bigger text on a phone: only the bigger steps of Settings, Text size get this narrow, no phone does at the normal step */
 @media (max-width:318px) and (orientation:portrait){
 .top{gap:8px;padding-left:12px;padding-right:12px}.top .ev img{display:none}.top .ev{font-size:15px}.top .ev small{white-space:nowrap}.top img.rqlogo{width:32px;height:32px}
@@ -1028,6 +1029,8 @@ html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 .fpanel:not(.pastp)>.flycol~h2{font-size:17px}.fpanel:not(.pastp)>.flycol~.frow{gap:6px}.fpanel>.frow .stepper.big{gap:6px}.fpanel:not(.pastp)>.flycol~.frow .fhint{display:none}
 .fpanel:not(.pastp)>.flycol~.pextras{grid-column:1/-1;grid-row:3;margin-top:6px}.fpanel:not(.pastp)>.pextras .cdisc.big{display:flex!important;gap:5px;justify-content:space-between}
 .drow .itile b{font-size:11px;letter-spacing:-.2px}
+.glpage{padding-top:8px}.glpage .stat{gap:8px;margin-bottom:8px}.glpage .stat .salesbtn{max-width:62px;font-size:9px;padding:2px;line-height:1.1}.glpage .stat .salesbtn b{font-size:17px}
+.glbar.four{gap:5px 10px;padding-top:5px;padding-bottom:5px}.glbar.four .btn{width:42px;height:42px;font-size:10.5px}.glbar.four .search{padding-top:7px;padding-bottom:7px}
 }
 /* The same on a phone held sideways */
 @media (orientation:landscape) and (max-height:310px) and (min-width:570px){.fpanel .cdisc.big{flex-wrap:wrap}.fpanel .cdisc.big .chip{flex:none;width:50px!important;height:50px!important;max-width:none}}
