@@ -995,12 +995,12 @@ function inkPen(el, x, y) {
   add(x, y); m.classList.add('live'); penOn = true;
   return {
     to(px, py) { add(px, py); if (!frame) frame = requestAnimationFrame(paint); },
-    // Gives back the line to keep, 'tap' when the finger only wobbled, or nothing when it was not a line (keep is false when the page took the finger to scroll).
+    // Gives back the line to keep, 'tap' when the finger only wobbled, or nothing when it was not a line (keep is false when the page took the finger away, and then only a plainly sideways line counts).
     // A line that misses the name goes with the ready made stroke, so the name is always marked.
     end(keep) {
       cancelAnimationFrame(frame); q = inkPath(raw); m.classList.remove('live'); line.remove(); penOn = false; if (penLate) { penLate = false; setTimeout(render, 0); }
       const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
-      if (!keep || tall > went * 1.5) return ''; if (went < 20) return tall < 14 ? 'tap' : '';
+      if (tall > went * (keep ? 1.5 : 0.6) || (!keep && went < 40)) return ''; if (went < 20) return tall < 14 ? 'tap' : '';
       return inkCap((Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4) ? 'r|' : '') + [Math.round(n.width * 10) + ',' + seed, ...q.map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10))].join(';'));
     },
   };
@@ -1218,14 +1218,16 @@ function wire() {
       if (hold) timer = setTimeout(() => { if (!down) return; down = may = false; at = Date.now(); tap(); hold(el); }, 500); };
     // A mouse draws from the first few pixels. A finger has to set off more sideways than up or down, because up and down scrolls the list (the browser takes those over and cancels).
     el.onpointermove = (e) => { if (!e.isPrimary) return; const dx = e.clientX - x, dy = e.clientY - y;
-      if (!pen && may && draw.ok(el) && (e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 6 : Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 0.8)) { down = may = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} }
-      if (pen) { lastTouch = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pen.to(c.clientX, c.clientY); return; }
+      if (!pen && may && draw.ok(el) && (e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 3 : Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * (Math.abs(dx) > 9 ? 0.8 : 1.2))) { down = may = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} }
+      if (pen) { lastTouch = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of [...all, e]) pen.to(c.clientX, c.clientY); return; }
       if (down && Math.hypot(dx, dy) > 14) { down = false; clearTimeout(timer); } };
     el.onpointercancel = (e) => { down = may = false; clearTimeout(timer); lift(false, e); };
     // A finger starts out held by the words inside the row. When the row takes it over, the words losing it is not the line ending.
     el.onlostpointercapture = (e) => { if (pen && e.target === el) lift(true, e); };
     el.onpointerleave = () => { if (!pen) { down = false; clearTimeout(timer); } };
-    el.onpointerup = (e) => { clearTimeout(timer); may = false; if (pen) { pen.to(e.clientX, e.clientY); return lift(true, e); } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+    el.onpointerup = (e) => { clearTimeout(timer); el.onpointermove(e); may = false; if (pen) { pen.to(e.clientX, e.clientY); return lift(true, e); } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+    // Once a finger is drawing, the page doesn't scroll away under it.
+    el.ontouchmove = (e) => { if (pen && e.cancelable) e.preventDefault(); };
     el.ondragstart = () => false;
     el.onclick = (e) => { if (S.delMode || Date.now() - at < 700) return; tap(); fn(el, e); }; });
   // Payouts: Lief swipes a row left for its delete circle; tapping it takes that person off tonight's payouts.
