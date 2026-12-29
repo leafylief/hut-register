@@ -974,3 +974,10 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline::before{content:"";position:absolute;inset:-9px 0}.sqline>span:first-child::after{content:" ›";color:var(--muted)}.sqline.late>span:first-child{color:var(--bad)}
 .mline.sqcash{color:var(--muted);font-size:14px}.sqwarn{margin:0 0 10px;padding:9px 12px;border:1px solid var(--bad);color:var(--ink);font-size:15px;line-height:1.35}
 .btn.sqpay{width:100%;margin-top:10px}.sheet.sqsheet{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}.sqsheet .sqitems{overflow:auto;min-height:0;margin-top:8px}.sqsheet .sqbad{color:var(--bad)}
+
+/* When nothing answers: said on the PIN pad, or in place of a page that never loaded */
+.pinsay{margin-top:12px}.pinsay p{margin:0 0 10px;font-size:14px;line-height:1.4;color:var(--ink)}
+.nolist{margin:auto;max-width:420px;padding:24px;text-align:center}.nolist h2{margin:0 0 8px}.nolist p{margin:0 0 16px;line-height:1.45;color:var(--muted)}
+.pinsay .btn{width:auto!important;min-width:0;height:auto;min-height:44px;padding:10px 24px!important;display:inline-grid;place-items:center;text-align:center;border-radius:0}
+@media (max-height:760px) and (orientation:portrait){.sheet:has(>.pinsay)>img{height:44px!important}.sheet:has(>.pinsay)>h2{display:none}}
+@media (max-height:600px) and (orientation:portrait){.sheet:has(>.pinsay)>img{display:none}.sheet:has(>.pinsay)>.pinsay~p{display:none}}
