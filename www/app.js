@@ -359,8 +359,9 @@ let inkQ = new Set(), inkGo = 0, inkEyes = null;
 const inkSlice = () => { inkGo = 0; const t0 = performance.now(); for (const m of inkQ) { inkQ.delete(m); if (m.isConnected && m.inkSeen && m.closest('.isin')) { const w = m.lastElementChild.offsetWidth; if (w) inkShow(m, w); } if (performance.now() - t0 > 7) break; } if (inkQ.size) inkGo = requestAnimationFrame(inkSlice); };
 const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice); };
 function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
+function payFit() { for (const t of document.querySelectorAll('.payouts .row.pay .mt')) { t.style.fontSize = ''; const f = parseFloat(getComputedStyle(t).fontSize) || 14; if (t.scrollWidth > t.clientWidth + 1) t.style.fontSize = Math.floor(Math.max(f * .7, f * t.clientWidth / t.scrollWidth) * 10 - 1) / 10 + 'px'; } }
 function inkFit(root = document, again) {
-if (root === document) { barFit(); inkWatch(root); }
+if (root === document) { barFit(); payFit(); inkWatch(root); }
 for (const m of root.querySelectorAll('.mk')) {
 const pal = inkPalette().id, own = m.closest('.cart,.mini-cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
 if (again) delete m.dataset.was; const old = inkOld(m.dataset.ink), key = old ? inkLast[m.dataset.k + '|' + pal + '|' + m.dataset.ink] : m.dataset.k + '|' + pal + '||' + m.dataset.ink, c = !again && inkDone.get(key);
