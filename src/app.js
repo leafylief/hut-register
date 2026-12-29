@@ -95,36 +95,56 @@ const TIPS = {
 // It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
 const PULL = { t: 'Pull down from the top of the page to refresh', foot: 1 };
 const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => !x.l || canBook());
-const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+// What of a thing can be seen right now: its box, cut to every scrolling panel it sits in. Nothing when it is scrolled away or covered.
+function tipSeen(el) {
+  const r = el.getBoundingClientRect(); let l = r.left, t = r.top, R = r.right, b = r.bottom;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); R = Math.min(R, q.right); b = Math.min(b, q.bottom); } }
+  l = Math.max(l, 0); t = Math.max(t, 0); R = Math.min(R, innerWidth); b = Math.min(b, innerHeight);
+  if (R - l < Math.min(24, r.width * 0.6) || b - t < Math.min(24, r.height * 0.6) || !r.width) return null;
+  const on = document.elementFromPoint((l + R) / 2, (t + b) / 2);
+  return on && (el.contains(on) || on.contains(el)) ? { left: l, top: t, right: R, bottom: b, width: R - l, height: b - t } : null;
+}
 // The thing a tip points at: the first one sitting well inside the screen, so the tip has room around it.
-const roomy = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top > 70 && r.bottom < innerHeight - 190; };
-const anchorOf = (x) => { const all = [...document.querySelectorAll(x.s)]; return all.find(roomy) || all.find(vis); };
+const roomy = (r) => r.top > 70 && r.bottom < innerHeight - 190;
+const anchorOf = (x) => { let first = null, n = 0; for (const el of document.querySelectorAll(x.s)) { const r = tipSeen(el); if (r && roomy(r)) return { el, r }; first = first || (r && { el, r }); if (++n > 40) break; } return first; };
+let tipLive = [];
 // Lays each tip next to its button: below, above, right or left, whichever spot is free of the other tips and rings
-// and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show.
+// and stays on screen. A tip whose button isn't on screen right now (nothing paid yet, say) doesn't show, and one with
+// no free spot waits until scrolling makes room for it.
 function placeTips() {
-  document.querySelector('.tiplayer')?.remove();
-  if (!S.tipsOpen || locked) return;
-  const layer = document.createElement('div'); layer.className = 'tiplayer'; document.body.appendChild(layer);
+  document.querySelector('.tiplayer')?.remove(); tipLive = [];
+  if (!S.tipsOpen || locked || document.querySelector('.veil')) return;
+  const layer = document.createElement('div'); layer.className = 'tiplayer';
   const items = [];
-  tipsNow().forEach((x) => { if (x.foot) return layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); const el = anchorOf(x); if (el) items.push({ x, r: el.getBoundingClientRect() }); });
+  const foot = tipsNow().find((x) => x.foot); tipsNow().forEach((x) => { if (x.foot) return; const a = anchorOf(x); if (a) items.push({ x, ...a }); });
+  document.body.appendChild(layer); if (foot) { const x = foot; layer.insertAdjacentHTML('beforeend', `<div class="tipfoot">${esc(x.t)}</div>`); }
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
   // The refresh line sits across the top; nothing else may land on it.
   const ft = layer.querySelector('.tipfoot')?.getBoundingClientRect(); if (ft) taken.push({ l: ft.left - 6, r: ft.right + 6, t: ft.top - 6, b: ft.bottom + 6 });
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
-  for (const { x, r } of items) {
+  for (const { x, el, r } of items) {
     layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
-    const b = layer.lastElementChild, w = b.offsetWidth, h = b.offsetHeight;
+    const b = layer.lastElementChild, ring = b.previousElementSibling, w = b.offsetWidth, h = b.offsetHeight;
     const cx = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), cy = Math.max(top0, Math.min(bot0 - h, r.top + r.height / 2 - h / 2));
     const spots = [[cx, r.bottom + G], [cx, r.top - h - G], [r.right + G, cy], [r.left - w - G, cy]];
     const fits = ([l, t]) => l >= 8 && l + w <= innerWidth - 8 && t >= top0 && t + h <= bot0;
     let pick = spots.find((p) => fits(p) && !hits({ l: p[0], r: p[0] + w, t: p[1], b: p[1] + h }));
     // Nothing free right beside it: step down the screen below it until a free spot turns up.
     if (!pick) for (let t = r.bottom + G; t + h <= bot0 && !pick; t += 12) if (!hits({ l: cx, r: cx + w, t, b: t + h })) pick = [cx, t];
-    pick = pick || spots.find(fits) || [cx, Math.max(top0, Math.min(bot0 - h, r.bottom + G))];
+    if (!pick) { ring.remove(); b.remove(); continue; }
     b.style.left = pick[0] + 'px'; b.style.top = pick[1] + 'px'; taken.push({ l: pick[0] - 4, r: pick[0] + w + 4, t: pick[1] - 4, b: pick[1] + h + 4 });
+    tipLive.push({ el, ring, b, r, x: pick[0], y: pick[1], h, w });
   }
 }
+// While anything scrolls, each tip moves with its button and goes when the button does. Once it stops they are laid out again for what is on screen then.
+let tipRest = 0, tipTick = 0;
+function tipsFollow() {
+  if (!S.tipsOpen) return; clearTimeout(tipRest); tipRest = setTimeout(placeTips, 160);
+  if (!tipTick) tipTick = requestAnimationFrame(() => { tipTick = 0; for (const p of tipLive) { const n = p.el.isConnected && tipSeen(p.el), y = n ? p.y + (p.r.top === n.top ? n.bottom - p.r.bottom : n.top - p.r.top) : 0, x = n ? p.x + n.left - p.r.left : 0, ok = n && y >= 60 && y + p.h <= innerHeight - 56 && x >= 0 && x + p.w <= innerWidth;
+    p.b.style.visibility = p.ring.style.visibility = ok ? '' : 'hidden'; if (ok) { p.b.style.left = x + 'px'; p.b.style.top = y + 'px'; Object.assign(p.ring.style, { left: n.left - 4 + 'px', top: n.top - 4 + 'px', width: n.width + 8 + 'px', height: n.height + 8 + 'px' }); } } });
+}
+document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }); addEventListener('resize', tipsFollow);
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
@@ -233,7 +253,7 @@ function pinPad(host, done) {
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">${TEST ? 'This is just a test version.<br>Type any 4 numbers you want.' : 'Enter your PIN'}</p>
+      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">${TEST ? FAKE.pin || 'Test version' : 'Enter your PIN'}</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}
@@ -245,20 +265,20 @@ function pinPad(host, done) {
       if (k === '⌫') pin = pin.slice(0, -1);
       else if (k === '→') {
         if (!pin) return;
-        // The test register lets any 4 numbers in, and they stay on this screen. The live site never runs with TEST on,
+        // The test register lets any 4 numbers in (or 6, for the master view), and they stay on this screen. The live site never runs with TEST on,
         // and everything the test register does goes to the test server, where PINs are switched off.
-        if (TEST) { if (pin.length === 4) return done(); toast('Any 4 numbers will do', true); pin = ''; return draw(); }
+        if (TEST) { if (pin.length === 4 || pin.length === 6) { testMaster = pin.length === 6; return done(); } toast('Any 4 numbers will do', true); pin = ''; return draw(); }
         try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); return done(); }
         // A wrong PIN shows as a red circle on the pad until the next key; anything else (locked out, offline) is a message.
         catch (e) { if (/^wrong pin$/i.test(e.message)) wrong = true; else toast(e.message, true); pin = ''; }
-      } else if (pin.length < (TEST ? 4 : 10)) pin += k;
+      } else if (pin.length < (TEST ? 6 : 10)) pin += k;
       draw();
     });
   };
   draw();
 }
 function renderLogin() { pinPad($app, boot); }
-let testIn = false; // the test register's PIN screen was passed since the page opened
+let testIn = false, testMaster = false; // the test register's PIN screen was passed since the page opened
 const quickQ = {}; // the last save sent for each name
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
@@ -564,12 +584,11 @@ const VIEWS = {
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
       <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
-        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n">${esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
+        <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n${isTicket(l) ? ' isin' : ''}">${isTicket(l) ? swipe(l.name, { id: l.key, checked_in_at: 1, stroke: '' }) : esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           ${isTicket(l) ? `<div class="q"><b>${l.qty > 1 ? l.qty + ' ×' : ''}</b></div>` : `<div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div>`}<div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
-        
-        <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
+            <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
@@ -618,8 +637,7 @@ const VIEWS = {
     return `<div class="showcols"><div class="page lineup3"><div class="lcol"><div class="hrow"><h2>Artists</h2></div><div class="stages">${stages.length ? stages.map((st) => `<div class="card"><div class="grp">${esc(st)}</div>${sh.lineup.map((s, i) => s.stage === st ? `<button class="set setbtn" data-set="${i}"><span class="t">${esc(s.time_label)}</span><span>${esc(s.dj)}</span><span class="ed">Edit</span></button>` : '').join('')}</div>`).join('') : '<div class="card" style="color:var(--muted)">No artists for this night yet.</div>'}</div>${canBook() ? '<button class="btn main" id="addSet">Add artist</button>' : ''}</div>
       <div class="lcol"><div class="hrow"><h2>Crew</h2></div><div class="card">${crewRoles(sh).map((r) => `<div class="rolerow"><div class="rleft"><span class="rname">${esc(r.role)}</span>${r.people.length ? `<span class="rppl">${r.people.map((n) => `<button class="rwho" data-assignrole="${esc(r.role)}">${esc(firstOf(n))}</button>`).join('')}</span>` : ''}</div><button class="btn o sm" data-assignrole="${esc(r.role)}">Assign</button></div>`).join('')}</div>
         <button class="btn main" id="assignBtn">Add role</button>
-        
-</div>
+    </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
   },
@@ -872,15 +890,15 @@ const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash')
 const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 const inkN = (v) => v.toFixed(1);
-// The area the tip covers along the points. Every piece winds the same way, so a line that doubles back has no holes in it.
+// The area the tip covers along the points. Pieces drawn the other way wind the other way, so going back over a line rubs it
+// out and leaves thin hatching, and going over it again fills it back in. Lief likes that, so keep every line of one name in one path.
 function inkNib(p, h, sl) {
   let d = '';
   for (let i = 1; i < p.length; i++) {
     const [a, b] = p[i - 1], [x, y] = p[i], q = [[a + sl, b - h], [x + sl, y - h], [x - sl, y + h], [a - sl, b + h]];
-    if ((x - a) * h + (y - b) * sl < 0) q.reverse();
-    d += 'M' + q.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+        d += 'M' + q.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
   }
-  return `<path d="${d}"/>`;
+  return d;
 }
 // A worn end: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
 function inkFray(r, x, y, h, sl, dir, max) {
@@ -896,26 +914,29 @@ function inkFray(r, x, y, h, sl, dir, max) {
 function inkReady(k, w, u) {
   const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
   const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, xe = x0 + (x1 - x0) * u;
-  return inkNib(Array.from({ length: 15 }, (_, i) => { const x = x0 + (xe - x0) * i / 14; return [x, at(x)]; }), h, sl) + inkFray(inkRnd(k * 17 + 3), x0, at(x0), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), xe, at(xe), h, sl, 1, mb);
+  return [inkNib(Array.from({ length: 15 }, (_, i) => { const x = x0 + (xe - x0) * i / 14; return [x, at(x)]; }), h, sl), inkFray(inkRnd(k * 17 + 3), x0, at(x0), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), xe, at(xe), h, sl, 1, mb)];
 }
 // A line someone drew, worn at both ends from the first moment. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
 function inkOwn(q, seed) {
-  const a = q[0], b = q[q.length - 1], dir = b[0] >= a[0] ? 1 : -1;
-  return inkNib(q, 7.8, 1.6) + inkFray(inkRnd(seed), a[0], a[1], 7.8, 1.6, -dir, 5) + inkFray(inkRnd(seed + 999), b[0], b[1], 7.8, 1.6, dir, 12);
+  const a = q[0], b = q[q.length - 1], off = (from, l) => (l.find((p) => Math.abs(p[0] - from[0]) > 8) || from)[0], start = off(a, q) >= a[0] ? -1 : 1, stop = b[0] >= off(b, [...q].reverse()) ? 1 : -1;
+  return [inkNib(q, 7.8, 1.6), inkFray(inkRnd(seed), a[0], a[1], 7.8, 1.6, start, 5) + inkFray(inkRnd(seed + 999), b[0], b[1], 7.8, 1.6, stop, 12)];
 }
-// Kept as "width of the name,seed;x,y;x,y..." in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
-const inkRead = (s) => { if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){2,60}$/.test(s || '')) return null; const [[w, seed], ...q] = s.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; };
+const inkDraw = (lines) => `<path d="${lines.map((l) => l[0]).join('')}"/>${lines.map((l) => l[1]).join('')}`;
+// Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
+const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){1,240}$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; }).filter(Boolean);
+const inkAdd = (x, s) => { const l = [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), s].slice(-6); while (l.length > 1 && l.join('|').length > 6000) l.shift(); return l.join('|'); };
 const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((s, u) => s + u[0], 0) / a.length, a.reduce((s, u) => s + u[1], 0) / a.length]; });
 // Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - 400))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); } catch {} };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
 const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>${FAKE.rip.includes(nm) ? '<i class="rip">RIP</i>' : ''}`;
-const inkSet = (m, html) => { m.querySelector('.ink')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
+const inkSet = (m, html) => { m.querySelector('.ink:not(.pen)')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
 // The strokes go in after the page is drawn, because they are cut to the width of each name: all the widths are read first, then all the strokes are written.
+const inkLines = (own, k, w) => (own.length ? own : [{ ready: 1 }]).map((o) => (o.ready ? inkReady(k, w, 1) : inkOwn(o.q.map(([x, y]) => [x * w / o.w, y]), o.seed)));
 function inkFit(root = document, again) {
   const all = [...root.querySelectorAll('.isin .mk')].filter((m) => again || m.dataset.was !== m.dataset.k + m.dataset.ink), w = all.map((m) => m.lastElementChild.offsetWidth);
-  all.forEach((m, i) => { if (!w[i]) return; const own = inkRead(m.dataset.ink); m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, own ? inkOwn(own.q.map(([x, y]) => [x * w[i] / own.w, y]), own.seed) : inkReady(+m.dataset.k, w[i], 1)); });
+  all.forEach((m, i) => { if (!w[i]) return; const own = inkRead(m.dataset.ink); m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, inkDraw(inkLines(own, +m.dataset.k, w[i]))); });
 }
 addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
 // One name was just checked in or out here. A tap sees the ready made stroke run across, worn tip first.
@@ -925,23 +946,22 @@ function inkPut(el, x) {
   if (!on) { delete m.dataset.was; return inkSet(m, ''); }
   if (was || s || matchMedia('(prefers-reduced-motion: reduce)').matches) return inkFit(el);
   const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, t0 = performance.now(); m.dataset.was = m.dataset.k;
-  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkReady(k, w, 1 - (1 - u) * (1 - u))); if (u < 1) requestAnimationFrame(step); };
+  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw([inkReady(k, w, 1 - (1 - u) * (1 - u))])); if (u < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 // Follows one finger once it turns out to be moving sideways. The line stays on the button it started on, so the +1 circles are never marked.
 function inkPen(el, x, y) {
   const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 1e6), raw = []; let q = [], tall = 0;
-  const add = (px, py) => { tall = Math.max(tall, Math.abs(py - y)); raw.push([Math.max(b.left + 8, Math.min(b.right - 12, px)) - n.left, Math.max(-14, Math.min(14, py - mid))]); };
-  const thin = (p, e) => { if (p.length < 3) return p; const [ax, ay] = p[0], [bx, by] = p[p.length - 1], l = Math.hypot(bx - ax, by - ay) || 1; let far = 0, at = 0; for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((by - ay) * (p[i][0] - ax) - (bx - ax) * (p[i][1] - ay)) / l; if (d > far) { far = d; at = i; } } return far <= e ? [p[0], p[p.length - 1]] : [...thin(p.slice(0, at + 1), e).slice(0, -1), ...thin(p.slice(at), e)]; };
+  const add = (px, py) => { tall = Math.max(tall, Math.abs(py - y)); const p = [Math.max(b.left + 8, Math.min(b.right - 12, px)) - n.left, Math.max(-14, Math.min(14, py - mid))], l = raw[raw.length - 1]; if (raw.length < 240 && (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 2.5)) raw.push(p); };
   add(x, y); m.classList.add('live');
+  m.lastElementChild.insertAdjacentHTML('beforebegin', '<svg class="ink pen" aria-hidden="true"></svg>'); const line = m.querySelector('.pen'), under = el.classList.contains('isin') ? inkLines(inkRead(m.dataset.ink), +m.dataset.k, n.width) : [];
   return {
-    to(px, py) { add(px, py); q = inkSmooth(raw); inkSet(m, inkOwn(q, seed)); },
+    to(px, py) { add(px, py); q = inkSmooth(raw); line.innerHTML = inkDraw([...under, inkOwn(q, seed)]); },
     // Only a real line across the name counts: long enough, wider than it is tall, and over a good part of the name. Gives back the line to keep, or nothing.
     end(keep) {
-      m.classList.remove('live'); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
-      if (!keep || !(c - a > 34) || tall > c - a || Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4)) { inkSet(m, ''); delete m.dataset.was; return ''; }
-      let p = q; for (let e = 0.3; e === 0.3 || p.length > 58; e *= 1.5) p = thin(q, e);
-      return [[n.width, seed / 10], ...p].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
+      m.classList.remove('live'); line.remove(); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
+      if (!keep || !(c - a > 34) || tall > c - a || Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4)) return '';
+      return [[n.width, seed / 10], ...q].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
     },
   };
 }
@@ -1016,7 +1036,7 @@ function wire() {
   on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   // On the website only (no pull down with a mouse): the refresh circle lights up, then says Refreshed.
-  on('#webRefresh', async (b) => { b.classList.add('on'); try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
+  on('#webRefresh', async (b) => { b.classList.add('on'); try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
   // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
   // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
@@ -1190,6 +1210,8 @@ function wire() {
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
+  // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines.
+  const over = (x, s, paint, path, body) => { mark(x, inkAdd(x, s)); paint(x); if (S.inkSync) api(path, { ...body, stroke: x.stroke }).catch(() => {}); };
   const guestIn = (g, s) => {
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
     quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${g.name} is in`);
@@ -1201,12 +1223,12 @@ function wire() {
     guestIn(g, '');
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
   // Draw a line across a name to check them in with it. Lief's swipe to the left stays the one that brings up delete.
-  { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && !g.checked_in_at && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) guestIn(g, s); } });
+  { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); }, null,
-  { ok: (b) => { const x = B(b.dataset.bin || b.dataset.bout); return !!x && !x.checked_in_at; }, done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s })); } });
+  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s })); } });
   const cib = async (b, s) => { const out = b.classList.contains('isin'), x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib) || { id: b.dataset.cib }; x.checked_in_at = out ? null : nowIso(); mark(x, s); inkPut(b, x); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }); } catch (e) { toast(e.message, true); } ciLoad(); };
-  fast('[data-cib]', (b) => cib(b, ''), null, { ok: (b) => !b.classList.contains('isin'), done: cib });
+  fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
@@ -2095,17 +2117,25 @@ let hiddenAt = 0;
 async function reloadApp() {
   try { sessionStorage.removeItem('rq_local'); } catch {}
   if (!locked && S.token) await saveP('openUntil', String(Date.now() + 30000)).catch(() => {});
+  try { sessionStorage.setItem('rq_tab', S.tab); } catch {}
   if (NATIVE) location.reload(); else location.replace(location.pathname + '?fresh=' + Date.now());
 }
 // The installed app picks up new screens by itself when it comes back from the background, as long as no sale is under way.
 // In a browser the page reads the version it is running off its own stylesheet, so a saved old copy knows it is old. It
 // starts over once per new version, never in a loop.
-const webV = Number(document.querySelector('link[href*="app.css?v="]')?.href.split('v=')[1]) || 0;
-async function freshCheck() {
-  if (S.cart.length) return;
+const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split('v=')[1]) || 0;
+// A sale is under way when anything is in the cart beyond the one ticket every sale starts with, or when a customer or pop up screen is open.
+const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
+async function freshCheck(asked) {
+  if (NATIVE ? S.cart.length : midSale()) return;
   try {
-    const j = await (await fetch((TEST ? location.origin : S.server) + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (!NATIVE) { if (webV && j?.v > webV && sessionStorage.getItem('rq_tried') !== String(j.v)) { sessionStorage.setItem('rq_tried', j.v); reloadApp(); } return; }
+    // In a browser, what counts is what this very page would load if it was opened now, so the page itself is asked, live and test alike.
+    if (!NATIVE) {
+      const v = Number(((await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text()).match(/\bV = '(\d+)'/) || [])[1]);
+      if (webV && v > webV && !midSale() && (asked || sessionStorage.getItem('rq_tried') !== String(v))) { sessionStorage.setItem('rq_tried', v); await reloadApp(); return true; }
+      return;
+    }
+    const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
     if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
   } catch {}
 }
@@ -2163,7 +2193,12 @@ document.addEventListener('keydown', (e) => {
 // tap somewhere else. It runs after the tapped thing's own handler, so a tap on another button still does its job.
 // While a name's delete circle is up, a tap anywhere else only puts it away: nothing under the finger gets checked in or opened.
 let delSwallow = 0;
+// With tooltips on, a tap closes them and does nothing else, but a drag still scrolls the page under them.
+let tipTap = null;
+const tipEnd = (e) => { if (!tipTap) return; const still = Math.hypot(e.clientX - tipTap[0], e.clientY - tipTap[1]) < 10; tipTap = null; e.stopPropagation(); delSwallow = Date.now() + 400; if (still && e.type === 'pointerup') { S.tipsOpen = false; clearTimeout(swallowDraw); swallowDraw = setTimeout(render, 400); } };
+['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, tipEnd, true));
 document.addEventListener('pointerdown', (e) => {
+  if (S.tipsOpen && !S.delAsk && !S.payDel && !(e.target instanceof Element && e.target.closest('#tipsBtn'))) { tipTap = [e.clientX, e.clientY]; return e.stopPropagation(); }
   if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],#tipsBtn'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
   e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) S.tipsOpen = false; delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
@@ -2226,7 +2261,7 @@ function permissionHelp(e) {
 // crew, once per show, so every section is full and has something left to do. Names are invented.
 const practiced = new Set();
 // The made up people live on the test register's own page, not in here, so the live app never carries them.
-const FAKE = (TEST && window.RQ_NAMES) || { big: [], tix: [], crew: [], rip: [] };
+const FAKE = (TEST && window.RQ_NAMES) || { big: [], tix: [], crew: [], rip: [], pin: '' };
 async function practiceNight(id) {
   if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
   practiced.add(id);
@@ -2296,7 +2331,7 @@ function softList() {
 }
 async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
   if (soft && (g !== quickGen || quickN)) return; // someone was tapped while this was on its way, so it is already out of date; the next one follows
-  S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; if (S.tab === 'list') (soft ? softList : render)(); }
+  S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
 let pullY = null, pullX = 0, pullEl = null;
@@ -2322,7 +2357,7 @@ document.addEventListener('touchend', async () => {
   const away = () => { el.classList.add('rest'); el.style.transform = ''; el.classList.remove('go'); };
   if (!go) return setTimeout(away, 250);
   // All three go out together: is there a newer app (it loads here unless a sale is in the cart), the shows, and this tab.
-  try { await Promise.all([freshCheck(), loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
+  try { if (await freshCheck(true)) return; await Promise.all([loadCatalog(), loadTab()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); }
   setTimeout(away, 200);
 });
 // The app keeps itself current while it sits open. The guest list catches up every 15 seconds (other tablets' check
@@ -2419,10 +2454,13 @@ async function boot() {
   S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
   openOnTab();
   // The test register opens on the PIN screen too, and any 4 numbers go through.
-  if (TEST && !testIn) return pinPad($app, () => { testIn = true; boot(); });
+  if (TEST && !testIn && !(Number(await loadP('openUntil')) > Date.now())) return pinPad($app, () => { testIn = true; boot(); });
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
   // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
   if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
+  if (TEST) S.master = testMaster;
+  // After a refresh the page opens again on the tab it was on.
+  try { const t = sessionStorage.getItem('rq_tab'); sessionStorage.removeItem('rq_tab'); if (t && tabsNow().some(([k]) => k === t)) S.tab = t; } catch {}
   if (!NATIVE) freshCheck();
   if (!S.token) return render();
   if (S.pinOn == null) {
