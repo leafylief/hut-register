@@ -1007,3 +1007,4 @@ html .page.money .dsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex
 @media (max-height:500px){.sheet.exsheet:has(>.numpad){display:grid}}
 @media (max-width:350px){.page.money .drawer .acts4{gap:2px;margin-left:-8px;margin-right:-8px}.page.money .drawer .acts4 .btn{width:62px;height:62px;font-size:10px}}
 .exsheet .row.pay{border-bottom:0}
+html .page.money .rsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex:none;cursor:pointer;color:var(--ink)}.page.money .rsales .tsl.each{padding-left:12px;height:auto;min-height:30px;flex:none}.page.money .rsales .tsl.each>span:first-child{min-width:0;overflow-wrap:anywhere;line-height:1.2}html .page.money .rsales .tsl.each.sqline{min-height:44px;color:var(--ink)}

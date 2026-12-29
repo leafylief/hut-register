@@ -98,7 +98,7 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-exp]', t: 'Tap expenses to add what the show cost' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Expenses is where you add what the show cost' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
@@ -956,11 +956,17 @@ function payRows(m) {
   ];
   return rows.sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.h).join('');
 }
+// Every ticket on the night by how it was paid.
+const ticketRows = () => [...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+// The same tickets as the lines under revenue: online, cash, card at the door, Square with its cash, then anything else.
+function ticketWays() {
+  const by = new Map(), first = ['Online', 'Cash', 'Card at the door', 'Square'];
+  for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; by.set(k, w); }
+  const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.c).sort((a, b) => at(a[0]) - at(b[0]));
+}
 function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
-  const g = S.guests || [], b = S.bookings || [];
-  const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })),
-    ...b.map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+  const g = S.guests || [], rows = ticketRows();
   const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', sq: (r) => r.via === 'square', sqc: (r) => r.via === 'squarecash', door: (r) => !['Cash', 'Online', 'Square', 'Square cash'].includes(payLabel(r.via)) }, q = S.money?.square;
   const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
   const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
@@ -989,9 +995,14 @@ function revTotals(m) {
   const v = m.revenue, line = (label, c, minus, cls = '', note = '') => `<div class="tsl${cls}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></div>`;
   // Payouts: everything set for the show, paid yet or not. An artist with no amount set isn't in it.
   const out = m.owed + m.paid, left = v.left - out - (m.spent || 0);
-  const fee = (label, f) => line(label, f.c, 1, '', f.wait ? `${f.wait} not in yet` : '');
+  // Tickets, drinks, fees, payouts and expenses are one line each and open into what they are made of, one at a time.
+  const row = (k, label, c, rows, note = '', minus = 1) => { const open = S.revOpen === k; return !rows.length ? line(label, c, minus, '', note) : `<button class="tsl dkline" data-rev="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i>${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></button>${open ? rows.join('') : ''}`; };
+  const each = (label, c, note, n) => `<div class="tsl each"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${n ? `<small>${n}</small>` : ''}<b>${money(c)}</b></span></div>`, late = (n) => (n ? `${n} not in yet` : '');
+  const fees = [['Stripe', v.fees.stripe], ['Square', v.fees.square]].filter(([, f]) => f.c || f.wait), sumOf = (k) => fees.reduce((a, [, f]) => a + f[k], 0), who = m.payouts.filter((p) => p.amount_cents || !unsetAmt(p));
+  const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n)), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n));
+  const costs = [...(m.expenses || []).map((x) => each(esc(x.name), x.cents)), '<button class="tsl each sqline" data-exp><span>Add or change</span></button>'];
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Revenue${sum1(v.total ? money(v.total) : 0)}</h2>
-    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('Payouts', out, 1)}<button class="tsl sqline" data-exp><span>Expenses</span><span><b>${m.spent ? '− ' : ''}${money(m.spent || 0)}</b></span></button>${line("The warehouse keeps", Math.abs(left), left < 0, ' key')}</div></div>`;
+    <div class="tslist">${row('tix', 'Ticket sales', v.tickets, ways.length > 1 ? ways : [], '', 0)}${row('bar', 'Drink sales', v.drinks, poured, '', 0)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fees.length ? row('fees', 'Fees', sumOf('c'), fees.length > 1 ? fees.map(([n, f]) => each(n, f.c, late(f.wait))) : [], late(sumOf('wait'))) : ''}${row('pay', 'Payouts', out, who.length > 1 ? who.map((p) => each(esc(p.name), p.amount_cents)) : [])}${row('exp', 'Expenses', m.spent || 0, costs)}${line('The warehouse keeps', Math.abs(left), left < 0, ' key')}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
@@ -1164,7 +1175,7 @@ function inkBarDraw(seed, nw, z, pal, res = Math.max(2, Math.min(4, window.devic
 }
 function inkShow(m, w) {
   const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
-  let c = inkDone.get(key); if (!c || !c.width) c = m.closest('.mini-cart') ? inkBarDraw(+m.dataset.k, nw, z, pal) : inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
+  let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
 }
 // Only names on the screen, or about to be, are drawn: a list of hundreds costs no more than the ones in view.
 let inkQ = new Set(), inkGo = 0, inkEyes = null;
@@ -1447,6 +1458,7 @@ function wire() {
   on('[data-ds]', () => doorSheet(quick));
   on('[data-sq]', () => sqSheet());
   on('[data-exp]', () => expSheet());
+  on('[data-rev]', (b) => { S.revOpen = S.revOpen === b.dataset.rev ? null : b.dataset.rev; render(); });
   on('[data-drow]', (b) => { S.barOpen = S.barOpen === b.dataset.drow ? null : b.dataset.drow; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
@@ -1923,7 +1935,7 @@ let moneyAsk = false;
 async function moneyPoll() {
   const id = S.eventId, open = () => expDraw && document.querySelector('.exsheet'), still = () => S.token && !locked && S.tab === 'money' && S.money && S.eventId === id && !payN && document.visibilityState === 'visible' && (open() || (calm() && !S.payOpen && !S.unpayAsk && !S.payDel && !S.refundAsk));
   if (moneyAsk || !id || over() || !still()) return; moneyAsk = true;
-  try { const m = await api('money/' + id); if (still() && JSON.stringify(m) !== JSON.stringify(S.money)) { S.money = m; loadSales(); render(); expDraw?.(); } } catch {} finally { moneyAsk = false; }
+  try { const m = await api('money/' + id); if (still() && JSON.stringify(m) !== JSON.stringify(S.money)) { S.money = m; loadSales(); await loadGuests(true); render(); expDraw?.(); } } catch {} finally { moneyAsk = false; }
 }
 setInterval(moneyPoll, 30000);
 // Sales taken on Square show here by themselves: the server reads them from Square and this asks every 30 seconds what's new.
