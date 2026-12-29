@@ -1336,7 +1336,7 @@ function wire() {
   // Paid in, with a blank to type anything into: tapping it lights it up right away and it grows with what's typed.
   // Left empty it stays picked, and Pay asks for the word instead of marking it paid in cash.
   { const o = document.querySelector('.pother'), chips = () => document.querySelectorAll('[data-phow]');
-    const fit = () => { o.style.width = Math.max(44, 14 + o.value.length * 8) + 'px'; };
+    const fit = () => { o.style.width = Math.max(44, 16 + o.value.length * 9.6) + 'px'; };
     if (o) { fit();
       const pick = () => { if (!o.value.trim()) S.payHow = ''; o.parentElement.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
       o.addEventListener('focus', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') o.blur(); });

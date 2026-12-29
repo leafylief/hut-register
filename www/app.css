@@ -986,3 +986,5 @@ button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline:
 .row.pay .n b,.row.pay .n{overflow:visible}.row.pay.paid{background:none;padding-left:2px;padding-right:2px}html.dark .row.pay .isin .mk{color:#fff}.row.pay .n small{position:relative;z-index:1}
 /* The review bar: the highlighter over the count, in the look's darker ink so it shows on the bar */
 .main .mini-cart{flex-direction:row;white-space:pre}.mini-cart .mk{padding:0 2px;margin-right:6px}html .mini-cart .isin .mk{color:#fff}
+/* Transactions on phones: the page scrolls and the card is as tall as what's in it, so the list keeps a height of its own */
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px),(orientation:landscape) and (max-height:500px){.page.money .mcol>.salesfind:not(.shut):not(.open) #saleRes{flex:none;max-height:max(50vh,230px);overflow-y:auto}}
