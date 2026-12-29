@@ -18,9 +18,9 @@ function inkBarDraw(seed, nw, z, pal, res = Math.max(2, Math.min(4, window.devic
     const y = mid(e.x);
     if (e.ink) { g.save(); g.globalCompositeOperation = 'source-atop'; g.transform(1, 0, -sl / h, 1, sl / h * y, 0); const w = 3 + 5 * e.ink, s = g.createLinearGradient(e.x + e.d * 2.5, 0, e.x - e.d * w, 0); s.addColorStop(0, `rgba(${dark},${e.ink})`); s.addColorStop(.45, `rgba(${dark},${e.ink * .55})`); s.addColorStop(1, `rgba(${dark},0)`); g.fillStyle = s; g.fillRect(e.x - 14, y - h - 4, 28, 2 * h + 8); g.restore(); }
     // Dry streaks: a few places where the tip ran short of ink. Each is a small bundle of hairs thinner than a pixel, faint, open at the edge and gone further in.
-    const V = VAR, n = V === 'D' ? 0 : 2 + (R() < .5 ? 1 : 0); let v = -.66 + R() * .3;
-    for (let i = 0; i < n; i++, v += (1.35 / n) * (.7 + R() * .6)) { if (v > .84) break; const hairs = V === 'A' ? 1 : 3 + Math.floor(R() * 3), deep = 8 + R() * 14, dry = V === 'A' ? .5 : .28 + R() * .3;
-      for (let k = 0; k < hairs; k++) { const vv = v + (k - hairs / 2) * (V === 'C' ? 1.15 : .85) / h, len = deep * (.35 + R() * .65), t = (V === 'A' ? .45 : .22) + R() * .3, x = e.at(vv), yy = y + vv * h, tilt = (R() - .5) * .8, s = g.createLinearGradient(x + e.d, 0, x - e.d * len, 0); s.addColorStop(0, `rgba(0,0,0,${dry + R() * .25})`); s.addColorStop(.5, `rgba(0,0,0,${dry * .6})`); s.addColorStop(1, 'rgba(0,0,0,0)');
+    const n = 2 + (R() < .5 ? 1 : 0); let v = -.66 + R() * .3;
+    for (let i = 0; i < n; i++, v += (1.35 / n) * (.7 + R() * .6)) { if (v > .84) break; const hairs = 2 + Math.floor(R() * 3), deep = 7 + R() * 14, dry = .2 + R() * .26;
+      for (let k = 0; k < hairs; k++) { const vv = v + (k - hairs / 2) * .95 / h, len = deep * (.35 + R() * .65), t = .22 + R() * .26, x = e.at(vv), yy = y + vv * h, tilt = (R() - .5) * .8, s = g.createLinearGradient(x + e.d, 0, x - e.d * len, 0); s.addColorStop(0, `rgba(0,0,0,${dry + R() * .2})`); s.addColorStop(.5, `rgba(0,0,0,${dry * .6})`); s.addColorStop(1, 'rgba(0,0,0,0)');
         g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = s; g.beginPath(); g.moveTo(x + e.d * 3, yy - t); g.quadraticCurveTo(x - e.d * len * .5, yy - t * .8 + tilt * .5, x - e.d * len, yy + tilt); g.quadraticCurveTo(x - e.d * len * .5, yy + t * .8 + tilt * .5, x + e.d * 3, yy + t); g.closePath(); g.fill(); g.restore(); } }
   }
   return c;
