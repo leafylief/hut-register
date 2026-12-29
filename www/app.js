@@ -662,8 +662,8 @@ const dsSync = () => { const l = document.querySelector('.dsline'); if (l) { con
 function doorSheet(quick) {
   let open = null, last = ''; const v = ae(`<div class="dshead"><h2>Door sales</h2><p class="sub"></p></div><div class="dslist"></div><div class="acts"><button class="btn main" data-x>Done</button></div>`, (w, close) => { w.querySelector('[data-x]').onclick = close; });
   v.querySelector('.sheet').classList.add('dssheet'); const box = v.querySelector('.dslist');
-  dsDraw = () => {
-    if (!v.isConnected) return void (dsDraw = null);
+  const draw = dsDraw = () => {
+    if (!v.isConnected) { if (dsDraw === draw) dsDraw = null; return; }
     const by = new Map(); for (const b of a.bookings) if (b.sale) by.set(b.sale, [...(by.get(b.sale) || []), b]);
     const h = [...by].sort((x, z) => String(z[1][0].created_at).localeCompare(String(x[1][0].created_at))).map(([id, of]) => { const n = of.filter((b) => b.checked_in_at).length, all = of.length, word = all === 1 ? (n ? 'in' : 'not in') : n === all ? `${n} in` : `${n} of ${all} in`;
       return `<div class="row dsrow"><div class="n"><b>${y(se(of[0].created_at, { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</b><small><span class="via v-${y(viaOf(of[0]))}">${Re(viaOf(of[0]))}</span> ${F(of.reduce((c, b) => c + (b.amount_cents || 0), 0))} · ${all} ticket${all > 1 ? 's' : ''}</small></div>${open === id ? `<span class="dsedit"><button class="btn o" data-dsm="${id}" aria-label="One out" ${n ? '' : 'disabled'}>−</button><b>${word}</b><button class="btn o" data-dsp="${id}" aria-label="One in" ${n < all ? '' : 'disabled'}>+</button></span>` : `<span class="dsin">${word}</span><button class="btn o sm" data-dse="${id}">Change</button>`}</div>`; }).join('') || '<p class="sub">No door sales yet.</p>';
@@ -671,10 +671,10 @@ function doorSheet(quick) {
   };
   let at = 0;
   box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.dse) { open = d.dse; at = Date.now(); Q(); return dsDraw(); } const id = d.dsm || d.dsp; if (!id || Date.now() - at < 450) return; Q(); // a double press on Change doesn't reach the −
+    if (d.dse) { open = d.dse; at = Date.now(); Q(); return draw(); } const id = d.dsm || d.dsp; if (!id || Date.now() - at < 450) return; Q(); // a double press on Change doesn't reach the −
     const of = a.bookings.filter((x) => x.sale === id), x = d.dsm ? of.filter((o) => o.checked_in_at).pop() : of.find((o) => !o.checked_in_at); if (!x) return;
     quick(x, () => {}, () => { x.checked_in_at = d.dsm ? null : new Date().toISOString(); }, () => O(d.dsm ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `One door sale is ${d.dsm ? 'out' : 'in'}`); };
-  dsDraw();
+  draw();
 }
 function tapCounts() {
   const put = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; }, here = (a) => a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0);
