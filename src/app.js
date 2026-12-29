@@ -1148,9 +1148,9 @@ const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 1e6}"
 const inkZ = (t) => (parseFloat(getComputedStyle(t).fontSize) || 17) / 17 * (t.closest('.mini-cart') ? 1.35 : 1);
 // The review words are one and a half times a name. Only a line too long for the phone gets smaller, and both ends of the stroke stay on the screen.
 function barFit() { const b = document.querySelector('.mini-cart'), t = b?.querySelector('.mt'), m = t?.parentElement; if (!t || !b.clientWidth) return; t.style.fontSize = ''; const f = parseFloat(getComputedStyle(t).fontSize) || 26; t.style.fontSize = Math.floor(Math.min(f, b.clientWidth / (t.offsetWidth / f + 3.1)) * 10) / 10 + 'px'; const nw = Math.round(t.offsetWidth / inkZ(t) * 2); m.dataset.ink = `t${inkW(IO + nw + 46)},${+m.dataset.k},${nw}`; }
-const inkSit = (c, z) => { c.style.cssText = `left:${(c.x0 - IO) / 2 * z}px;margin-top:${-25 * z}px;width:${(c.wide || c.width) / 2 * z}px;height:${50 * z}px`; };
+const inkSit = (c, z, at = '') => { c.style.cssText = `${at}left:${(c.x0 - IO) / 2 * z}px;margin-top:${-25 * z}px;width:${(c.wide || c.width) / 2 * z}px;height:${50 * z}px`; };
 const inkDone = new Map(); // finished drawings by name and line, newest last, so a redraw of the page puts them straight back
-function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z); m.prepend(c); } }
+function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z, 'position:absolute;top:50%;right:auto;bottom:auto;'); m.style.position = 'relative'; m.prepend(c); } }
 const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (inkDone.size > 160) { const [k, o] = inkDone.entries().next().value; if (!o.isConnected) { inkDone.delete(k); o.width = 0; } else { inkDone.delete(k); inkDone.set(k, o); } } };
 const inkLast = {}; // the last drawing of a mark that takes its shape from the name's width, so a redraw of the page finds it again
 const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
@@ -2631,17 +2631,29 @@ const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split(
 // Only the ticket every sale starts with is in the cart, and nobody has touched it.
 const untouched = () => S.cart.length === 1 && !!S.cart[0].auto && S.cart[0].qty === 1 && !S.customer && !S.discount;
 const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
+// The push writes its number (RQ_V) and the stylesheet into this file, so code and looks always belong together. A page opened in the seconds a
+// push takes to spread can still be handed the version before under the new number. Nothing starts over for a version until its code is really out,
+// and code that finds itself older than the page asked for keeps asking for the right one until it is.
+const codeV = typeof RQ_V === 'number' ? RQ_V : 0, pageV = () => webV || window.__remote || 0;
+async function codeOut(v) {
+  const src = document.querySelector('script[src*=".js?v="]')?.src; if (!src || !codeV) return true;
+  try { return Number((await (await fetch(src.replace(/v=\d+/, 'v=' + v), { cache: 'reload' })).text()).match(/^const RQ_V=(\d+)/)?.[1]) >= v; } catch { return false; }
+}
+async function lateCode() {
+  if (!codeV || codeV >= pageV()) return;
+  if (!midSale() && await codeOut(pageV()) && !midSale()) return reloadApp(); setTimeout(lateCode, 10000);
+}
 async function freshCheck(asked) {
   if (midSale()) return;
   try {
     // In a browser, what counts is what this very page would load if it was opened now, so the page itself is asked, live and test alike.
     if (!NATIVE) {
       const v = Number(((await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text()).match(/\bV = '(\d+)'/) || [])[1]);
-      if (webV && v > webV && !midSale() && (asked || sessionStorage.getItem('rq_tried') !== String(v))) { sessionStorage.setItem('rq_tried', v); await reloadApp(); return true; }
+      if (webV && v > webV && !midSale() && (asked || sessionStorage.getItem('rq_tried') !== String(v)) && await codeOut(v) && !midSale()) { sessionStorage.setItem('rq_tried', v); await reloadApp(); return true; }
       return;
     }
     const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !midSale()) { await reloadApp(); return true; }
+    if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !midSale() && await codeOut(j.v) && !midSale()) { await reloadApp(); return true; }
   } catch {}
 }
 // Number pad. Any field that takes a number (an amount, a count, a phone number) is marked data-num and never brings
@@ -3045,7 +3057,7 @@ async function boot() {
   if (TEST) S.master = testMaster;
   // After a refresh the page opens again on the tab it was on.
   try { const t = sessionStorage.getItem('rq_tab'); sessionStorage.removeItem('rq_tab'); if (t && tabsNow().some(([k]) => k === t)) S.tab = t; } catch {}
-  if (!NATIVE) freshCheck();
+  if (!NATIVE) freshCheck(); lateCode();
   if (!S.token) { clearTimeout(slow); return quiet ? pinPad($app, boot, quiet) : render(); }
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
