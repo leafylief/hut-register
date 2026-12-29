@@ -13,7 +13,7 @@ async function run(size){
   let until; [w,D,until]=await boot(f);
   const server=async()=>{const [u,op]=w.ASK;return (await w.REAL(u,op)).json()};
   const row=(id,d=D)=>d().querySelector(`.tapin[data-gin="${id}"],.tapin[data-gundo="${id}"],.tapin[data-bin="${id}"],.tapin[data-bout="${id}"]`);
-  const pe=(e,t,x,y)=>{const r=e.getBoundingClientRect();e.dispatchEvent(new w.PointerEvent(t,{bubbles:true,cancelable:true,pointerId:5,pointerType:'touch',isPrimary:true,clientX:r.left+x,clientY:r.top+y}))};
+  const pe=(e,t,x,y)=>{const r=e.getBoundingClientRect(),mt=e.querySelector?.('.mt');if(t==='pointerdown')e.swap=!!mt;if(e.swap&&e.querySelector('.pen')){e.swap=false;mt.dispatchEvent(new w.PointerEvent('lostpointercapture',{bubbles:true,pointerId:5,pointerType:'touch',isPrimary:true}))}e.dispatchEvent(new w.PointerEvent(t,{bubbles:true,cancelable:true,pointerId:5,pointerType:'touch',isPrimary:true,clientX:r.left+x,clientY:r.top+y}))};
   const tap=(e)=>{pe(e,'pointerdown',24,12);pe(e,'pointerup',24,12);e.click()};
   const draw=async(e,pts)=>{pe(e,'pointerdown',...pts[0]);for(let j=1;j<pts.length;j++)for(let i=1;i<=14;i++){const t=i/14;pe(e,'pointermove',pts[j-1][0]+(pts[j][0]-pts[j-1][0])*t,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*t);await wait(3)}pe(e,'pointerup',...pts.at(-1));e.click()};
   const door=()=>+D().querySelector('[data-glv="in"] b').textContent;
