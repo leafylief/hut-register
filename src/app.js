@@ -780,7 +780,8 @@ function wireSales() {
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
       // A PIN again before any money goes back: the person's own, or the master.
-      const pin = await askPin('Your PIN to refund'); if (pin == null) return;
+      if (box.busy) return; box.busy = true; const pin = await askPin('Your PIN to refund'); box.busy = false; if (pin == null) return;
+      if (TEST && !/^(\d{4}|\d{6})$/.test(pin)) return toast('Wrong PIN. Nothing was refunded.', true); // the test takes any 4 or 6 numbers
       b.disabled = true;
       try { const r = await api('refund', { order_id: b.dataset.refgo, pin }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
       catch (err) { toast(err.message, true); }
@@ -2326,7 +2327,8 @@ document.addEventListener('click', (e) => {
   let ch = false;
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
-  if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
+  // The refund button has already been swapped for the question by now, so go by where the tap landed, not by what is still on the page.
+  if (S.refundAsk && !e.composedPath().some((n) => n.id === 'saleRes')) { S.refundAsk = null; ch = true; }
   if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
   if (S.roleAdd && !t.closest('#roleAdd,.rolein')) { S.roleAdd = false; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
