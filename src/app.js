@@ -98,7 +98,7 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
@@ -650,7 +650,7 @@ const VIEWS = {
             <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
-      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><canvas aria-hidden="true" data-k="${barMark(t.count)}"></canvas><span>${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</span></button>` : ''}`;
+      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><b class="isin"><span class="mk" data-k="${barMark(t.count)}" data-ink=""><span class="mt">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</span></span></b></button>` : ''}`;
   },
 
   list() {
@@ -787,6 +787,8 @@ function webSays(r) {
   const n = r.ids.length, l = (S.bookings || []).filter((b) => r.ids.includes(b.id)), i = l.length ? l.filter((b) => b.checked_in_at).length : r.in;
   return { n: n === 1 ? '1 ticket' : n + ' tickets', in: !i ? '' : n === 1 ? 'Already in.' : i === n ? `All ${n} are already in.` : `${i} of the ${n} ${i === 1 ? 'is' : 'are'} already in.` };
 }
+// The refund question comes into view inside the list itself. The page around it stays where it is.
+function refSee(box) { const r = box.querySelector('.refrow:has(.refq)')?.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r) box.scrollTop += r.bottom > b.bottom ? Math.min(r.bottom - b.bottom, r.top - b.top) : r.top < b.top ? r.top - b.top : 0; }
 // Whose sale it is and how much goes back, for the PIN pad.
 const refSays = (r) => { const w = r.web && webSays(r); return esc([r.name, w && w.n, money(r.web ? r.back : r.total_cents) + (r.method === 'cash' ? ' in cash' : ' to the card')].filter(Boolean).join(' · ')) + (w && w.in ? `<br><b>${w.in}</b>` : ''); };
 function saleRows() {
@@ -858,7 +860,7 @@ function wireSales() {
   if (box) box.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return; tap();
     if (b.dataset.sqoff) { const id = b.dataset.sqoff; if (S.refundAsk !== id) { S.refundAsk = id; box.innerHTML = saleRows(); return; } b.disabled = true; S.refundAsk = null; try { await api('square/unmanual', { order_id: id }); } catch (err) { toast(err.message, true); } await loadSales(); await loadGuests(true).catch(() => {}); const sh = S.eventId, m = await api('money/' + sh).catch(() => null); if (m && S.eventId === sh && S.tab === 'money') { S.money = m; render(); } return; }
-    if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); box.querySelector('.refrow:has(.refq)')?.scrollIntoView?.({ block: 'nearest' }); }
+    if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); refSee(box); }
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
       // A PIN again before any money goes back: the person's own, or the master.
@@ -962,21 +964,30 @@ function ticketTotals() {
   // One plain line per count, like the drawer: label on the left, how many and how much on the right.
   const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${q && (q.on || q.items.length) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}` : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
+    <div class="tslist">${box('Cash', sum('cash'))}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${q && (q.on || q.items.length) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}` : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
 }
 // Drinks sold at the show, on the register and on Square: how they were paid, the total, then every drink with the most sold first.
+// All the night's tips sit here on a line of their own, ticket sales' tips too. They are in no total.
 const tsLine = (label, o, cls = '') => `<div class="tsl${cls}"><span>${esc(label)}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
 function drinkTotals(m) {
   const v = m.revenue, b = v.bar, n = b.cash.n + b.card.n + b.square.n;
+  // A way of paying (or all of them) opens into the drinks sold that way, right under it. One is open at a time.
+  const row = (k, label, o) => {
+    const open = S.barOpen === k, l = o.n && b.items[0]?.way ? (k === 'all' ? b.items : b.items.map((x) => ({ name: x.name, ...x.way[k] })).filter((x) => x.n || x.c).sort((x, y) => y.n - x.n || y.c - x.c)) : [], cls = k === 'all' ? ' key' : '';
+    if (!l.length) return tsLine(label, o, cls);
+    return `<button class="tsl drow${cls}" data-drow="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i></span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>${open ? l.map((x) => tsLine(x.name, x, ' each')).join('') : ''}`;
+  };
   return `<div class="card tsales dsales${shut('dsales')}"><h2 data-fold="dsales">Drink sales${sum1(n ? n + (n === 1 ? ' drink' : ' drinks') + ' · ' + money(v.drinks) : 0)}</h2>
-    <div class="tslist">${tsLine('Cash', b.cash)}${tsLine('Card', b.card)}${m.square?.on || b.square.n ? tsLine('Square', b.square) : ''}${tsLine('All drink sales', { n, c: v.drinks }, ' key')}${b.items.map((x) => tsLine(x.name, x, ' each')).join('')}</div></div>`;
+    <div class="tslist">${row('cash', 'Cash', b.cash)}${row('card', 'Card', b.card)}${m.square?.on || b.square.n ? row('square', 'Square', b.square) : ''}${row('all', 'All drink sales', { n, c: v.drinks })}${tsLine('Tips', v.tips || { n: 0, c: 0 })}</div></div>`;
 }
-// What the night took in, then the tax and the card fees out of it. Every line is worked out by the server and adds up to the cent.
+// What the night took in, then the tax, the card fees and the payouts out of it. It adds up to the cent.
 function revTotals(m) {
   const v = m.revenue, line = (label, c, minus, cls = '', note = '') => `<div class="tsl${cls}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></div>`;
+  // Payouts: everything set for the show, paid yet or not. An artist with no amount set isn't in it.
+  const out = m.owed + m.paid, left = v.left - out;
   const fee = (label, f) => line(label, f.c, 1, '', f.wait ? `${f.wait} not in yet` : '');
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Total revenue${sum1(v.total ? money(v.total) : 0)}</h2>
-    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Total revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('After tax and fees', v.left, 0, ' key')}</div></div>`;
+    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Total revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('Payouts', out, 1)}${line("What's left", Math.abs(left), left < 0, ' key')}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
@@ -1105,20 +1116,6 @@ function inkFlat(strokes, pal) {
 function inkPress(cs, strokes, W) {
   const xs = strokes.flatMap((s) => s.pts.map((p) => p[0])), x0 = Math.max(0, Math.min(...xs) - 34), x1 = Math.min(W, Math.max(...xs) + 34), c = inkCanvas(Math.max(1, x1 - x0)); for (const l of cs.slice(0, 3)) c.drawImage(l.canvas, -x0, 0); c.canvas.className = 'ink'; c.canvas.x0 = x0; c.canvas.setAttribute('aria-hidden', 'true'); return c.canvas;
 }
-// The review bar is one stroke of the same marker from edge to edge, drawn at the bar's own size so it stays sharp. b is its button.
-function inkBand(b) {
-  const c = b.firstElementChild, w = b.offsetWidth, h = b.offsetHeight, v = getComputedStyle(b).getPropertyValue('--green').trim(); if (!w || !h) return;
-  const t = inkCanvas(1); t.canvas.height = 1; t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, l] = t.getImageData(0, 0, 1, 1).data, rgb = [r, g, l], sd = +c.dataset.k;
-  const pal = { rgb, COL: `rgb(${rgb})`, coat: (k) => `rgb(${rgb.map((n) => Math.round(n * (n / 255) ** (k * .65)))})` }, R = inkRnd(sd * 31 + 5), m = Ink(8, IH, null, null, sd, pal);
-  const HB = 15.6, k = (h - 7) / 2 / HB, W = w / k, H = h / k, px = Math.min(3, devicePixelRatio || 1), out = 12 / k, d = R() < .5 ? -1 : 1, x = c.getContext('2d'); // k: how many pixels one of the marker's units is here
-  c.width = Math.round((w + 24) * px); c.height = Math.round((h + 16) * px); x.scale(px * k, px * k); x.translate(out, 8 / k);
-  const tilt = (R() < .5 ? -1 : 1) * (1 + R() * 2.4), bow = (R() - .5) * 5, mid = (X) => H / 2 + tilt * (2 * X / W - 1) + bow * (4 * (X / W) * (1 - X / W) - .5), yL = mid(0), yR = mid(W), edge = (s, e) => Array.from({ length: 41 }, (_, i) => { const X = 6 + (W - 12) * i / 40; return [X - s * 3.2, mid(X) + s * (HB + (m.nz(X / 34 + e, 9) - .5) * 2.2 + (m.nz(X / 95 + e, 21) - .5) * 5)]; });
-  // A worn end: teeth of different lengths, the longest just past the edge of the bar.
-  const end = (s, y, far) => { const cut = inkCuts(R), P = [], lean = R() * 7.5 - 1; let q = far * (.4 + R() * .4); for (let i = 1; i < cut.length; i++) { q = Math.max(0, Math.min(far, q + (R() - .5) * far * 1.3)); for (const j of [i - 1, i]) P.push([(s < 0 ? 0 : W) + s * (q - far * .5 + (j - i + .5) * .6) - lean * cut[j], y + HB * cut[j]]); } return P; };
-  const A = end(-1, yL, d < 0 ? 12 : 7), B = end(1, yR, d < 0 ? 7 : 12);
-  x.beginPath(); for (const p of [...edge(-1, R() * 90), ...B, ...edge(1, R() * 90).reverse(), ...A.slice().reverse()]) x.lineTo(...p); x.closePath(); x.fillStyle = pal.COL; x.fill();
-  const [stop, go] = d < 0 ? [A, B] : [B, A]; m.heap(x, stop, d < 0 ? yL : yR, d, .2 + R() * .12, sd + 5, W); m.heap(x, go, d < 0 ? yR : yL, -d, .03, sd, 4);
-}
 // Drawings are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; if (S.inkSync) return; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
@@ -1143,9 +1140,9 @@ const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice);
 function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
 // After the page is drawn, or its marks have changed: drawings already made go straight back in, the rest follow as they come into view.
 function inkFit(root = document, again) {
-  if (root === document) { inkWatch(root); const b = document.querySelector('.mini-cart'); if (b) inkBand(b); }
+  if (root === document) inkWatch(root);
   for (const m of root.querySelectorAll('.mk')) {
-    const pal = inkPalette().id, own = m.closest('.cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
+    const pal = inkPalette().id, own = m.closest('.cart,.mini-cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
     if (again) delete m.dataset.was; const old = inkOld(m.dataset.ink), key = old ? inkLast[m.dataset.k + '|' + pal + '|' + m.dataset.ink] : m.dataset.k + '|' + pal + '||' + m.dataset.ink, c = !again && inkDone.get(key);
     if (c?.width && !m.querySelector('.ink:not(.pen)')) { if (old) { m.dataset.was = key; inkSet(m, c, inkZ(m.lastElementChild)); } else inkShow(m, 1); } else if (m.inkSeen && (root !== document || again || own)) inkWant(m);
   }
@@ -1416,6 +1413,7 @@ function wire() {
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-ds]', () => doorSheet(quick));
   on('[data-sq]', () => sqSheet());
+  on('[data-drow]', (b) => { S.barOpen = S.barOpen === b.dataset.drow ? null : b.dataset.drow; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
