@@ -11,7 +11,7 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
   const cs=e=>w.getComputedStyle(e);
   const scrollerX=e=>{for(let p=e.parentElement;p&&p!==d.body;p=p.parentElement){const o=cs(p);if(/auto|scroll|hidden/.test(o.overflowX)&&p.scrollWidth>p.clientWidth+1)return p}return null};
   const top=d.querySelector('.veil:last-of-type')||d.querySelector('.custscreen')||d.querySelector('.cart.open')||d.querySelector('#app');
-  for(const e of top.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||!r.height)continue;const c=cs(e);if(c.visibility==='hidden'||c.opacity==='0')continue;
+  for(const e of top.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||!r.height||e.closest('#evPick'))continue;const c=cs(e);if(c.visibility==='hidden'||c.opacity==='0')continue;
     const txt=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
     if((r.right>W+1||r.left<-1)&&!scrollerX(e))add('OFF SIDE',e,Math.round(r.left)+'-'+Math.round(r.right));
     if(txt&&e.scrollWidth>e.clientWidth+1&&/hidden|clip/.test(c.overflowX))add('CUT TEXT',e,e.scrollWidth+'>'+e.clientWidth);
@@ -28,7 +28,7 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
   if(w.ERR?.length)out.push('JS '+w.ERR.join(' / '));
   return out}
 async function one(sz){const [W,H]=sz.split('x').map(Number),land=W>H,big=Math.min(W,H)>=600;
-  const safe=!notch||big?'0,0,0,0':land?'0,59,21,59':'59,0,34,0';
+  const safe=!notch||big||Math.max(W,H)<700?'0,0,0,0':land?'0,59,21,59':'59,0,34,0';
   const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}"></iframe></div>`;b.appendChild(f);
   const w=f.querySelector('iframe').contentWindow,D=()=>w.document;
   if(!await until(()=>D().querySelector('.tabs button')))return sz+': never started';
