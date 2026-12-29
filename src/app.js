@@ -98,7 +98,7 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-exp]', t: 'Tap expenses to add what the show cost' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
@@ -885,7 +885,7 @@ const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x
 // so it can't be tapped until then.
 // A name that has just been marked paid gets its stroke drawn across, like someone checked in. It is only a mark: the shape comes
 // from the name and the moment it was paid, so it is the same everywhere until it's unpaid.
-// A name is highlighted once it's paid, and as soon as it's put down for an outvoice; that stroke stays the same when the outvoice is paid.
+// A name is highlighted once it's paid, and as soon as it's put down for Square; that stroke stays the same once it's paid there.
 const payInked = (p) => p.paid_at || p.method === 'square';
 const payMark = (p) => p.name + (p.method === 'square' ? p.id : p.paid_at);
 let payHold = 0; // the server's list waits for a stroke that is still running
@@ -945,9 +945,9 @@ function payRows(m) {
   // Lief swiped this row left: a red delete circle stands in for its $ and pay circles until it's tapped or she taps away.
   const del = (key) => `<button class="btn delgo" data-pdel="${key}">Delete</button>`;
   const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : amtLabel(p)}</button>
-          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
+          ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Square</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
-    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${payInked(p) ? 'paid' : ''}" data-pdk="${p.id}"><div class="n${payInked(p) ? ' isin' : ''}"><b>${payInked(p) ? swipe(p.name, { id: payMark(p), checked_in_at: 1, stroke: '' }) : esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${payInked(p) ? 'paid' : ''}" data-pdk="${p.id}"><div class="n${payInked(p) ? ' isin' : ''}"><b>${payInked(p) ? swipe(p.name, { id: payMark(p), checked_in_at: 1, stroke: '' }) : esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · ACH payment pending' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           ${S.payDel === p.id ? del(p.id) : payBtns(p)}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
     // A role nobody is on yet (open) shows as the role; tapping its name picks who.
     ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"${x.open ? '' : ` data-pdk="s:${i}"`}><div class="n"${x.open ? ` data-vopen="${i}"` : ''}><b>${esc(roleName(x.open ? x.role : x.name))}</b><small>${x.open ? 'unassigned' : esc(roleName(x.role))}</small></div>${S.payDel === 's:' + i ? del('s:' + i) : `<button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button>`}</div>` })),
@@ -986,10 +986,10 @@ function drinkTotals(m) {
 function revTotals(m) {
   const v = m.revenue, line = (label, c, minus, cls = '', note = '') => `<div class="tsl${cls}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></div>`;
   // Payouts: everything set for the show, paid yet or not. An artist with no amount set isn't in it.
-  const out = m.owed + m.paid, left = v.left - out;
+  const out = m.owed + m.paid, left = v.left - out - (m.spent || 0);
   const fee = (label, f) => line(label, f.c, 1, '', f.wait ? `${f.wait} not in yet` : '');
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Total revenue${sum1(v.total ? money(v.total) : 0)}</h2>
-    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Total revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('Payouts', out, 1)}${line("What's left", Math.abs(left), left < 0, ' key')}</div></div>`;
+    <div class="tslist">${line('Ticket sales', v.tickets)}${line('Drink sales', v.drinks)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Total revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fee('Stripe fees', v.fees.stripe)}${m.square?.on || v.fees.square.n ? fee('Square fees', v.fees.square) : ''}${line('Payouts', out, 1)}<button class="tsl sqline" data-exp><span>Expenses</span><span><b>${m.spent ? '− ' : ''}${money(m.spent || 0)}</b></span></button>${line("What's left", Math.abs(left), left < 0, ' key')}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
@@ -1367,28 +1367,28 @@ function wire() {
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
   on('[data-psq]', (b) => { const at = new Date().toISOString(); paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = at; }); });
-  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
-  // The typed method: tapping it lights it up right away, it grows with what's typed (10 letters at most), and leaving
+  on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Square' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
+  // The typed method: tapping it lights it up right away, it grows with what's typed (40 letters at most), onto more lines once the row is full, and leaving
   // it empty hands the highlight back to cash.
   { const o = document.querySelector('.pother'), chips = () => document.querySelectorAll('[data-phow]');
-    const fit = () => { o.style.width = Math.max(70, 26 + o.value.length * 9) + 'px'; };
+    const fit = () => { o.style.width = '70px'; o.style.height = '0'; o.style.padding = '0 6px'; const w = Math.min(o.parentElement.parentElement.clientWidth - 28, Math.max(70, 28 + Math.ceil([...o.value].length * 8.6))); o.style.width = (o.value ? w : 70) + 'px'; const t = o.value ? o.scrollHeight : 18, h = Math.max(70, t + 24); o.style.height = h + 'px'; o.style.paddingTop = o.style.paddingBottom = (h - t) / 2 - 1 + 'px'; };
     if (o) { fit();
       const pick = () => { o.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
-      o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') o.blur(); });
-      o.addEventListener('input', () => { S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase() || 'cash'; pick(); fit(); });
+      o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); document.querySelector('.paydrawer [data-pgo]')?.click(); } });
+      o.addEventListener('input', () => { if (/\n/.test(o.value)) o.value = o.value.replace(/\s*\n\s*/g, ' '); S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase() || 'cash'; pick(); fit(); });
       o.addEventListener('blur', () => { if (o.value.trim()) return; o.classList.remove('on'); S.payHow = 'cash'; chips().forEach((x) => x.classList.toggle('on', x.dataset.phow === 'cash')); }); } }
-  // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Outvoice can't be
-  // paid at the door, so picking it puts the payout on the outvoice list instead.
+  // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Square can't be
+  // paid at the door, so picking it puts the payout on the to send list instead.
   on('[data-pgo]', async () => {
     if (S.payOpen === 'all') {
-      // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
+      // A Square payout with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
       if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) { const u = S.money.payouts.concat(S.money.suggest).find((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents); return nudge(document.querySelector(`[data-pamt="${u?.id}"]`), 'Set the amount first'); }
       const how = S.payHow || 'cash', at = new Date().toISOString(); S.payOpen = null;
       paySave('payout/' + S.eventId + '/djs', { pay: true, method: how, by: myName(), at }, () => artistsNow((p) => { p.method = how; if (how !== 'square') p.paid_at = at; }));
       return;
     }
     const pid = S.payOpen.split(':')[1];
-    // An outvoice with no amount would go out as $0.00, so it needs its amount first.
+    // A Square payout with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return nudge(document.querySelector(`[data-pamt="${pid}"]`), 'Set the amount first');
     const how = S.payHow || 'cash', at = new Date().toISOString(); S.payOpen = null;
     paySave('payout/' + pid, { paid: true, method: how, by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = at; });
@@ -1417,6 +1417,7 @@ function wire() {
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-ds]', () => doorSheet(quick));
   on('[data-sq]', () => sqSheet());
+  on('[data-exp]', () => expSheet());
   on('[data-drow]', (b) => { S.barOpen = S.barOpen === b.dataset.drow ? null : b.dataset.drow; render(); });
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
@@ -1727,18 +1728,18 @@ function drawerSheet(kind) {
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
-// What a payout method is called on screen. 'square' (pay later through Square Bill Pay) is called an outvoice.
-// How a payout was paid, in the words on its row: paid in cash, by outvoice, or in whatever was typed in the blank.
-const paidIn = (m) => (m === 'square' ? 'paid by outvoice' : 'paid in ' + (m || 'cash'));
-const payName = (m) => (m === 'square' ? 'Outvoice' : m[0].toUpperCase() + m.slice(1));
+// What a payout method is called on screen. 'square' is one to send later through Square Bill Pay. The app never sends it.
+// How a payout was paid, in the words on its row: paid in cash, by square, or in whatever was typed in the blank.
+const paidIn = (m) => (m === 'square' ? 'paid by square' : 'paid in ' + (m || 'cash'));
+const payName = (m) => (m === 'square' ? 'Square' : m[0].toUpperCase() + m.slice(1));
 // Ticket money for the show at the top: where a percentage split starts from.
 function ticketCents() {
   return [...(S.guests || []).filter((x) => x.grp === 'tickets'), ...(S.bookings || [])].reduce((a, x) => a + (x.amount_cents || 0), 0);
 }
 function payDrawer() {
   const how = S.payHow || 'cash', methods = S.money?.methods || ['cash', 'square', 'other'];
-  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<input class="pchip pother${methods.includes(how) ? '' : ' on'}" maxlength="10" placeholder="Other" aria-label="Other" autocomplete="off" enterkeyhint="done" value="${methods.includes(how) ? '' : esc(how)}"></div>
-    <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Outvoice' : 'Pay'}</button></div></div>`;
+  return `<div class="paydrawer"><div class="pdhow">${methods.filter((m) => m !== 'other').map((m) => `<button class="pchip${m === how ? ' on' : ''}" data-phow="${m}">${payName(m)}</button>`).join('')}<textarea class="pchip pother${methods.includes(how) ? '' : ' on'}" rows="1" maxlength="40" placeholder="Other" aria-label="Other" autocomplete="off" enterkeyhint="done">${methods.includes(how) ? '' : esc(how)}</textarea></div>
+    <div class="pdacts"><button class="btn main sm" data-pgo>${how === 'square' ? 'Square' : 'Pay'}</button></div></div>`;
 }
 // Who to pay: pick the role, then a name. DJs come from tonight's lineup (from the flyer),
 // everyone else from the staff list. Anyone else can be typed in.
@@ -1839,6 +1840,63 @@ const settled = (oid) => api('cancel', { order_id: oid }).then((r) => (r.error ?
 const UNSURE = "No answer, so it isn't clear if the card was charged. Check the wifi, then try again. It looks first and never charges twice.", LOOK = 'It may have gone through. Look under Transactions in Cash before ringing this up again.';
 const saleKey = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => (b % 36).toString(36)).join('');
 // ---------- the Square reader ----------
+// ---------- what the show cost besides its payouts ----------
+// Each expense is one record with a name and an amount. One "from the drawer" is that night's cash taken out as well: the
+// drawer reads the same record, so changing or deleting it follows on both sides. With no amount yet it counts as nothing.
+const EXPS = ['Flyers', 'Ads', 'Drinks', 'Ice', 'Cups', 'Supplies'];
+let expDraw = null; // the open list, so it follows what other tablets add
+function expSheet() {
+  const show = S.eventId; let form = null, ask = null, at = 0, hold = 0, last = '';
+  const v = sheet(''), box = v.querySelector('.sheet'); box.classList.add('dssheet', 'exsheet');
+  const list = () => S.money?.expenses || [], bad = (e) => toast(e.status ? e.message : 'No connection, so that was not saved', true);
+  const took = (j) => { if (S.eventId === show) { S.money = j; if (S.tab === 'money') render(); } };
+  const draw = expDraw = () => {
+    if (!v.isConnected || S.eventId !== show) { v.remove(); return void (expDraw = null); }
+    if (form) return;
+    const h = `<div class="dshead"><h2>Expenses</h2><p class="sub">${money(S.money?.spent || 0)}</p></div><div class="dslist">${list().map((x) => `<div class="row pay"><button class="n" data-exe="${x.id}"><b>${esc(x.name)}</b><small>${[x.drawer ? 'from the drawer' : '', esc(x.by || ''), esc(when(x.at, { hour: 'numeric', minute: '2-digit' }))].filter(Boolean).join(' · ')}</small></button>${ask === x.id ? `<button class="btn delgo" data-exgo="${x.id}">Delete</button>` : `<button class="pamt${x.cents ? '' : ' unset'}" data-exe="${x.id}">${x.cents ? inCirc(x.cents) : '$'}</button>${canBook() ? `<button class="delmark" data-exd="${x.id}" aria-label="Hold to delete ${esc(x.name)}">–</button>` : ''}`}</div>`).join('')}<button class="row pay addrow" data-exe=""><div class="n"><b>New expense</b></div><span class="pamt unset">+</span></button></div><div class="acts"><button class="btn main" data-x>Done</button></div>`;
+    if (h === last) return; last = h; const y0 = box.querySelector('.dslist')?.scrollTop || 0; box.innerHTML = h; box.querySelector('.dslist').scrollTop = y0;
+  };
+  const edit = (x) => {
+    form = { id: x?.id || '', key: saleKey() }; last = ''; ask = null; let out = !!x?.drawer, sent = false;
+    box.innerHTML = `<h2>${x ? 'Expense' : 'New expense'}</h2><div class="prow">${EXPS.map((n) => `<button class="chip big" data-exn="${n}">${n}</button>`).join('')}<button class="chip big" data-exn="">Other</button></div><input id="exn" maxlength="40" placeholder="Name" autocomplete="off" value="${esc(x?.name || '')}"><label>Amount</label><input id="exa" data-num="decimal" inputmode="none" placeholder="0.00" value="${x?.cents ? (x.cents / 100).toFixed(2) : ''}"><div class="exbox"><button class="chip big${out ? ' on' : ''}" data-exbox aria-pressed="${out}">From the drawer</button><p class="sub">Paid with cash out of the drawer</p></div><div class="acts"><button class="btn o" data-exback>Cancel</button><button class="btn main" data-ok>${x ? 'Save' : 'Add'}</button></div>`;
+    const nm = box.querySelector('#exn'), am = box.querySelector('#exa'), chips = [...box.querySelectorAll('[data-exn]')], ok = box.querySelector('[data-ok]'), bx = box.querySelector('[data-exbox]');
+    let other = !!x && !EXPS.some((n) => n.toLowerCase() === x.name.toLowerCase());
+    const lit = () => { const n = nm.value.trim().toLowerCase(); chips.forEach((b) => b.classList.toggle('on', b.dataset.exn ? b.dataset.exn.toLowerCase() === n : (other || !!n) && !EXPS.some((e) => e.toLowerCase() === n))); };
+    lit(); nm.oninput = lit;
+    chips.forEach((b) => b.onclick = () => { tap(); other = !b.dataset.exn; if (!other) nm.value = b.dataset.exn; else if (EXPS.some((e) => e.toLowerCase() === nm.value.trim().toLowerCase())) nm.value = ''; lit(); (other ? nm : am).focus(); });
+    bx.onclick = () => { tap(); out = !out; bx.classList.toggle('on', out); bx.setAttribute('aria-pressed', out); };
+    box.querySelector('[data-exback]').onclick = () => { tap(); form = null; draw(); };
+    ok.onclick = async () => {
+      if (sent) return; const name = nm.value.trim(), c = am.value.trim() ? dollars(am.value) : 0;
+      if (!name) return toast('Pick or type a name', true); if (!(c >= 0)) return toast('Type an amount', true);
+      tap(); sent = ok.disabled = true;
+      try { const j = await api('expense/' + (form.id || show), { name, cents: c, drawer: out, key: form.key, by: myName() }); form = null; took(j); draw(); }
+      catch (e) { sent = ok.disabled = false; bad(e); }
+    };
+  };
+  // Hold the – for its Delete, as on the guest lists. A tap anywhere else puts it away.
+  box.onpointerdown = (e) => { const b = e.target.closest('[data-exd]'); clearTimeout(hold); if (b) hold = setTimeout(() => { tap(); ask = b.dataset.exd; at = Date.now(); draw(); }, 500); };
+  box.onpointerup = box.onpointerleave = box.onpointercancel = () => clearTimeout(hold);
+  box.onclick = async (e) => {
+    if (form) return; const b = e.target.closest('button'), d = b?.dataset || {};
+    if (Date.now() - at < 450) return; // the finger that held the – lifting off
+    if ('exgo' in d) { tap(); b.disabled = true; try { took(await api('expense/' + d.exgo, { remove: true, by: myName() })); ask = null; } catch (er) { bad(er); ask = null; } last = ''; return draw(); }
+    if (ask) { ask = null; return draw(); }
+    if ('x' in d) { tap(); return v.remove(); }
+    if ('exd' in d) return toast('Hold the – to delete it');
+    if ('exe' in d) { tap(); edit(list().find((x) => x.id === d.exe)); }
+  };
+  draw();
+  api('money/' + show).then((j) => { if (!payN && v.isConnected) { took(j); draw(); } }).catch(() => {});
+}
+// What another tablet paid, took out or added shows here by itself, every half a minute while the Cash page is open.
+let moneyAsk = false;
+async function moneyPoll() {
+  const id = S.eventId, open = () => expDraw && document.querySelector('.exsheet'), still = () => S.token && !locked && S.tab === 'money' && S.money && S.eventId === id && !payN && document.visibilityState === 'visible' && (open() || (calm() && !S.payOpen && !S.unpayAsk && !S.payDel && !S.refundAsk));
+  if (moneyAsk || !id || over() || !still()) return; moneyAsk = true;
+  try { const m = await api('money/' + id); if (still() && JSON.stringify(m) !== JSON.stringify(S.money)) { S.money = m; loadSales(); render(); expDraw?.(); } } catch {} finally { moneyAsk = false; }
+}
+setInterval(moneyPoll, 30000);
 // Sales taken on Square show here by themselves: the server reads them from Square and this asks every 30 seconds what's new.
 // Tickets are people in the door, the money has its own lines, and none of it is ever part of the cash drawer.
 let sqMark = '', sqAsk = false, sqTick = 0;
@@ -2565,9 +2623,9 @@ document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-n
 // typed digits, backspace and Enter. A field that already handles Enter itself is left alone.
 document.addEventListener('keydown', (e) => {
   const t = e.target instanceof Element ? e.target : null, tag = t?.tagName;
+  if (locked && /^(INPUT|TEXTAREA)$/.test(tag || '')) { e.preventDefault(); return t.blur(); }
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || tag === 'TEXTAREA' || tag === 'SELECT') return;
   // Locked: keys only reach the PIN pad, never a form left open behind it.
-  if (locked && tag === 'INPUT') { e.preventDefault(); return t.blur(); }
   const veil = locked ? document.querySelector('.lockcover') : [...document.querySelectorAll('.veil')].pop(), scope = veil || document;
   const pad = scope.querySelector('.keys');
   if (pad && tag !== 'INPUT') {
