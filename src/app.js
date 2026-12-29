@@ -203,9 +203,9 @@ function render() {
   const same = lastTab === S.tab, pg = $app.querySelector('.main .page'), keep = pg && same ? pg.scrollTop : 0, keepS = same ? document.getElementById('saleRes')?.scrollTop || 0 : 0; lastTab = S.tab;
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
-      ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
+      ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : S.catalog ? '<span>Pick a night</span>' : '<span></span>'}</button>`}
       ${NATIVE ? '' : '<button id="webRefresh" class="tipsbtn" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
-    <div class="main">${S.noList && !S.catalog ? noListCard() : VIEWS[S.tab]()}</div>
+    <div class="main">${S.noList && !S.catalog ? noListCard() : !S.catalog && !/^(gear|vibe|waiver)$/.test(S.tab) ? '<div class="nolist"><p>One moment…</p></div>' : VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
   if (keepS) { const ns = document.getElementById('saleRes'); if (ns) ns.scrollTop = keepS; }
@@ -1189,8 +1189,8 @@ function guestRow(g, tag = '') {
 // ---------- wiring ----------
 function wireCart() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
-  on('[data-inc]', (b) => { S.cart[b.dataset.inc].qty++; render(); });
-  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (--l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
+  on('[data-inc]', (b) => { const l = S.cart[b.dataset.inc]; if (l) l.qty++; render(); });
+  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (l && --l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
   on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; render(); });
   on('#openCart', () => { S.cartOpen = true; render(); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
