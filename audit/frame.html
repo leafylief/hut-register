@@ -27,7 +27,7 @@ window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
 </script></head><body><div id="app"></div>
 <script>
 (async()=>{
-  let css=await(await real(ROOT+'app.css')).text();
+  let css=await(await real((Q.get('css')?ROOT.replace(REF,Q.get('css')):ROOT)+'app.css')).text();
   css=css.replace(/url\((['"]?)(?!['"]|data:|https?:|\/)/g,(m,q)=>'url('+q+ROOT);
   const [t,r,b,l]=(Q.get('safe')||'0,0,0,0').split(',');
   css=css.replace(/env\(safe-area-inset-top\)/g,t+'px').replace(/env\(safe-area-inset-right\)/g,r+'px').replace(/env\(safe-area-inset-bottom\)/g,b+'px').replace(/env\(safe-area-inset-left\)/g,l+'px');
