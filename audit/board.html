@@ -18,10 +18,10 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
     if(e.matches('button,.chip,.pcirc,.optchip')){const rg=d.createRange();rg.selectNodeContents(e);const t=rg.getBoundingClientRect();
       if(txt||e.querySelector('b,small,span')){if(t.width&&(t.left<r.left-1||t.right>r.right+1||t.top<r.top-1||t.bottom>r.bottom+1))add('SPILLS',e,`text ${Math.round(t.width)}x${Math.round(t.height)} in ${Math.round(r.width)}x${Math.round(r.height)}`)}
       if(Math.min(r.width,r.height)<36)add('SMALL TAP',e,Math.round(r.width)+'x'+Math.round(r.height));
-      const x=r.left+r.width/2,y=r.top+r.height/2;if(x>0&&x<W&&y>0&&y<H&&!e.disabled){const h=d.elementFromPoint(x,y);if(h&&!e.contains(h)&&!h.contains(e))add('COVERED',e,'by '+name(h))}}
+      const x=r.left+r.width/2,y=r.top+r.height/2;let vis=1;for(let p=e.parentElement;p&&p!==d.body;p=p.parentElement){if(/auto|scroll|hidden/.test(cs(p).overflowY)){const q=p.getBoundingClientRect();if(y<q.top+4||y>q.bottom-4||x<q.left||x>q.right){vis=0;break}}}if(vis&&x>0&&x<W&&y>0&&y<H&&!e.disabled){const h=d.elementFromPoint(x,y);if(h&&!e.contains(h)&&!h.contains(e))add('COVERED',e,'by '+name(h))}}
     if(txt&&parseFloat(c.fontSize)<10&&e.innerText.trim())add('TINY '+c.fontSize,e);
   }
-  const btn=[...top.querySelectorAll('button')].map(e=>[e,e.getBoundingClientRect()]).filter(([,r])=>r.width&&r.top<H&&r.bottom>0);
+  const inView=(e,r)=>{for(let p=e.parentElement;p&&p!==d.body;p=p.parentElement){if(/auto|scroll|hidden/.test(cs(p).overflowY)){const q=p.getBoundingClientRect();if(r.bottom<q.top+3||r.top>q.bottom-3)return 0}}return 1};const clip=(e,r)=>{let t=r.top,b=r.bottom;for(let p=e.parentElement;p&&p!==d.body;p=p.parentElement){if(/auto|scroll|hidden/.test(cs(p).overflowY)){const q=p.getBoundingClientRect();t=Math.max(t,q.top);b=Math.min(b,q.bottom)}}return{left:r.left,right:r.right,top:t,bottom:b,width:r.width}};const btn=[...top.querySelectorAll('button')].map(e=>[e,clip(e,e.getBoundingClientRect())]).map(x=>x).filter(([,r])=>r.width&&r.top<H&&r.bottom>0);
   for(let i=0;i<btn.length&&i<140;i++)for(let j=i+1;j<btn.length&&j<140;j++){const a=btn[i][1],b=btn[j][1],ox=Math.min(a.right,b.right)-Math.max(a.left,b.left),oy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(ox>2&&oy>2&&!btn[i][0].contains(btn[j][0])&&!btn[j][0].contains(btn[i][0]))add('OVERLAP',btn[i][0],'with '+name(btn[j][0]))}
   const sc=[...top.querySelectorAll('*')].filter(e=>/auto|scroll/.test(cs(e).overflowY)&&e.scrollHeight>e.clientHeight+2&&e.clientHeight>0).map(e=>name(e).split(' "')[0]+' '+e.clientHeight+'/'+e.scrollHeight);
   if(sc.length)out.push('scrolls: '+sc.join('; '));
@@ -29,7 +29,7 @@ function audit(w){const d=w.document,W=w.innerWidth,H=w.innerHeight,out=[],seen=
   return out}
 async function one(sz){const [W,H]=sz.split('x').map(Number),land=W>H,big=Math.min(W,H)>=600;
   const safe=!notch||big?'0,0,0,0':land?'0,59,21,59':'59,0,34,0';
-  const f=document.createElement('div');f.className='f';f.innerHTML=`<i>${sz}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}"></iframe></div>`;b.appendChild(f);
+  const f=document.createElement('div');f.className='f';f.setAttribute('aria-hidden','true');f.innerHTML=`<i>${sz}</i><div style="width:${W*scale}px;height:${H*scale}px"><iframe width="${W}" height="${H}" style="transform:scale(${scale})" src="frame.html?ref=${Q.get('ref')}&safe=${safe}"></iframe></div>`;b.appendChild(f);
   const w=f.querySelector('iframe').contentWindow,D=()=>w.document;
   if(!await until(()=>D().querySelector('.tabs button')))return sz+': never started';
   await until(()=>D().querySelector('.fpanel,.itile,.page')); await wait(1500);
