@@ -954,6 +954,9 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 .fpanel:has(>.flycol):not(.pastp){grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);padding:8px 14px 6px}.fpanel:not(.pastp)>.flycol{grid-row:1/4}.fpanel:not(.pastp)>.flycol~h2{font-size:18px;line-height:1.15}.fpanel:not(.pastp)>.flycol~.frow{margin-top:2px}.fpanel:not(.pastp)>.flycol~.frow .fhint{display:none}
 .fpanel:not(.pastp)>.flycol~.pextras{grid-column:2;grid-row:3;margin:4px 0 0;padding:0;border:0}.fpanel:not(.pastp)>.pextras h3{display:none}.fpanel:not(.pastp)>.pextras .cdisc.big{display:grid!important;grid-template-columns:repeat(3,minmax(0,60px))!important;gap:5px;justify-content:start}
 }
+@media (max-width:700px) and (max-height:600px) and (orientation:portrait){.fpanel:not(.pastp) .cdisc.big .chip{font-size:10.5px}.fpanel:not(.pastp) .cdisc.big .chip i{font-size:8.5px;letter-spacing:-.3px}}
+/* Laptops and bigger: there is room for full size discount circles. */
+@media (min-width:1251px) and (min-aspect-ratio:17/10){.fpanel .cdisc.big{gap:12px}.fpanel .cdisc.big .chip{width:84px;height:84px;font-size:13px;padding:4px}.fpanel .cdisc.big .chip i{font-size:11.5px}.fpanel>h2{font-size:27px}}
 /* A small phone on its side: a slimmer sale column, so the discounts have room for their words. */
 @media (orientation:landscape) and (max-height:500px) and (max-width:740px){
 .reg>.cart{width:212px}.fpanel:has(>.flycol):not(.pastp){grid-template-columns:96px minmax(0,1fr);column-gap:12px}.fpanel>.flycol~.frow .fhint{display:none}.fpanel .cdisc.big .chip{font-size:9px;line-height:1}.fpanel .cdisc.big .chip i{font-size:8px}
