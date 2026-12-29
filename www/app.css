@@ -103,9 +103,8 @@ h1,h2,h3{margin:0;color:var(--tx)}
 
 @media (max-width:760px){
   .cart{display:none}.cart.open{display:flex;position:fixed;top:0;right:0;bottom:0;left:0;max-width:none;width:auto;z-index:40;padding-top:var(--safe-t)}
-  .mini-cart{display:flex;position:fixed;left:12px;right:12px;bottom:calc(76px + var(--safe-b));z-index:30}
+  .mini-cart{display:flex}
   .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));padding-bottom:90px}
-  .tabs button span{font-size:11px}
 }
 /* Ticket sheet: the show's flyer, big */
 .sheet.wide{max-width:720px;max-height:94vh}
@@ -130,7 +129,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:0;font-size:18px;background:var(--panel);color:var(--ink)}
 .fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
 .tile.sel{outline:4px solid var(--sea);outline-offset:2px}
-@media (max-width:760px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 100px;overflow:visible}.fpanel .bigflyer{max-height:70vh}}
+@media (max-width:760px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 16px;overflow:visible}}
 /* Money tab: informal cash drawer and payouts */
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hrow h2{margin:0}
 .money .drawer .big{font-size:44px;font-weight:800;margin:8px 0 0}.money .sub{color:var(--muted);margin:0 0 8px;font-size:14px}
@@ -826,3 +825,27 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .slidelbl{margin:0 0 8px;font-size:20px;font-weight:600;color:var(--tx);text-transform:lowercase}.sliderow{display:flex;align-items:flex-start;gap:14px}.slidecol{flex:1;min-width:0}.sliderow .fcust{flex:none}.sliderow #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.sliderow #famtCustom small{font-size:10px}.sliderow .fcust>span{font-size:11px}.slidebox .slideends span{font-size:17px;font-weight:400;color:var(--tx)}
 .nudgeveil{position:fixed;left:var(--x);top:var(--y);width:var(--w);height:var(--h);border-radius:44px;box-shadow:0 0 0 200vmax rgba(0,0,0,.62);z-index:89;pointer-events:none}
 #webRefresh.on{background:#6fa8ff;color:#0b1430;border-color:#6fa8ff;transition:none}
+/* Phones: one block for everything 760px and under, last so it wins. The iPad never reads it. */
+@media (max-width:760px){
+.top{gap:10px}.top .tipsbtn{margin-left:0!important}
+.tabs{padding:6px 4px calc(6px + var(--safe-b));gap:0}.tabs button{padding:7px 0 5px;min-width:0}.tabs button span{font-size:10px;white-space:nowrap;letter-spacing:-.1px}
+.main{flex-direction:column}.main>.reg,.main>.showcols{flex:1 1 0;min-height:0}
+.main .mini-cart{position:static;flex:none;margin:8px 12px}
+.cart.open h3{padding-right:78px}.cart .cdisc.cartdisc .chip{width:64px;height:64px;font-size:11px}
+/* Tickets: flyer beside the show's name and count, discounts on one line, past shows up with the sections */
+.left{position:relative}.stage>.grid.narrow.tcol{display:flex;gap:8px;width:auto!important;padding:0 14px;overflow-x:auto;overflow-y:hidden}.tcol .tile{flex:none;width:76px!important;height:auto!important;min-height:0!important;margin:0 0 10px}.tcol>.pastbtn2{position:absolute;top:12px;right:14px;z-index:2;width:68px!important;height:68px;margin:0!important;font-size:12px}
+.fpanel:has(>.flycol){display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 0 auto;column-gap:16px;align-content:start;padding:14px 14px 16px}
+.fpanel>.flycol{grid-column:1;grid-row:1/3;align-self:start;display:block;height:auto!important}.fpanel>.flycol~*{grid-column:1/-1}.fpanel>.flycol~h2{grid-column:2;grid-row:1;font-size:21px;line-height:1.2;margin:0}.fpanel>.flycol~.frow{grid-column:2;grid-row:2;align-self:start;gap:10px;margin-top:4px}
+.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{display:block;width:100%;height:auto!important;max-height:none!important;margin:0}.fpanel .flycol .fwhen{font-size:12.5px;letter-spacing:-.2px;margin:8px 0 0}
+.fpanel>.pextras{margin-top:8px;padding-top:10px;align-self:start}.fpanel .cdisc{display:flex;flex-wrap:nowrap;gap:6px}.fpanel .cdisc .chip{flex:1 1 0;width:auto!important;min-width:0;max-width:78px;height:auto!important;aspect-ratio:1;padding:2px;font-size:11px;line-height:1.1}.fpanel .cdisc .chip i{font-size:9.5px}
+.fpanel.pastp:has(>.flycol){display:block;padding-top:12px}.pastp>.flycol{display:grid;grid-template-columns:30% minmax(0,1fr);column-gap:16px;align-content:start}.pastp .flycol .pastfly{grid-row:1/3;width:100%;margin:0}.pastp .flycol h2{font-size:19px;line-height:1.25;margin:0;align-self:end}.pastp>.tsales{margin:12px 0 0;padding:12px 16px}.pastp>.tsales h2{margin-bottom:4px}.pastp .tsl{padding:4px 0!important}
+/* Drinks and snacks: four across */
+.grid.drows{padding:4px 12px 12px;--dt:76px!important}.drow{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;margin:0 0 16px}.drow .itile{width:auto!important;min-width:0}.drow .itile .tile{width:min(100%,76px)!important;height:auto!important;min-height:0;aspect-ratio:1;margin:0 auto}.drow .itile b{font-size:12.5px;line-height:1.2}
+/* Cash: every card at its full height, the page scrolls */
+.page.money{grid-auto-rows:max-content;overflow-y:auto}.page.money>.card,.page.money>.salesfind{overflow:visible!important;min-height:max-content!important;max-height:none!important}.page.money>.drawer .acts4{flex-wrap:nowrap;gap:8px;justify-content:space-between}.page.money>.drawer .acts4 .btn{width:74px;height:74px;font-size:12px;padding:2px;margin:0}
+/* Guest list: the counts in a row, one full width column of names */
+.glpage .stat{flex-wrap:nowrap;gap:10px;justify-content:space-between}.glpage .stat .salesbtn{flex:1 1 0;width:auto!important;min-width:0;height:auto!important;aspect-ratio:1;padding:4px;font-size:12px;margin:0}.glpage .stat .salesbtn b{font-size:24px}
+.glpage .glcols,.glpage .glcols.three{grid-template-columns:minmax(0,1fr)!important}.glcols>.glc{display:contents}.gl-guests{order:1}.gl-tickets{order:2}.gl-crew{order:3}.gl-friends{order:4}
+/* Etiquette: fits the screen */
+.page.vibe.vibe2{gap:0;padding:12px 18px}.page.vibe.vibe2>div{width:100%;max-width:100%}.page.vibe2 h2{font-size:29px;margin:0 0 10px}.page.vibe2 ul.etq{margin:0}.page.vibe2 ul.etq li{font-size:17px;margin:9px 0;line-height:1.35}.page.vibe .etqfoot{white-space:normal;text-wrap:balance;font-size:17px;margin-top:18px}
+}

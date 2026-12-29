@@ -1621,8 +1621,9 @@ async function saveLater(oid) {
   }
   toast('The card was charged but the sale has not saved yet. Look it up under Transactions in Cash before charging again.', true);
 }
+let handPicked = false; // the test register opens on the most recent show until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -2127,6 +2128,8 @@ async function loadCatalog() {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
+  // The test register opens on the last show that happened, so there is always a finished night to work with.
+  if (TEST && !handPicked) S.eventId = S.catalog.past?.[0]?.id || S.eventId;
   render();
 }
 // After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
