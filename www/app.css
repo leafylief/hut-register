@@ -985,4 +985,4 @@ button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline:
 /* A payout that has been paid: the same highlighter over the name as someone who is in, and the row itself stays plain */
 .row.pay .n b,.row.pay .n{overflow:visible}.row.pay.paid{background:none;padding-left:2px;padding-right:2px}html.dark .row.pay .isin .mk{color:#fff}.row.pay .n small{position:relative;z-index:1}
 /* The review bar: the highlighter over the count, in the look's darker ink so it shows on the bar */
-.mini-cart .mk{padding:0 2px;margin-right:4px}html .mini-cart .isin .mk{color:#fff}
+.main .mini-cart{flex-direction:row;white-space:pre}.mini-cart .mk{padding:0 2px;margin-right:6px}html .mini-cart .isin .mk{color:#fff}
