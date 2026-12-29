@@ -782,12 +782,19 @@ const PAY = { cash: 'Cash', pos: 'Card', card: 'Card', keyed: 'Card', online: 'O
 // Transactions: one search bar on the Cash tab. Classes show past sales with nothing typed.
 const BRAND = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners', jcb: 'JCB', unionpay: 'UnionPay', eftpos_au: 'eftpos', interac: 'Interac' };
 const WALLET = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', samsung_pay: 'Samsung Pay' };
+// A website purchase: how many of its tickets a refund takes off the list, and whether anyone on it is already in.
+function webSays(r) {
+  const n = r.ids.length, l = (S.bookings || []).filter((b) => r.ids.includes(b.id)), i = l.length ? l.filter((b) => b.checked_in_at).length : r.in;
+  return { n: n === 1 ? '1 ticket' : n + ' tickets', in: !i ? '' : n === 1 ? 'Already in.' : i === n ? `All ${n} are already in.` : `${i} of the ${n} ${i === 1 ? 'is' : 'are'} already in.` };
+}
+// Whose sale it is and how much goes back, for the PIN pad.
+const refSays = (r) => { const w = r.web && webSays(r); return esc([r.name, w && w.n, money(r.web ? r.back : r.total_cents) + (r.method === 'cash' ? ' in cash' : ' to the card')].filter(Boolean).join(' · ')) + (w && w.in ? `<br><b>${w.in}</b>` : ''); };
 function saleRows() {
   const rows = S.sales;
-  if (rows == null) return '<p class="sub">Looking…</p>';
+  if (rows == null) return `<p class="sub">${S.salesOff ? "Can't reach the sales right now." : 'Looking…'}</p>`;
   if (!rows.length) return '<p class="sub">No sales yet.</p>';
-  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small></div>
-    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square || r.web ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small>${r.web && S.refundAsk === r.order_id ? (({ n, in: i }) => `<small class="refsay">${n} ${n === '1 ticket' ? 'comes' : 'come'} off the list.${i ? ` <b>${i}</b>` : ''}</small>`)(webSays(r)) : ''}</div>
+    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.web && !r.can ? '<span class="tag">No card on file</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.web ? r.back : r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // Tap the card to open it over the whole page and read down the list.
 function salesCard() {
@@ -820,8 +827,9 @@ async function loadSales() {
   const seq = ++saleSeq, box = () => document.getElementById('saleRes');
   // The classes side lists class sales only; a show lists its own tickets and the drinks sold at it.
   const scope = saleScope();
-  try { const j = await api('sales?' + (classMode() ? 'all=1' : '') + (scope ? '&scope=' + encodeURIComponent(scope) : '')); if (seq !== saleSeq) return; S.sales = j.sales; }
-  catch (e) { if (seq !== saleSeq) return; S.sales = []; toast(e.message, true); }
+  try { const j = await api('sales?' + (classMode() ? 'all=1' : '') + (scope ? '&scope=' + encodeURIComponent(scope) : '')); if (seq !== saleSeq) return; S.sales = j.sales; S.salesFor = scope; S.salesOff = false; }
+  // With no answer the list that's up stays up. With none up yet, the box says so instead of "No sales yet."
+  catch (e) { if (seq !== saleSeq) return; if (S.salesFor !== scope) S.sales = null; if (!S.sales) { S.salesOff = true; toast(e.message, true); } }
   if (box()) box().innerHTML = saleRows();
 }
 // Every panel folds from a tap anywhere across its top (the title row), not only on the
@@ -854,11 +862,11 @@ function wireSales() {
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
       // A PIN again before any money goes back: the person's own, or the master.
-      if (box.busy) return; box.busy = true; const pin = await askPin('Your PIN to refund'); box.busy = false; if (pin == null) return;
+      if (box.busy) return; box.busy = true; const row = S.sales?.find((x) => x.order_id === b.dataset.refgo), pin = await askPin('Your PIN to refund', row ? refSays(row) : ''); box.busy = false; if (pin == null) return;
       if (TEST && !/^(\d{4}|\d{6})$/.test(pin)) return toast('Wrong PIN. Nothing was refunded.', true); // the test takes any 4 or 6 numbers
       b.disabled = true;
       try { const r = await api('refund', { order_id: b.dataset.refgo, pin }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
-      catch (err) { toast(err.message, true); }
+      catch (err) { toast(err.message === noAnswer() ? 'No answer. Check this sale again before another try.' : err.message, true); }
       S.refundAsk = null; await loadSales();
       if (S.tab === 'money' && S.eventId) { try { const id = S.eventId, m = await api('money/' + id); if (S.eventId === id) { S.money = m; await loadGuests(); render(); } } catch {} }
     }
@@ -869,7 +877,7 @@ const shut = (k) => (S.fold?.[k] ? ' shut' : '');
 // A folded box keeps one line beside its title: the number that box is for.
 const sum1 = (t) => `<small class="foldsum">${t}</small>`;
 // For transactions: how many sales the list holds and what they add up to (refunds left out).
-const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0), 0)) : 0); };
+const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x.status !== 'refunded'); return sum1(r.length ? r.length + (r.length === 1 ? ' sale' : ' sales') + ' · ' + money(r.reduce((a, x) => a + (x.total_cents || 0) - (x.tip_cents || 0), 0)) : 0); }; // tips aside, this is the same money as total revenue
 // A payout change shows on the row at once and saves behind it. Saves go out one at a time in the order they were
 // tapped, and the list from the server is taken once the last one is back. A row still being added has no id yet,
 // so it can't be tapped until then.
