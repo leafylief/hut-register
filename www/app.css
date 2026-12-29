@@ -1010,7 +1010,7 @@ html .page.money .dsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex
 html .page.money .rsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex:none;cursor:pointer;color:var(--ink)}.page.money .rsales .tsl.each{padding-left:12px;height:auto;min-height:30px;flex:none}.page.money .rsales .tsl.each>span:first-child{min-width:0;overflow-wrap:anywhere;line-height:1.2}html .page.money .rsales .tsl.each.sqline{min-height:44px;color:var(--ink)}
 @media (min-width:1000px) and (min-height:501px) and (orientation:landscape){html .page.money .rsales .tsl.dkline{height:31px;min-height:31px}.page.money .sums .rsales .tsl:not(.dkline):not(.each){height:25px;min-height:25px}html .page.money .dsales .tsl.dkline{height:33px;min-height:33px}.page.money .sums:has(.rsales [aria-expanded="true"]) .dsales:not(.shut){flex:none}}
 /* the lines that open: the + in the look's own color, easy to see */
-html .dkline i{color:var(--plum);font-weight:600;font-size:19px;line-height:1;display:inline-block;width:18px;text-align:center;margin-left:8px}
+html .dkline i{color:var(--green);font-weight:600;font-size:19px;line-height:1;display:inline-block;width:18px;text-align:center;margin-left:8px}
 html.ipad .cart .line .n .mk{font-size:17px;line-height:1.3}
 html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 .exsheet [hidden]{display:none!important}.exsheet .extwo.one{grid-template-columns:1fr}html .page.money .rsales button.tsl.each{width:100%;cursor:pointer;text-align:left}.rsales .tsl.each.sqline>span:last-child>b{white-space:nowrap}
