@@ -1029,6 +1029,6 @@ html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 .fpanel:not(.pastp)>.flycol~.pextras{grid-column:1/-1;grid-row:3;margin-top:6px}.fpanel:not(.pastp)>.pextras .cdisc.big{display:flex!important;gap:5px;justify-content:space-between}
 }
 /* The same on a phone held sideways */
-@media (orientation:landscape) and (max-height:310px){.fpanel .cdisc.big{flex-wrap:wrap}.fpanel .cdisc.big .chip{flex:none;width:50px!important;height:50px!important;max-width:none}}
+@media (orientation:landscape) and (max-height:310px) and (min-width:570px){.fpanel .cdisc.big{flex-wrap:wrap}.fpanel .cdisc.big .chip{flex:none;width:50px!important;height:50px!important;max-width:none}}
 /* The same on a tablet held sideways */
-@media (min-width:701px) and (max-width:930px) and (orientation:landscape){html .fpanel .cdisc.big{flex-wrap:wrap;gap:6px}html .fpanel .cdisc.big .chip{flex:none;width:62px;height:62px}}
+@media (min-width:701px) and (max-width:1000px) and (min-height:501px) and (orientation:landscape){html.ipad .fpanel .cdisc.big{flex-wrap:wrap;gap:6px}html.ipad .fpanel .cdisc.big .chip{flex:none;width:62px;height:62px}}
