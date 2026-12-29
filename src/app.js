@@ -59,14 +59,18 @@ function inOut(msg) {
 // changed on this device or it is refreshed by hand.
 let seen = new Set();
 const over = () => !!(S.catalog?.events || []).find((e) => e.id === S.eventId)?.over;
+// What is said when nothing comes back, whatever the reason underneath.
+const DOWN = /D1_|SQLITE|exceeded|no such (table|column)|connection lost|overloaded|timed out/i;
+const noAnswer = () => (navigator.onLine === false ? 'No internet right now. Check the wifi, then try again.' : "Can't reach the list right now. Try again in a minute.");
 async function api(path, body, method) {
   if (body && path !== 'login' && path !== 'door/guests') seen = new Set();
   const r = await fetch(S.server + '/api/pos/' + path, {
     method: method || (body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(S.token && S.token !== 'session' ? { authorization: 'Bearer ' + S.token } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-  });
-  const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
+  }).catch(() => { throw new Error(noAnswer()); });
+  const j = await r.json().catch(() => ({ error: noAnswer() }));
+  if (!r.ok && DOWN.test(j.error)) j.error = noAnswer();
   if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(/^unknown$/i.test(j.error) ? "The server doesn't know that one, so nothing was saved. Refresh and try again." : j.error), { status: r.status, data: j });
   return j;
@@ -201,7 +205,7 @@ function render() {
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : '<span>Pick a night</span>'}</button>`}
       ${NATIVE ? '' : '<button id="webRefresh" class="tipsbtn" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
-    <div class="main">${VIEWS[S.tab]()}</div>
+    <div class="main">${S.noList && !S.catalog ? noListCard() : VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
   if (keepS) { const ns = document.getElementById('saleRes'); if (ns) ns.scrollTop = keepS; }
@@ -266,25 +270,38 @@ async function myNewPin() {
 }
 // The PIN pad. As the whole screen it is the sign in; as a cover (after the tablet sleeps or the app reopens)
 // it sits over whatever was open and lifts when a PIN is right, so nothing in progress is lost.
-function pinPad(host, done) {
-  let pin = '', wrong = false;
+// Signs in with what was typed ('' where PINs are off). Gives up after 15 seconds instead of sitting there.
+async function signIn(pin) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); let r, j;
+  try { r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }), signal: stop.signal }); j = await r.json(); } catch {} finally { clearTimeout(t); }
+  if (!j || r.status >= 500 || (!r.ok && DOWN.test(j.error))) throw Object.assign(new Error(noAnswer()), { down: true });
+  if (!r.ok) throw new Error(j.error || noAnswer());
+  await signedIn(j);
+}
+function pinPad(host, done, said = '') {
+  let pin = '', wrong = false, busy = false, say = said, again = !!said;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
       <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
-      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}
+      ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}${say ? `<div class="pinsay" role="alert"><p>${esc(say)}</p>${again ? '<button class="btn main" id="pinAgain">Try again</button>' : ''}</div>` : ''}
       <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
     // A wrong PIN shows a red circle; tapping it clears it.
     const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
+    const ag = host.querySelector('#pinAgain'); if (ag) ag.onclick = () => { if (TEST && !pin) { tap(); return done(); } if (pin) host.querySelector('[data-k="→"]').click(); else { tap(); say = ''; draw(); } };
     host.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
-      tap(); const k = b.dataset.k; if (k !== '→') wrong = false;
+      if (busy) return; // still asking about the last one
+      tap(); const k = b.dataset.k; if (k !== '→') { wrong = false; if (say) { say = ''; if (again) pin = ''; again = false; } }
       if (k === '⌫') pin = pin.slice(0, -1);
       else if (k === '→') {
         if (!pin) return;
-        try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); return done(); }
-        // A wrong PIN shows as a red circle on the pad until the next key; anything else (locked out, offline) is a message.
-        catch (e) { if (/^wrong pin$/i.test(e.message)) wrong = true; else toast(e.message, true); pin = ''; }
+        busy = true; const slow = setTimeout(() => { if (busy) { say = 'Checking…'; again = false; draw(); } }, 1200);
+        // A wrong PIN shows as a red circle on the pad until the next key; anything else (locked out, no answer) stays written
+        // there. When nothing answered the PIN is kept, so Try again sends the same one.
+        try { say = ''; await signIn(pin); return done(); }
+        catch (e) { say = ''; again = !!e.down; if (/^wrong pin$/i.test(e.message)) wrong = true; else say = e.message; if (!again) pin = ''; }
+        finally { busy = false; clearTimeout(slow); }
       } else if (pin.length < 10) pin += k;
       draw();
     });
@@ -1180,6 +1197,7 @@ function wireCart() {
 function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   wireCart();
+  on('#listAgain', () => askAgain());
   on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(true); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
@@ -2605,8 +2623,16 @@ async function practiceNight(id) {
   await each(Array.from({ length: 14 }, (_, i) => ({ product_id: bar[i % bar.length]?.product_id, qty: 1 + (i % 3) })).filter((l) => l.product_id), (l) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [l] }));
   if (S.eventId === id) { S.guests = []; S.show = null; S.money = null; loadTab(); }
 }
+// Signed in, but the shows never came: the page says so, has a Try again, and tries by itself every 15 seconds.
+const noListCard = () => `<div class="nolist" role="alert"><h2>${navigator.onLine === false ? 'No internet' : "Can't reach the list"}</h2><p>${navigator.onLine === false ? 'Check the wifi. ' : ''}It keeps trying by itself.</p><button class="btn main" id="listAgain">Try again</button></div>`;
+let askBusy = false;
+async function askAgain(quiet) {
+  if (askBusy || !S.token) return; askBusy = true; const b = document.getElementById('listAgain'); if (b && !quiet) { b.disabled = true; b.textContent = 'Trying…'; }
+  try { await loadCatalog(); loadTab(); if (!S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {}); } catch (e) { S.noList = e.message; if (!locked) render(); } finally { askBusy = false; }
+}
+setInterval(() => { if (S.noList && !S.catalog && document.visibilityState === 'visible') askAgain(true); }, 15000);
 async function loadCatalog() {
-  S.catalog = await api('catalog');
+  S.catalog = await Promise.race([api('catalog'), new Promise((_, no) => setTimeout(() => no(new Error(noAnswer())), 20000))]); S.noList = '';
   // The price at the door changes when the show starts: the ticket waiting in an untouched sale changes with it.
   if (untouched() && !S.catalog.items.some((i) => i.product_id === S.cart[0].product_id)) { S.cart = []; S.oneIn = false; S.flyerFor = null; }
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
@@ -2773,6 +2799,8 @@ async function boot() {
   if (catOff(S.cat)) S.cat = classMode() ? 'classes' : 'tickets';
   if (!tabOn(S.tab)) S.tab = 'sell';
   // In a browser on the Hut site itself, a signed in admin session works without the PIN.
+  // Nothing back yet after a second: say so instead of a blank or frozen screen.
+  const slow = setTimeout(() => { if (!$app.querySelector('.tabs')) $app.innerHTML = '<div class="nolist"><p>One moment…</p></div>'; }, 1000);
   if (!S.token && !NATIVE && location.origin === S.server) {
     try { const r = await fetch(S.server + '/api/pos/catalog'); if (r.ok) S.token = 'session'; } catch { /* PIN it is */ }
   }
@@ -2782,11 +2810,11 @@ async function boot() {
   openOnTab();
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
   // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
-  if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
+  let quiet = ''; if (!S.token) { try { await signIn(''); } catch (e) { if (e.down) quiet = e.message; } }
   // After a refresh the page opens again on the tab it was on.
   try { const t = sessionStorage.getItem('rq_tab'); sessionStorage.removeItem('rq_tab'); if (t && tabsNow().some(([k]) => k === t)) S.tab = t; } catch {}
   if (!NATIVE) freshCheck();
-  if (!S.token) return render();
+  if (!S.token) { clearTimeout(slow); return quiet ? pinPad($app, boot, quiet) : render(); }
   if (S.pinOn == null) {
     // Reopened while still signed in: cover the screen first, unless this tablet already knows PINs are switched off.
     // (Covering before asking the server means going offline can't get around the PIN.)
@@ -2795,8 +2823,9 @@ async function boot() {
     if (open > Date.now()) pinPassed = true; else lock();
     try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
-  try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
-  if (S.token && !locked && S.tab !== 'sell') loadTab();
+  try { await loadCatalog(); } catch (e) { S.noList = e.message; render(); }
+  clearTimeout(slow);
+  if (S.token && !S.noList && !locked && S.tab !== 'sell') loadTab();
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
   if (S.token && !S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {});
   if (NATIVE && !S.server.includes('requiem-test')) setupTerminal(false).then(() => autoConnect(false)).catch((e) => toast('Card reader setup: ' + e.message, true));
