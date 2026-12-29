@@ -111,7 +111,7 @@ const TIPS = {
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
 // It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
 const PULL = { t: 'Pull down to refresh and get the newest version', foot: 1 };
-const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => (canBook() ? !x.n : !x.l));
+const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => (canBook() ? !x.n : !x.l)).map((x) => (x.s === '#charge' && qrMode() ? { ...x, t: 'QR lets them pay for tickets on their own phone' } : x));
 // What of a thing can be seen right now: its box, cut to every scrolling panel it sits in. Nothing when it is scrolled away or covered.
 function tipSeen(el) {
   const r = el.getBoundingClientRect(); let l = r.left, t = r.top, R = r.right, b = r.bottom;
