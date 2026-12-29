@@ -155,15 +155,24 @@ function inkPalette() {
 const v = getComputedStyle(document.documentElement).getPropertyValue('--mk').trim() || '#4a83e0'; if (v === inkWas) return inkPal; inkWas = v;
 const t = document.createElement('canvas').getContext('2d'); t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, b] = t.getImageData(0, 0, 1, 1).data;
 const dark = r === 74 && g === 131 && b === 224 ? [33, 78, 172] : [r * .47, g * .6, b * .72].map((n) => Math.round(n + (Math.min(r, g, b) - n) * .08));
-return inkPal = { id: v, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})` };
+return inkPal = { id: v, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})`, coat: (k) => `rgb(${[r, g, b].map((n) => Math.round(n * (n / 255) ** k))})` };
 }
 function Ink(W, H, ln, ex, seed, pal, buf) {
-const { COL, rgba, deep } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+const { COL, rgba, deep, coat } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 const N = W * H, w = buf ? buf.w.subarray(0, N).fill(0) : new Uint8Array(N), on = buf ? buf.on.subarray(0, N).fill(0) : new Uint16Array(N), was = buf ? buf.was.subarray(0, N).fill(0) : new Uint8Array(N), HH = 15.6, SL = 3.2, lat = []; for (let i = 0; i < 4096; i++) lat.push(rnd());
 const nz = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, U = u * u * (3 - 2 * u), V = v * v * (3 - 2 * v), L = (i, j) => lat[(i & 127) + (j & 31) * 128]; return (L(a, b) * (1 - U) + L(a + 1, b) * U) * (1 - V) + (L(a, b + 1) * (1 - U) + L(a + 1, b + 1) * U) * V; };
-let raw = [], q = [], dir = 0, ext = 0, ey = 0, id = 0, sx = 0, js = [], inking = true, T = 0, wet = [], te = 0, be = 0, ew = .8, eo = 0, k = 0;
+let raw = [], q = [], dir = 0, ext = 0, ey = 0, id = 0, sx = 0, js = [], inking = true, exi = 0, load = 0, len = 0, rd = 0, rx = null, from = 0, turns = [], te = 0, be = 0, ew = .8, eo = 0, k = 0;
 const worn = (max) => { const o = [], n = 8 + (rnd() * 5 | 0); let v = max * (.3 + rnd() * .4), r = 0; for (let i = 0; i < n; i++) { v = Math.max(0, Math.min(max, v + (rnd() - .5) * max * .95)); const e = i === n - 1 ? 40 : (i + 1 + (rnd() - .5) * .7) / n * 33, g = (rnd() - .5) * 2; for (; r < e; r++) o[r] = v + g * (r - e) / 6; } return o; };
-function tip(x, yy, d) { const j = worn(inkEdge(x, W) ? 21 : 14); for (let r = 0; r < 32; r++) { const y = Math.round(yy - HH + r); if (y < 0 || y >= H) continue; const s0 = x + SL * (H / 2 - y) / HH; for (let c = -3; c <= j[r]; c++) { const X = Math.round(s0 + d * c); if (X >= 0 && X < W) w[y * W + X] = 1; } } }
+function tip(x, yy, d) { const j = worn(inkEdge(x, W) ? 21 : 14); for (let r = 0; r < 32; r++) { const y = Math.round(yy - HH + r); if (y < 0 || y >= H) continue; const s0 = x + SL * (H / 2 - y) / HH; for (let c = -3; c <= j[r]; c++) { const X = Math.round(s0 + d * c); if (X >= 0 && X < W) w[y * W + X] = 1; } }
+turns.shift(); const at = raw[exi]; if (at) heap(ex, Array.from({ length: 32 }, (_, r) => { const y = yy - HH + Math.min(r, 2 * HH); return [x + SL * (H / 2 - y) / HH + d * j[r], y]; }), H / 2, d, full(at), seed + exi * 31, inking ? Math.abs(x - sx) : 3); }
+const full = (r) => Math.min(1, (r.L || 0) + (r.h || 0) * .35);
+function heap(c, F, ym, d, L, sd, back) {
+const R = inkRnd(sd % 1e9), wd = 3 + 37 * L ** 1.3, cw = wd * .45, un = F.map(([x, y]) => (x + SL * (y - ym) / HH) * d), mid = un.reduce((s, v) => s + v, 0) / un.length, y0 = F[0][1], y1 = F[F.length - 1][1], X = (v, y) => v * d - SL * (y - ym) / HH, floor = mid - Math.min(wd + 12, back + 4);
+c.save(); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineTo(X(floor, y1), y1); c.lineTo(X(floor, y0), y0); c.closePath(); c.clip();
+c.fillStyle = coat(1.25); c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); for (let i = F.length - 1, z = 0; i >= 0; i--) { if (i % 3 === 0) z = (R() - .5) * (1 + 4 * L); c.lineTo(X(un[i] * .5 + mid * .5 - cw + z, F[i][1]), F[i][1]); } c.closePath(); c.fill();
+for (let i = 0; i < 7; i++) { const v = mid - cw - (wd - cw) * ((i + .3 + R() * .7) / 7) ** 1.15, t = (1 - i / 8) * (.5 + 1.5 * R()) * Math.min(1.4, wd / 18), t2 = t * (.4 + R()), a = y0 + R() ** 2 * 9, b = y1 - R() ** 2 * 9; if (wd < 7) continue; c.beginPath(); c.moveTo(X(v, a) - t, a); c.lineTo(X(v, a) + t, a); c.lineTo(X(v, b) + t2, b); c.lineTo(X(v, b) - t2, b); c.closePath(); c.fill(); }
+c.beginPath(); F.forEach(([x, y]) => c.lineTo(x, y)); c.lineWidth = 1.6 + 5 * L; c.strokeStyle = coat(2.2); c.stroke(); c.restore();
+}
 const pass = (d, x) => { sx = x; js = worn(12); dir = d; id++; te = rnd() * 300; be = rnd() * 300; k = rnd() * 3 - 1.2; ew = .74 + rnd() * .14; eo = (rnd() - .5) * 4; };
 const top = (x) => HH + (nz(x / 70 + te, 3) - .5) * .7 + k * .1, bot = (x) => HH + (nz(x / 60 + be, 12) - .5) * .7 - k * .1;
 function box(c, a, b, m) { c.beginPath(); c.moveTo(a[0] + SL, a[1] - HH - m); c.lineTo(b[0] + SL, b[1] - HH - m); c.lineTo(b[0] - SL, b[1] + HH + m); c.lineTo(a[0] - SL, a[1] + HH + m); c.closePath(); }
@@ -172,26 +181,26 @@ function up1(c, yt, yb) { if (rnd() < .06) return; const j = (rnd() - .5) * 1.6,
 function rim(a, b) { for (const [e, o] of [[-1, te], [1, be]]) { const f = (x) => e < 0 ? -top(x) : bot(x), v = .25 + .75 * Math.min(1, Math.max(0, (nz(b[0] / 26 + o, 29) - .25) * 2.2)); ln.beginPath(); ln.moveTo(a[0] - e * SL, a[1] + f(a[0])); ln.lineTo(b[0] - e * SL, b[1] + f(b[0])); ln.lineWidth = 1.3; ln.strokeStyle = rgba(v); ln.stroke(); } }
 function seg(a, b) {
 if (Math.abs(b[0] - a[0]) < .01) return; const d = b[0] > a[0] ? 1 : -1;
-if (!dir) { pass(d, a[0] - d * 20); ext = b[0]; ey = b[1]; } else if ((b[0] - ext) * dir > 0) { ext = b[0]; ey = b[1]; } else if ((ext - b[0]) * dir > 8) { tip(ext, ey, dir); pass(-dir, ext); ext = b[0]; ey = b[1]; }
+if (!dir) { pass(d, a[0] - d * 20); ext = b[0]; ey = b[1]; exi = q.length; } else if ((b[0] - ext) * dir > 0) { ext = b[0]; ey = b[1]; exi = q.length; } else if ((ext - b[0]) * dir > 8) { tip(ext, ey, dir); pass(-dir, ext); ext = b[0]; ey = b[1]; exi = q.length; }
 const l = d > 0 ? a : b, r = d > 0 ? b : a; let all = 0, rub = 0;
 for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - HH - 4)); y <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + HH + 4)); y++) { const sh = SL * (H / 2 - y) / HH, x0 = Math.max(0, Math.ceil(l[0] + sh)), x1 = Math.min(W, Math.ceil(r[0] + sh)); for (let x = x0; x < x1; x++) { const t = (x - sh - l[0]) / (r[0] - l[0]), yc = l[1] + (r[1] - l[1]) * t; if (y < yc - top(x) || y > yc + bot(x)) continue; const i = y * W + x; all++; if (on[i] === id) continue; on[i] = id; if (w[i] && (x - sh - sx) * dir < js[Math.max(0, Math.min(31, y - yc + HH | 0))]) continue; if (!w[i]) { w[i] = 1; continue; } rub++; if (y < yc + eo - HH * ew + (nz(x / 50 + te, 40) - .5) * 4 || y > yc + eo + HH * ew + (nz(x / 44 + be, 44) - .5) * 4) continue; w[i] = 0; was[i] = 1; } }
 inking = rub < all * .12; cut(ln, a, b, 1); cut(ex, a, b, 4); if (inking) { box(ln, a, b, 0); ln.fillStyle = COL; ln.fill(); ln.lineWidth = .8; ln.strokeStyle = COL; ln.stroke(); return true; }
 rim(a, b); const yt = top(b[0]), yb = bot(b[0]); up1(b, yt, yb); if (Math.abs(b[0] - a[0]) > 13) up1([a[0] + (b[0] - a[0]) * (.35 + rnd() * .3), (a[1] + b[1]) / 2], yt, yb); if (rnd() < .25) up1([b[0] - d * (3 + rnd() * 4), b[1]], yt, yb); return false;
 }
-const soak = (r) => { if (!T) return 1; const v = Math.min(1, Math.max(0, (T - (r.at || T)) / 400)); return v * v * (3 - 2 * v); };
-function pool(c, p, wd, o, f, st) { const l = SL + f * .9, h = HH + .4; c.beginPath(); c.moveTo(p[0] + l - wd, p[1] - h); c.lineTo(p[0] + l + wd * .8, p[1] - h); c.lineTo(p[0] - l + wd, p[1] + h); c.lineTo(p[0] - l - wd * .7, p[1] + h); c.closePath(); c.fillStyle = st || deep(o); c.fill(); }
-function mark(c, i, z = 1, st) { const r = raw[i], p = q[i] || r; if (r.h) { pool(c, p, 4 + r.h * 3.5, (.24 + r.h * .12) * z, -r.f, st); pool(c, p, 2.2 + r.h * 2.4, (.36 + r.h * .2) * z, r.f, st); pool(c, [p[0] - 1.5, p[1]], 1 + r.h, .35 * z, -r.f, st); } else if (r.sl) { pool(c, p, 2 + r.sl * 2.6, (.14 + r.sl * .12) * z, -r.f, st); pool(c, p, .9 + r.sl * 1.2, (.42 + r.sl * .33) * z, r.f, st); } }
+function pool(c, p, wd, o, f) { const l = SL + f * .9, h = HH + .4; c.beginPath(); c.moveTo(p[0] + l - wd, p[1] - h); c.lineTo(p[0] + l + wd * .8, p[1] - h); c.lineTo(p[0] - l + wd, p[1] + h); c.lineTo(p[0] - l - wd * .7, p[1] + h); c.closePath(); c.fillStyle = deep(o); c.fill(); }
+function mark(c, i) { const r = raw[i], p = q[i] || r; if (r.h) { pool(c, p, 4 + r.h * 3.5, .24 + r.h * .12, -r.f); pool(c, p, 2.2 + r.h * 2.4, .36 + r.h * .2, r.f); pool(c, [p[0] - 1.5, p[1]], 1 + r.h, .35, -r.f); } else if (r.sl) { pool(c, p, 2 + r.sl * 2.6, .14 + r.sl * .12, -r.f); pool(c, p, .9 + r.sl * 1.2, .42 + r.sl * .33, r.f); } }
 const avg = (i) => { let x = 0, y = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) { x += raw[j][0]; y += raw[j][1]; c++; } return [x / c, y / c]; };
-const push = (z) => { const n = q.length, clean = seg(q[n - 1], z); q.push(z); if (clean) { mark(ex, n - 1); if (T && raw[n - 1].at && soak(raw[n - 1]) < 1) wet.push(n - 1); } else wet = []; };
+const push = (z) => { const n = q.length, clean = seg(q[n - 1], z); q.push(z); if (clean) mark(ex, n - 1); };
 const film = (i) => 8 + nz(i % W / 40, (i / W | 0) / 22) * 16;
 return {
-film, w, was, nz, tick(t) { T = t; }, get wet() { return wet.length > 0 || T && raw.slice(-4).some((r) => r.at && soak(r) < 1); },
-dry(c) { wet = wet.filter((i) => { const v = 1 - soak(raw[i]); if (v > 0) mark(c, i, 1, rgba(v)); return v > 0; }); }, down(p) { wet = []; raw = [p.slice()]; raw[0].f = 0; q = [p]; dir = 0; },
-move(p, dt) { const l = raw[raw.length - 1], D = Math.hypot(p[0] - l[0], p[1] - l[1]); if (D < 5) return false; const v = D / Math.max(1, dt || 0); const r = p.slice(); r.f = rnd() * 2 - 1; if (dt !== undefined && v < .55 && rnd() < .62) r.sl = Math.min(1, (.55 - v) * 2.8) * (.55 + rnd() * .45); if (T && r.sl) r.at = T; raw.push(r); while (q.length - 1 < raw.length - 3) push(avg(q.length)); return true; },
-hold(h) { const r = raw[raw.length - 1]; if (T && !r.h) r.at = T; return r.h = Math.max(r.h || 0, h); },
+film, w, was, nz, heap, full, down(p) { raw = [p.slice()]; raw[0].f = 0; q = [p]; dir = rd = load = len = 0; rx = raw[0]; from = p[0]; turns = []; inking = !w[Math.round(p[1]) * W + Math.round(p[0])]; },
+move(p, dt) { const l = raw[raw.length - 1], D = Math.hypot(p[0] - l[0], p[1] - l[1]); if (D < 5) return false; const v = D / Math.max(1, dt || 0); const r = p.slice(); r.f = rnd() * 2 - 1; if (dt !== undefined && v < .55 && rnd() < .62) r.sl = Math.min(1, (.55 - v) * 2.8) * (.55 + rnd() * .45); raw.push(r); len += D;
+load += ((dt === undefined ? .45 : 1 / (1 + (v / .7) ** 1.5)) - load) * (1 - Math.exp(-D / 90)); r.L = load * (1 + .12 * Math.min(1, len / 600));
+const x = p[0]; if (!rd) { if (Math.abs(x - from) > 8) { rd = Math.sign(x - from); rx = r; } } else if ((x - rx[0]) * rd > 0) rx = r; else if ((rx[0] - x) * rd > 8) { turns.push([rx, rd, rx[0] - from, raw.length]); from = rx[0]; rd = -rd; rx = r; load *= .35; } while (q.length - 1 < raw.length - 3) push(avg(q.length)); return true; },
+hold(h) { const r = raw[raw.length - 1]; return r.h = Math.max(r.h || 0, h); },
 flush() { const e = raw[raw.length - 1]; while (q.length < raw.length) push(q.length === raw.length - 1 ? e : avg(q.length)); },
-stop(c, d, shape, r, z = 1) { const e = raw[raw.length - 1], k2 = e.h || 0; c ||= ex; c.save(); shape(c); c.clip(); for (const [o, b, al] of [[11, 8, .24], [6, 6, .26], [1, 4, .28]]) { const x = e[0] - d * ((o + k2 * 3) * z - 9 * (1 - z)); c.beginPath(); c.moveTo(x + SL - d * b * r() * .6, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] + HH + 1); c.lineTo(x - SL - d * b * r() * .6, e[1] + HH + 1); c.quadraticCurveTo(x - d * b * (.4 + r()), e[1], x + SL - d * b * r() * .6, e[1] - HH - 1); c.closePath(); c.fillStyle = deep((al + k2 * .08) * z); c.fill(); } c.restore(); },
-get inking() { return inking; }, pending(c) { if (inking) for (let i = Math.max(1, q.length - 1); i < raw.length; i++) mark(c, i, soak(raw[i])); }, ends() { return [raw[0], q[q.length - 1], raw[raw.length - 1], q, raw]; },
+get inking() { return inking; }, pending(c) { if (inking) for (let i = Math.max(1, q.length - 1); i < raw.length; i++) mark(c, i); }, get run() { return Math.abs(raw[raw.length - 1][0] - from); },
+corners() { turns = turns.filter((t) => raw.length - t[3] < 8); const e = raw[raw.length - 1]; return rd && (rx[0] - e[0]) * rd > 2 ? [...turns, [rx, rd, rx[0] - from]] : turns; }, ends() { return [raw[0], q[q.length - 1], raw[raw.length - 1], q, raw]; },
 };
 }
 function inkHand(W, seed, pal, [A, B, E, C], buf) {
@@ -199,21 +208,22 @@ const m = Ink(W, IH, B, E, seed, pal, buf), im = A.createImageData(W, IH), px = 
 let n = -1, s1 = 0, cs = [], ct = [], sl0 = [], sq = 0, dist = 0;
 const paint = () => { const { w, was } = m; for (let i = 0; i < px.length; i++) px[i] = w[i] ? base + 4278190080 : was[i] ? base + (m.film(i) | 0) * 16777216 : 0; A.putImageData(im, 0, 0); };
 const dirs = () => { const [a, , e, , raw] = m.ends(), f = raw[Math.min(raw.length - 1, 3)], z = raw[Math.max(0, raw.length - 3)]; return [f[0] >= a[0] ? 1 : -1, e[0] >= z[0] ? 1 : -1]; };
+const mouth = (x, y, d, cut, lens) => lens.flatMap((v, i) => [[x + d * v - 3.2 * cut[i], y + 15.6 * cut[i]], [x + d * (v + ((i * 7) % 5 - 2) * .45) - 3.2 * cut[i + 1], y + 15.6 * cut[i + 1]]]);
 const now0 = () => ct.slice(1).map((_, i) => .6 + m.nz(i * .83 + sq, dist / 34 + sq) * 5.2);
+const aim = (spd, x, D, ink) => { const was = dist; dist = D; const f = now0(), R = inkRnd((seed * 1373 + n * 7919 + 7) % 1e9), own = ink ? 4 + Math.min(19, spd * 13) : 3 + Math.min(8, spd * 6), reach = inkEdge(x, W) ? Math.min(20, own + 9) : own; dist = was; let v = reach * (.3 + R() * .4); return f.map((o) => { v = Math.max(0, Math.min(reach, v + (R() - .5) * reach * 1.1)); return o * .6 + v; }); };
 function draw(c, lens, live) {
-const [a, b, e, q, raw] = m.ends(); if (raw.length < 2) return; const [d0, d1] = dirs(), grow = Math.min(1, dist / 60); inkTip(c, a[0], a[1], 15.6, 3.2, -d0, cs, sl0.map((v) => v * grow), 4); c.fillStyle = pal.COL; c.fill();
-if (live) { c.beginPath(); c.moveTo(b[0] + 3.2, b[1] - 15.6); c.lineTo(e[0] + 3.2, e[1] - 15.6); c.lineTo(e[0] - 3.2, e[1] + 15.6); c.lineTo(b[0] - 3.2, b[1] + 15.6); c.closePath(); if (m.inking || q.length < 4) { c.fillStyle = pal.COL; c.fill(); } c.lineWidth = 1.3; c.strokeStyle = pal.COL; c.stroke(); }
-inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); if (live) m.pending(c);
+const [a, b, e, q, raw] = m.ends(); if (raw.length < 2) return; const [d0, d1] = dirs(), grow = Math.min(1, dist / 60); s0 = sl0.map((v) => v * grow), K = live ? c : E; inkTip(c, a[0], a[1], 15.6, 3.2, -d0, cs, s0, 4); c.fillStyle = pal.COL; c.fill(); m.heap(K, mouth(a[0], a[1], -d0, cs, s0), a[1], -d0, .07, s1, 4);
+if (live) { c.beginPath(); c.moveTo(b[0] + 3.2, b[1] - 15.6); c.lineTo(e[0] + 3.2, e[1] - 15.6); c.lineTo(e[0] - 3.2, e[1] + 15.6); c.lineTo(b[0] - 3.2, b[1] + 15.6); c.closePath(); if (m.inking) { c.fillStyle = pal.COL; c.fill(); } c.lineWidth = 1.3; c.strokeStyle = pal.COL; c.stroke();
+for (const [p, d, far] of m.corners()) { inkTip(c, p[0], p[1], 15.6, 3.2, d, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); m.heap(c, mouth(p[0], p[1], d, ct, lens), p[1], d, m.full(p), s1 + 9, m.inking ? Math.abs(far) : 3); } }
+inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); if (live) m.pending(c); m.heap(K, mouth(e[0], e[1], d1, ct, lens), e[1], d1, m.full(raw[raw.length - 1]), s1 + 5, m.inking ? m.run : 3);
 }
 return {
 m, paint, get dist() { return dist; }, set dist(v) { dist = v; },
 down(p) { n++; s1 = (seed * 977 + n * 104729 + 1) % 1e9; const R = inkRnd(s1); cs = inkCuts(R); ct = inkCuts(R); sq = R() * 90; dist = 0; let v = 4; sl0 = cs.slice(1).map(() => v = Math.max(0, Math.min(10, v + (R() - .5) * 9))); m.down(p); },
-live() { m.tick(performance.now()); C.clearRect(0, 0, W, IH); m.dry(C); draw(C, now0(), true); paint(); },
-get wet() { return m.wet; },
+aim, live(k = 0, to) { const l = now0(); C.clearRect(0, 0, W, IH); draw(C, k ? l.map((v, i) => v + (to[i] - v) * k) : l, true); paint(); },
 done(spd) {
-m.flush(); if (m.ends()[4].length < 2) return () => {}; const from = now0(), R = inkRnd((seed * 1373 + n * 7919 + 7) % 1e9), edge = inkEdge(m.ends()[2][0], W), own = m.inking ? 4 + Math.min(19, spd * 13) : 3 + Math.min(8, spd * 6), reach = edge ? Math.min(20, own + 9) : own; let v = reach * (.3 + R() * .4); const to = from.map((x) => { v = Math.max(0, Math.min(reach, v + (R() - .5) * reach * 1.1)); return x * .6 + v; }), rate = to.map(() => .6 + R() * .7), sr = R() * 1e6 | 0, d1 = dirs()[1];
-const e = m.ends()[2], stop = (c, lens, z) => m.stop(c, d1, (c) => inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, m.inking ? 26 : 4), inkRnd(sr), z);
-return (u, z = 1) => { C.clearRect(0, 0, W, IH); if (u >= 1 && z >= 1) { draw(B, to, false); return stop(0, to); } m.tick(performance.now()); m.dry(C); const at = u >= 1 ? to : from.map((x, i) => { const k = Math.min(1, u / rate[i] * 1.1); return x + (to[i] - x) * (1 - (1 - k) * (1 - k)); }); draw(C, at, false); stop(C, at, z * z * (3 - 2 * z)); };
+const from = now0(); m.flush(); if (m.ends()[4].length < 2) return () => {}; const to = aim(spd, m.ends()[2][0], dist, m.inking);
+return (u) => { C.clearRect(0, 0, W, IH); if (u >= 1) draw(B, to, false); else draw(C, from.map((x, i) => x + (to[i] - x) * (1 - (1 - u) ** (1 + i % 3))), true); };
 },
 };
 }
@@ -270,9 +280,10 @@ const inkSeed = () => Math.floor(Math.random() * 1e6);
 const inkTap = (el) => { const m = el.querySelector('.mk'), t = m?.lastElementChild; if (!t?.offsetWidth) return ''; const z = inkZ(t), b = el.getBoundingClientRect(), n = t.getBoundingClientRect(); return `t${inkW((b.right - n.left) / z * 2 + IO)},${inkSeed()},${Math.round(t.offsetWidth / z * 2)}`; };
 const inkStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function inkLayers(m, W, z) { const box = document.createElement('span'); box.className = 'ink pen'; box.setAttribute('aria-hidden', 'true'); const cs = [0, 1, 2, 3].map(() => inkCanvas(W)); for (const c of cs) { c.canvas.x0 = 0; inkSit(c.canvas, z); box.append(c.canvas); } m.querySelectorAll('.pen').forEach((p) => p.remove()); m.lastElementChild.before(box); return { box, cs }; }
+function inkOver(m, L, strokes, W, z, end, key, late) { end(1); inkStore(key, inkPress(L.cs, strokes, W)); L.box.remove(); if (late || !m.isConnected) return; m.classList.remove('live'); if (m.closest('.isin')) { m.dataset.was = key; inkSet(m, inkDone.get(key), z); } }
 function inkSettle(m, L, strokes, W, z, end, key) {
-const run = m.inkRun = (m.inkRun || 0) + 1, t0 = performance.now(); const over = () => { end(1); inkStore(key, inkPress(L.cs, strokes, W)); L.box.remove(); if (m.inkRun !== run || !m.isConnected) return; m.classList.remove('live'); if (m.closest('.isin')) { m.dataset.was = key; inkSet(m, inkDone.get(key), z); } };
-if (inkStill()) return over(); const step = (now) => { if (!m.isConnected || m.inkRun !== run) return over(); const u = Math.max(0, (now - t0) / 150), z = Math.max(0, (now - t0) / 400); if (z >= 1) return over(); end(Math.min(1, u), z); requestAnimationFrame(step); }; requestAnimationFrame(step);
+const run = m.inkRun = (m.inkRun || 0) + 1, t0 = performance.now(), over = () => inkOver(m, L, strokes, W, z, end, key, m.inkRun !== run);
+if (inkStill()) return over(); const step = (now) => { if (!m.isConnected || m.inkRun !== run) return over(); const u = Math.max(0, (now - t0) / 90); if (u >= 1) return over(); end(u); requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
 function inkPut(el, x) {
 const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); el.setAttribute('aria-pressed', on); if (!m) return;
@@ -280,8 +291,9 @@ const s = on ? inkOf(x) : '', same = m.dataset.ink === s; m.dataset.ink = s; if 
 const run = m.inkRun = (m.inkRun || 0) + 1; m.classList.remove('live'); m.querySelectorAll('.pen').forEach((p) => p.remove()); m.inkSeen = true;
 if (!on) { delete m.dataset.was; return inkSet(m); }
 if (was || !/^t[\d,]+$/.test(s) || inkStill()) return inkShow(m, m.lastElementChild.offsetWidth);
-const z = inkZ(m.lastElementChild), pal = inkPalette(), one = inkRead(s)[0], L = inkLayers(m, one.W, z), hand = inkHand(one.W, one.seed, pal, L.cs), pts = one.pts, t0 = performance.now(); let i = 1, D = 0; m.classList.add('live'); hand.down(pts[0]);
-const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(.02, (now - t0) / 230)), v = 1 - (1 - u) * (1 - u); for (; i < pts.length && i <= Math.ceil(v * (pts.length - 1)); i++) { D += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); hand.m.move(pts[i]); } hand.dist = Math.round(D); hand.live(); if (u < 1) requestAnimationFrame(step); else inkSettle(m, L, [one], one.W, z, hand.done(one.spd), m.dataset.k + '|' + pal.id + '||' + s); };
+const z = inkZ(m.lastElementChild), pal = inkPalette(), one = inkRead(s)[0], L = inkLayers(m, one.W, z), hand = inkHand(one.W, one.seed, pal, L.cs), pts = one.pts, far = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0), long = 190 + Math.min(170, far * .3), t0 = performance.now(); let i = 1, D = 0, to = null; m.classList.add('live'); hand.down(pts[0]);
+const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(.02, (now - t0) / long)), v = u * (1.5 - .5 * u); for (; i < pts.length && i <= Math.ceil(v * (pts.length - 1)); i++) { D += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); hand.m.move(pts[i]); } hand.dist = Math.round(D); to ||= hand.aim(one.spd, pts[pts.length - 1][0], Math.round(far), true);
+if (u < 1) { hand.live(Math.max(0, (u - .55) / .45), to); requestAnimationFrame(step); } else { const end = hand.done(one.spd); hand.paint(); inkOver(m, L, [one], one.W, z, end, m.dataset.k + '|' + pal.id + '||' + s); } };
 requestAnimationFrame(step);
 }
 let penOn = false, penLate = false;
@@ -297,7 +309,7 @@ const u = (px - n.left) / z * 2 + IO, v = (py - mid) / z * 2 + 50; if (way && (f
 const X = Math.max(lim.l, Math.min(lim.r, u)), wob = lim.h * (1 + Math.sin(X / lim.c + lim.f)) / 1.4; return [Math.round(X), Math.round(Math.max(T + wob, Math.min(F - wob, v)))];
 };
 let lx = x, went = 0, tall = 0, frame = 0, spd = 0, dist = 0, a = at(x, y), last = a, prev = [a, performance.now()], when = prev[1]; const pts = [a];
-const paint = () => { frame = 0; hand.dist = dist; hand.live(); if (hand.wet) ask(); }, ask = () => { frame ||= requestAnimationFrame(paint); };
+const paint = () => { frame = 0; hand.dist = dist; hand.live(); }, ask = () => { frame ||= requestAnimationFrame(paint); };
 hand.down(a.slice()); m.classList.add('live'); penOn = true;
 const held = setInterval(() => { const d = performance.now() - when; if (d > 140 && d < 900 && pts.length > 1) { spd = 0; const h = Math.round(Math.min(1, d / 700) * 20); pts[pts.length - 1][3] = hand.m.hold(h / 20) * 20; ask(); } }, 60);
 return {
