@@ -2630,8 +2630,8 @@ async function practiceNight(id) {
   const used = new Set(all.map((g) => g.name.toLowerCase())), fresh = (l) => l.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase())), names = fresh(FAKE.tix), listed = fresh(FAKE.big);
   // Cash at the door is rung up as real sales on the test server, so those come out the way live lists them: no name, already in.
   // A show that is over has no tickets left to ring up, so its list is all people who paid ahead.
-  const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? Math.round(short * 0.4) : 0;
-  await each(Array.from({ length: Math.ceil(cash / 3) }, () => [1, 2]).flat(), (qty) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: door.product_id, qty }] }));
+  const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? 10 : 0;
+  await each(Array.from({ length: cash }, () => 1), (qty) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: door.product_id, qty }] }));
   await each(names.slice(0, short - cash).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: i % 9 === 4 ? 'venmo' : 'online' })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   await each(listed.slice(0, 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   // Most of them have come through the door.
@@ -2640,13 +2640,13 @@ async function practiceNight(id) {
   await each([...part('tickets', 0.4), ...part('guests', 0.5), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
   const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
   await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), ...FAKE.crew.slice(0, 2).map((n, i) => ['Door: ', 'Security: '][i] + n)].join('\n') });
-  for (const [k, cents, note] of [['start', 30000, ''], ...(cash ? [] : [['in', 204000, 'door cash']]), ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
   // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
   let m = await api('money/' + id);
+  if (!m.drawer.entries.length) for (const [k, cents, note] of [['start', 20000, ''], ['out', 2000, 'ice']]) await api('drawer/' + id, { kind: k, cents, note });
   for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
   const rows = [...m.payouts].sort((a, b) => /^artist/i.test(b.role || '') - /^artist/i.test(a.role || ''));
-  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: FAKE.crew[0] || '' }); }
-  if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 30000 });
+  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 15000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: FAKE.crew[0] || '' }); }
+  if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 10000 });
   // Bar sales for the transactions list.
   const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');
   await each(Array.from({ length: 14 }, (_, i) => ({ product_id: bar[i % bar.length]?.product_id, qty: 1 + (i % 3) })).filter((l) => l.product_id), (l) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [l] }));
