@@ -140,7 +140,7 @@ function placeTips() {
   const ft = layer.querySelector('.tipfoot')?.getBoundingClientRect(); if (ft) taken.push({ l: ft.left - 6, r: ft.right + 6, t: ft.top - 6, b: ft.bottom + 6 });
   for (const e of document.querySelectorAll('.mini-cart')) { const q = e.getBoundingClientRect(); taken.push({ l: q.left, r: q.right, t: q.top, b: q.bottom }); }
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
-  const top0 = 64, bot0 = innerHeight - 64, G = 10;
+  const top0 = 64 * TZ, bot0 = innerHeight - 64 * TZ, G = 10;
   for (const { x, el, r } of items) {
     layer.insertAdjacentHTML('beforeend', `<div class="tipring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbub">${esc(x.t)}</div>`);
     const b = layer.lastElementChild, ring = b.previousElementSibling, w = b.offsetWidth, h = b.offsetHeight;
@@ -243,7 +243,7 @@ async function ticketQr() {
   let j; try { j = await api(`ticketlink?occ=${encodeURIComponent(S.eventId)}&qty=${n || 1}`); } catch (e) { return toast(e.message, true); }
   const q = qrcode(0, 'M'); q.addData(j.url); q.make();
   sheet(`<h2 style="text-align:center">Scan to buy ${j.qty > 1 ? j.qty + ' tickets' : 'a ticket'}</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
-    <p style="text-align:center;color:var(--muted);margin:10px 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.${rest || S.discount ? ` ${[rest && 'drinks and snacks', S.discount && 'the discount'].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase())} ${rest ? 'are' : 'is'} not in it.` : ''}</p>
+    <p style="text-align:center;color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.${rest || S.discount ? ` ${[rest && 'drinks and snacks', S.discount && 'the discount'].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase())} ${rest ? 'are' : 'is'} not in it.` : ''}</p>
     <div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
 // Set a new master PIN: Lief only, confirmed with her own PIN, then the new one typed twice (6 to 10 digits).
@@ -299,11 +299,11 @@ function pinPad(host, done, said = '') {
   };
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">${out ? 'Locked out' : 'Requiem'}</h2><p style="color:var(--muted);margin:0">${out ? (full ? 'Too many tries' : 'Enter the master PIN') : TEST ? FAKE.pin || 'Test version' : 'Enter your PIN'}</p>
+      <img src="${IMG}requiem-mark.svg" alt="" style="height:calc(72px*var(--tz,1))"><h2 style="margin-top:calc(8px*var(--tz,1))">${out ? 'Locked out' : 'Requiem'}</h2><p style="color:var(--muted);margin:0">${out ? (full ? 'Too many tries' : 'Enter the master PIN') : TEST ? FAKE.pin || 'Test version' : 'Enter your PIN'}</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}${say ? `<div class="pinsay" role="alert"><p>${esc(say)}</p>${again ? '<button class="btn main" id="pinAgain">Try again</button>' : ''}</div>` : ''}
-      <p style="font-size:12px;color:var(--muted);margin-top:14px">${out ? `${full ? 'Wait' : TEST ? 'Any 6 numbers here, or wait' : 'Or wait'} ${mins()} minute${mins() === 1 ? '' : 's'}` : esc(S.server.replace('https://', ''))}</p></div></div>`; drawn = look();
+      <p style="font-size:calc(12px*var(--tz,1));color:var(--muted);margin-top:calc(14px*var(--tz,1))">${out ? `${full ? 'Wait' : TEST ? 'Any 6 numbers here, or wait' : 'Or wait'} ${mins()} minute${mins() === 1 ? '' : 's'}` : esc(S.server.replace('https://', ''))}</p></div></div>`; drawn = look();
     if (out && full) host.querySelectorAll('.pin,.keys').forEach((x) => x.remove());
     // A wrong PIN shows a red circle; tapping it clears it.
     const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
@@ -373,7 +373,7 @@ function crewRoles(sh) {
 // Add role: pick a role (or name a new one), then pick who does it.
 function addRoleSheet() {
   sheet(`<h2>Add role</h2><div class="prow">${allRoles().map((r) => `<button class="chip big" data-nr="${esc(r)}">${esc(r)}</button>`).join('')}<button class="chip big" id="nrNew">+ New role</button></div>
-    <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px"></div>
+    <div id="nrBox" style="display:none"><label>New role</label><input id="nrN" placeholder="Like Sound, Bar or Lights" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))"></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok style="display:none">Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelectorAll('[data-nr]').forEach((b) => b.onclick = () => { close(); assignCrew(b.dataset.nr); });
@@ -393,7 +393,7 @@ function doorAddSheet() {
   // so that person can sign in; with PINs off it just marks them as the one on the door.
   const names = peopleFor('Door');
   sheet(`<h2>The door</h2><div class="prow">${names.map((n) => `<button class="chip big${n === S.flyerBy ? ' on' : ''}" data-an="${esc(n)}"${lookOf(n)}>${esc(firstOf(n))}</button>`).join('')}</div>
-    <input id="arO" placeholder="New person" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
+    <input id="arO" placeholder="New person" enterkeyhint="done" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1));margin-top:calc(8px*var(--tz,1))">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     const add = async (n) => { close(); try { S.info = await api('roles', { role: 'Door', add: n }); render(); toast(`${firstOf(n)} is on the door list`); } catch (e) { toast(e.message, true); } };
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => { tap(); close(); if (S.pinOn) return b.dataset.an === S.flyerBy ? null : lock(); S.flyerBy = b.dataset.an; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
@@ -411,7 +411,7 @@ function assignCrew(role) {
   const names = [...new Set([...r0.people, ...peopleFor(role), ...(/^door/i.test(role) ? [] : offered())].filter(Boolean))];
   const chip = (n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-an="${esc(n)}">${esc(firstOf(n))}</button>`;
   const v = sheet(`<h2>${esc(role)}</h2><div class="prow" id="arP">${names.map(chip).join('')}</div>
-    <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px;margin-top:8px">
+    <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1));margin-top:calc(8px*var(--tz,1))">
     <div class="acts"><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
     let saved = false;
     const finish = async () => {
@@ -458,7 +458,7 @@ function setSheet(i) {
   let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
   const tm = setTimes(cur.time_label);
-  sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><div class="trow"><input id="st1" type="time" step="300" value="${tm[0]}" style="${inp}"><span>to</span><input id="st2" type="time" step="300" value="${tm[1]}" style="${inp}"></div>${cur.time_label && !tm[0] ? `<p class="sub" style="margin:6px 0 0">Now: ${esc(cur.time_label)}. Pick a time to change it.</p>` : ''}
+  sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><div class="trow"><input id="st1" type="time" step="300" value="${tm[0]}" style="${inp}"><span>to</span><input id="st2" type="time" step="300" value="${tm[1]}" style="${inp}"></div>${cur.time_label && !tm[0] ? `<p class="sub" style="margin:calc(6px*var(--tz,1)) 0 0">Now: ${esc(cur.time_label)}. Pick a time to change it.</p>` : ''}
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
     drawSt();
@@ -475,7 +475,7 @@ function setSheet(i) {
   });
 }
 function nameSheet(role, done, cancel) {
-  sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px" autocomplete="off">
+  sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))" autocomplete="off">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = () => { close(); cancel?.(); };
     v.querySelector('[data-ok]').onclick = () => { const n = v.querySelector('#nmIn').value.trim(); if (!n) return toast('Type a name', true); close(); done(n); };
@@ -582,14 +582,14 @@ function classStage(items) {
     return `<button class="optchip${opt === k ? ' on' : ''}" data-copt="${esc(k)}"><b>${l}</b><small>${sub}${n ? ` · ${n} in sale` : ''}</small></button>`; }).join('');
   const dates = cur.dates.map((d) => { const n = inSale(d.product_id);
     return `<button class="datechip${n ? ' on' : ''}" data-cdate="${d.product_id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b><small>${d.price_cents ? money(d.price_cents) : 'Free'}${n ? ' · ' + n + ' in sale' : ''}</small></button>`; }).join('');
-  const oneBody = `<p class="fwhen">Pick a date</p><div class="dates" style="margin:6px 0 12px">${dates}</div>`;
-  const packBody = opt !== 'one' ? `<div class="dates" style="margin:6px 0 12px"><button class="btn main" data-cpack="${esc(opt)}" style="padding:16px 26px;font-size:17px">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
+  const oneBody = `<p class="fwhen">Pick a date</p><div class="dates" style="margin:calc(6px*var(--tz,1)) 0 calc(12px*var(--tz,1))">${dates}</div>`;
+  const packBody = opt !== 'one' ? `<div class="dates" style="margin:calc(6px*var(--tz,1)) 0 calc(12px*var(--tz,1))"><button class="btn main" data-cpack="${esc(opt)}" style="padding:calc(16px*var(--tz,1)) calc(26px*var(--tz,1));font-size:calc(17px*var(--tz,1))">Add the ${esc(opts.find((o) => o[0] === opt)?.[1] || 'pack')}</button></div>` : '';
   S.curClass = cur;
   // Same layout as tickets: flyer on top, then the name, then the choices.
   // The picked class shows in the panel; only the other classes stay on the left to swap in.
   return `<div class="stage">${tiles ? `<div class="grid narrow">${tiles}</div>` : ''}<section class="fpanel noflyer">
     <div class="hrow"><h2>${esc(cur.title)}</h2></div>
-    <div class="dates" style="margin:4px 0 6px">${optRow}</div>
+    <div class="dates" style="margin:calc(4px*var(--tz,1)) 0 calc(6px*var(--tz,1))">${optRow}</div>
     ${opt === 'one' ? oneBody : packBody}
     ${bookFor()}</section></div>`;
 }
@@ -646,13 +646,13 @@ const VIEWS = {
       ${S.cat === 'checkin' ? checkinStage() : S.cat === 'classes' ? classStage(items) : S.cat === 'tickets' && items.length ? ticketStage(items)
         : S.cat === 'drinks' ? drinkRows(items)
         : `<div class="grid">${items.map(tile).join('')}${['snacks', 'merch'].includes(S.cat) ? EDIT_ITEMS : items.length ? '' : '<div class="empty">Nothing here yet.</div>'}</div>`}</div>
-      <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:15px;color:var(--muted);margin-left:10px">Close</button>' : ''}</h3>
+      <aside class="cart ${S.cartOpen ? 'open' : ''}"><h3>Current sale ${S.cartOpen ? '<button id="closeCart" style="float:right;font-size:calc(15px*var(--tz,1));color:var(--muted);margin-left:calc(10px*var(--tz,1))">Close</button>' : ''}</h3>
         <div class="lines">${S.cart.map((l, i) => `<div class="line"><div class="n${isTicket(l) ? ' isin' : ''}">${isTicket(l) ? swipe(l.name, { id: l.mark ||= 'm' + inkSeed(), checked_in_at: 1, stroke: '' }) : esc(l.name)}${l.event ? `<small>${esc(l.event)}</small>` : ''}</div>
           ${isTicket(l) ? `<div class="q"><b>${l.qty > 1 ? l.qty + ' ×' : ''}</b></div>` : `<div class="q"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div>`}<div class="a">${money(l.unit * l.qty)}</div></div>`).join('')}</div>
         ${['drinks', 'snacks', 'merch'].includes(S.cat) && S.cart.length ? `<div class="cdisc cartdisc">${discChips()}</div>` : ''}
         ${S.customer ? `<div class="who"><span>👤 ${esc(S.customer.name || S.customer.phone || S.customer.email)}</span><button id="clearWho" style="color:var(--plum);font-weight:600">Remove</button></div>` : ''}
             <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
-        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
+        <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:calc(12px*var(--tz,1));opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
       ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><b class="isin"><span class="mk" data-k="${barMark(t.count)}" data-ink=""><span class="mt">${saleWords(t.count)} · Review ${money(t.total)}</span></span></b></button>` : ''}`;
   },
@@ -687,7 +687,7 @@ const VIEWS = {
 
   scan() {
     return `<div class="page"><h2>QR scan</h2>
-      <button class="btn main" id="qrGo" style="width:100%;padding:22px;font-size:20px;margin-bottom:14px">Scan a ticket QR code</button>
+      <button class="btn main" id="qrGo" style="width:100%;padding:calc(22px*var(--tz,1));font-size:calc(20px*var(--tz,1));margin-bottom:calc(14px*var(--tz,1))">Scan a ticket QR code</button>
       <p style="color:var(--muted);margin-top:0">Or find someone by name, phone or email.</p>
       <input class="search" id="who" placeholder="Name, phone or email" autocomplete="off">
       <div id="scanOut"></div><div class="card" id="whoList" style="display:none"></div></div>`;
@@ -751,8 +751,8 @@ const VIEWS = {
       ${S.info?.etiquette?.length ? `<div class="card wetq"><h3>Dance floor etiquette</h3><ul class="etq">${S.info.etiquette.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
       <div class="card wtext">${esc(w).replace(/\n/g, '<br>')}</div>
       <div class="card"><label>Full name</label><input id="wn" autocomplete="off">
-        <div style="display:flex;gap:8px"><div style="flex:1"><label>Phone</label><input id="wp" data-num="tel" inputmode="none" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
-        <label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:16px;color:var(--ink)"><input type="checkbox" id="wa" style="width:26px;height:26px;flex:none"> I have read this waiver and agree to it.</label>
+        <div style="display:flex;gap:calc(8px*var(--tz,1))"><div style="flex:1"><label>Phone</label><input id="wp" data-num="tel" inputmode="none" autocomplete="off"></div><div style="flex:1"><label>Email</label><input id="we" inputmode="email" autocomplete="off"></div></div>
+        <label style="display:flex;gap:calc(10px*var(--tz,1));align-items:center;margin-top:calc(14px*var(--tz,1));font-size:calc(16px*var(--tz,1));color:var(--ink)"><input type="checkbox" id="wa" style="width:calc(26px*var(--tz,1));height:calc(26px*var(--tz,1));flex:none"> I have read this waiver and agree to it.</label>
         <label>Sign here</label><canvas id="wsig" class="sigpad"></canvas>
         <div class="acts"><button class="btn o" id="wclear">Clear</button><button class="btn main" id="wsign">Sign</button></div></div></div>`;
   },
@@ -763,20 +763,20 @@ const VIEWS = {
     const n = S.net || {};
     return `<div class="page gear"><h2>Settings</h2>
       <div class="card gdoor"><div class="grp">Working the door</div>
-        ${S.pinOn ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
+        ${S.pinOn ? '' : `<div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
         ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
-        <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
+        <p style="color:var(--muted);margin:calc(8px*var(--tz,1)) 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
         <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}${TEST ? '<button class="btn o" id="seeOut">Lock out screen</button>' : ''}</div>
-        ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
+        ${S.pinOn ? `<div class="grp" style="margin-top:calc(12px*var(--tz,1))">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
         <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${S.sq?.on ? `<p><span class="netdot ${sqLate() ? 'off' : 'on'}"></span>${esc(sqSays(S.sq))}</p>` : ''}
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button><button class="btn o sm" id="reloadApp">Refresh app</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
-        ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:12px;color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
-        <p style="font-size:12px;color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:12px;color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
-      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:8px;flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
-      <div class="card glook"><div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:6px">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
+        ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
+        <p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
+      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
+      <div class="card glook">${sizeRow()}<div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:calc(6px*var(--tz,1))">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}">${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
 </div>`;
   },
 };
@@ -811,7 +811,7 @@ function salesCard() {
 function askPin(title, note = '') {
   return new Promise((ok) => {
     let pin = '';
-    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2>${note ? `<p style="color:var(--muted);text-align:center;margin:0 0 8px">${note}</p>` : ''}<div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>`, (v, close) => {
+    const veil = sheet(`<h2 style="text-align:center">${esc(title)}</h2>${note ? `<p style="color:var(--muted);text-align:center;margin:0 0 calc(8px*var(--tz,1))">${note}</p>` : ''}<div class="pin"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>`, (v, close) => {
       const dots = () => { v.querySelector('.pin').innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join(''); };
       v.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
         tap(); const k = b.dataset.k;
@@ -1000,10 +1000,31 @@ function ticketWays() {
   const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.n).sort((a, b) => at(a[0]) - at(b[0]));
 }
 // An iPad held sideways has drink sales under the drawer and ticket sales over revenue. Everything else has them the other way around.
-const IPAD = NATIVE || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), padSide = matchMedia('(min-width:1000px) and (orientation:landscape)');
+// ---------- text size ----------
+// Seven small steps, kept on this device. The whole stylesheet is written again with every size multiplied, so rows, circles and spaces grow with
+// the words and each layout stays the one made for that much room. The lines that tell a phone from a tablet (700 wide, 500 tall) stay put.
+const SIZES = [.92, 1, 1.08, 1.16, 1.24, 1.32, 1.4]; let TZ = 1, tzStep = 1, tzRaw = null, tzNow = 1;
+const tzShort = () => Math.min(screen.width || innerWidth, screen.height || innerHeight);
+// The biggest step this screen has room for: about 295 across on a phone, 600 on an iPad, a small laptop's page on a computer.
+const tzMost = () => { const s = tzShort(), touch = IPAD || /iPhone|iPod|Android/.test(navigator.userAgent), top = touch ? s / (s < 700 ? 295 : 600) : Math.min(innerWidth < 700 ? innerWidth / 295 : innerWidth / 900, innerWidth < 700 ? 9 : innerHeight / 500); let i = SIZES.length - 1; while (i > 1 && SIZES[i] > top + .002) i--; return i; };
+const tzCss = (css, z) => css.replace(/@media[^{]*\{|(\d*\.?\d+)px/g, (m, n) => (n === undefined ? m.replace(/(\d+(?:\.\d+)?)px/g, (q, k) => (/^(500|501|700|701)$/.test(k) ? q : +(k * z).toFixed(2) + 'px')) : +n <= 1.5 ? m : +(n * z).toFixed(2) + 'px'));
+function sizeSet() {
+  const el = document.getElementById('rqcss'); if (!el) return; tzRaw ??= el.textContent; const step = Math.min(tzStep, tzMost()), z = SIZES[step]; tzNow = step; if (z === TZ) return;
+  TZ = z; el.textContent = z === 1 ? tzRaw : tzCss(tzRaw, z); document.documentElement.style.setProperty('--tz', z); inkDone.clear(); padAsk();
+}
+async function sizeLoad() { const v = parseInt(await loadP('size').catch(() => ''), 10); tzStep = v >= 0 && v < SIZES.length ? v : IPAD && tzShort() >= 700 ? 2 : 1; sizeSet(); }
+const sizeRow = () => (document.getElementById('rqcss') ? `<div class="grp">Text size</div><div class="tzrow"><button class="btn o" id="tzLess" aria-label="Smaller text"${tzNow <= 0 ? ' disabled' : ''}>–</button><div class="tzat"><span class="tzdots">${SIZES.slice(0, tzMost() + 1).map((_, i) => `<i class="${i === tzNow ? 'on' : ''}"></i>`).join('')}</span><small>${tzNow + 1} of ${tzMost() + 1}</small></div><button class="btn o" id="tzMore" aria-label="Bigger text"${tzNow >= tzMost() ? ' disabled' : ''}>+</button></div>` : '');
+// The control stays under the finger while the page around it grows or shrinks.
+function sizeStep(by) {
+  tap(); tzStep = Math.max(0, Math.min(tzMost(), tzNow + by)); saveP('size', tzStep); const at = document.querySelector('.tzrow')?.getBoundingClientRect().top; sizeSet(); render();
+  const r = document.querySelector('.tzrow'), pg = r?.closest('.page'); if (pg && at != null) pg.scrollTop += r.getBoundingClientRect().top - at;
+}
+addEventListener('resize', () => { if (tzRaw === null) return; const was = TZ; sizeSet(); if (was !== TZ && S.token && !locked && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) render(); });
+const IPAD = NATIVE || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); let padSide = null;
 if (IPAD) document.documentElement.classList.add('ipad');
-const padWide = () => IPAD && padSide.matches;
-padSide.addEventListener?.('change', () => { if (IPAD && S.tab === 'money' && S.token) render(); });
+const padWide = () => IPAD && !!padSide?.matches, padTurn = () => { if (S.tab === 'money' && S.token) render(); };
+// The same line the stylesheet draws, so it moves with the text size too.
+function padAsk() { if (!IPAD) return; padSide?.removeEventListener?.('change', padTurn); padSide = matchMedia(`(min-width:${1000 * TZ}px) and (orientation:landscape)`); padSide.addEventListener?.('change', padTurn); }
 function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], rows = ticketRows();
@@ -1412,6 +1433,7 @@ function wire() {
     };
   }
   document.querySelectorAll('[data-dchip]').forEach((b) => b.onclick = () => pickDiscount(b.dataset.dchip));
+  on('#tzLess', () => sizeStep(-1)); on('#tzMore', () => sizeStep(1));
   on('[data-theme]', (b) => { S.theme = b.dataset.theme; saveP('theme2', S.theme); savePrefs(); if (S.info && myName()) S.info.looks = { ...(S.info.looks || {}), [myName().toLowerCase()]: S.theme }; applyTheme(); render(); });
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
@@ -1420,8 +1442,8 @@ function wire() {
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
-  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 6px">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 6px">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
-    ${/^lief\b/i.test(myName()) ? '<p style="color:var(--muted);margin:10px 0 0">Resetting someone takes the master PIN.</p>' : ''}`, (v, close) => {
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
+    ${/^lief\b/i.test(myName()) ? '<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p>' : ''}`, (v, close) => {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
@@ -1453,7 +1475,7 @@ function wire() {
   // The typed method: tapping it lights it up right away, it grows with what's typed (40 letters at most), onto more lines once the row is full, and leaving
   // it empty hands the highlight back to cash.
   { const o = document.querySelector('.pother'), chips = () => document.querySelectorAll('[data-phow]');
-    const fit = () => { o.style.width = '70px'; o.style.height = '0'; o.style.padding = '0 6px'; const w = Math.min(o.parentElement.parentElement.clientWidth - 28, Math.max(70, 28 + Math.ceil([...o.value].length * 8.6))); o.style.width = (o.value ? w : 70) + 'px'; const t = o.value ? o.scrollHeight : 18, h = Math.max(70, t + 24); o.style.height = h + 'px'; o.style.paddingTop = o.style.paddingBottom = (h - t) / 2 - 1 + 'px'; };
+    const fit = () => { o.style.width = 70 * TZ + 'px'; o.style.height = '0'; o.style.padding = `0 ${6 * TZ}px`; const w = Math.min(o.parentElement.parentElement.clientWidth - 28 * TZ, Math.max(70, 28 + Math.ceil([...o.value].length * 8.6)) * TZ); o.style.width = (o.value ? w : 70 * TZ) + 'px'; const t = o.value ? o.scrollHeight : 18 * TZ, h = Math.max(70 * TZ, t + 24 * TZ); o.style.height = h + 'px'; o.style.paddingTop = o.style.paddingBottom = (h - t) / 2 - 1 + 'px'; };
     if (o) { fit();
       const pick = () => { o.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
       o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); document.querySelector('.paydrawer [data-pgo]')?.click(); } });
@@ -1740,8 +1762,8 @@ function pickDiscount(id) {
 function customDiscount(after) {
   let type = S.discount?.id === 'custom' ? S.discount.type : 'pct';
   sheet(`<h2>Custom discount</h2>
-    <div class="cats" style="padding:0;margin-bottom:10px"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
-    <input id="cdv" data-num="decimal" inputmode="none" placeholder="Amount" style="width:100%;font-size:20px;padding:12px;border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
+    <div class="cats" style="padding:0;margin-bottom:calc(10px*var(--tz,1))"><button data-t="pct">% off</button><button data-t="off">$ off</button></div>
+    <input id="cdv" data-num="decimal" inputmode="none" placeholder="Amount" style="width:100%;font-size:calc(20px*var(--tz,1));padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink)">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Apply</button></div>`, (v, close) => {
     const mark = () => v.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === type));
     v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { type = b.dataset.t; mark(); }); mark();
@@ -1792,7 +1814,7 @@ const canBook = () => !!S.master || /^lief\b/i.test(myName());
 
 // split: payout amounts also get a Clear.
 function amountSheet(title, cents, save, extra = '', split = false) {
-  sheet(`<div class="ashead"><h2>${esc(title)}</h2></div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:28px;padding:12px;border:1px solid var(--line);border-radius:0">${extra}
+  sheet(`<div class="ashead"><h2>${esc(title)}</h2></div><input id="as" data-num="decimal" inputmode="none" placeholder="0.00" value="${cents == null ? '' : (cents / 100).toFixed(2)}" style="width:100%;font-size:calc(28px*var(--tz,1));padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0">${extra}
     <div class="acts">${split ? '<button class="btn o redclear" data-clr>Clear</button>' : ''}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Set</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close; const i = v.querySelector('#as'); setTimeout(() => i.focus(), 50);
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
@@ -1811,7 +1833,7 @@ function drawerSheet(kind) {
     if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
     S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
-  }, kind === 'in' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
+  }, kind === 'in' ? '<label style="display:block;margin-top:calc(10px*var(--tz,1));font-size:calc(13px*var(--tz,1));font-weight:600">What for?</label><input id="an" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))">' : '');
 }
 // What a payout method is called on screen. 'square' is one to send later through Square Bill Pay. The app never sends it.
 // How a payout was paid, in the words on its row: paid in cash, by square, or in whatever was typed in the blank.
@@ -1838,7 +1860,7 @@ async function personPaySheet(preRole) {
   const namesFor = (r) => peopleFor(r);
   const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
   sheet(`<h2>Who and why</h2><label>Who</label><div class="prow" id="nRow"></div>
-    <input id="pn" placeholder="Someone else" style="${inp};margin-top:8px">
+    <input id="pn" placeholder="Someone else" style="${inp};margin-top:calc(8px*var(--tz,1))">
     <label>Role</label><div class="prow"><span id="rRow" style="display:contents"></span><input id="newRole" class="chip big newrole" maxlength="16" placeholder="new role" autocomplete="off"></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     const draw = () => {
@@ -1851,7 +1873,7 @@ async function personPaySheet(preRole) {
     draw();
     // New role: the last circle takes a typed role (16 letters at most) and lights up while it has one.
     const nr = v.querySelector('#newRole');
-    nr.oninput = () => { nr.style.width = Math.max(62, 24 + nr.value.length * 8) + 'px'; const t = nr.value.trim(); nr.classList.toggle('on', !!t); role = t || preRole || 'Artists'; name = ''; draw(); if (t) v.querySelectorAll('#rRow .chip.on').forEach((b) => b.classList.remove('on')); };
+    nr.oninput = () => { nr.style.width = Math.max(62, 24 + nr.value.length * 8) * TZ + 'px'; const t = nr.value.trim(); nr.classList.toggle('on', !!t); role = t || preRole || 'Artists'; name = ''; draw(); if (t) v.querySelectorAll('#rRow .chip.on').forEach((b) => b.classList.remove('on')); };
     v.querySelector('#pn').oninput = () => { if (v.querySelector('#pn').value) { name = ''; v.querySelectorAll('#nRow .chip.on').forEach((b) => b.classList.remove('on')); } };
     v.querySelector('[data-x]').onclick = close;
     // Add: puts them on the payout list with no amount yet. Their $ circle on the row sets it, and pay marks it paid.
@@ -1873,9 +1895,9 @@ function needPerson(then) {
 function customerSheet(note, then, strict) {
   sheet(`<h2>Customer</h2>${note ? `<p style="color:var(--muted);margin:0">${esc(note)}</p>` : ''}
     <label>Search people</label><input id="cq" placeholder="Name, phone or email" autocomplete="off"><div id="cres"></div>
-    <div class="grp" style="margin-top:14px">Or add someone new</div>
+    <div class="grp" style="margin-top:calc(14px*var(--tz,1))">Or add someone new</div>
     <label>Name</label><input id="cn"><label>Phone</label><input id="cp" data-num="tel" inputmode="none"><label>Email</label><input id="ce" inputmode="email">
-    <button class="chip" id="ck" style="margin-top:12px">in the know</button>
+    <button class="chip" id="ck" style="margin-top:calc(12px*var(--tz,1))">in the know</button>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Use</button></div>`, (v, close) => {
     let t; const q = v.querySelector('#cq');
     q.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
@@ -2268,8 +2290,8 @@ function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Pick a night</h2><div class="evgrid${shows.length < 3 || shows.length === 4 ? ' two' : ''}">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
-    ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
+  sheet(`<h2>Pick a night</h2><div class="evgrid${shows.length < 3 || shows.length === 4 ? ' two' : ''}">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:calc(16px*var(--tz,1))">Past shows</button>' : ''}
+    ${classes.length ? `<h2 style="margin-top:calc(18px*var(--tz,1))">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
       <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
     const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
     v.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pk); });
@@ -2329,8 +2351,8 @@ window.addEventListener('contextmenu', (e) => { if (dragIt || e.target.closest?.
 function fitDrinks() {
   const g = document.querySelector('.grid.drows'); if (!g) return;
   const rows = [...g.querySelectorAll('.drow')], most = Math.max(1, ...rows.map((r) => r.children.length));
-  const fit = Math.min(150, Math.floor((g.clientHeight - 24) / rows.length) - 62, Math.floor((g.clientWidth - 28 - (most - 1) * 12) / most));
-  g.style.setProperty('--dt', Math.max(84, fit) + 'px');
+  const fit = Math.min(150 * TZ, Math.floor((g.clientHeight - 24 * TZ) / rows.length) - 62 * TZ, Math.floor((g.clientWidth - 28 * TZ - (most - 1) * 12 * TZ) / most));
+  g.style.setProperty('--dt', Math.max(84 * TZ, fit) + 'px');
 }
 window.addEventListener('resize', fitDrinks);
 // Every drink (or, from the snacks page, every snack), hidden ones too. The circle on the right shows or hides one on the register; tapping its
@@ -2349,7 +2371,7 @@ async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
       let j; try { j = await api('photolink'); } catch (e) { return toast(e.message, true); }
       const q = qrcode(0, 'M'); q.addData(j.url); q.make();
       sheet(`<h2 style="text-align:center">Scan with your phone</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
-        <p style="text-align:center;color:var(--muted);margin:10px 0 0">Tap a drink or snack on your phone and send it a photo. The link works for 3 hours.</p>
+        <p style="text-align:center;color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Tap a drink or snack on your phone and send it a photo. The link works for 3 hours.</p>
         <div class="acts"><button class="btn main" data-x>Done</button></div>`, (w, shut) => { w.querySelector('[data-x]').onclick = () => { shut(); close(); itemsSheet(cat); }; });
     };
     const draw = () => {
@@ -2372,7 +2394,7 @@ function itemSheet(p, from) {
   sheet(`<h2>${p ? 'Change ' + esc(p.name) : from === 'snacks' ? 'New snack' : 'New drink'}</h2>
     <div class="itedit"><button class="itpic" data-pic>${p?.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span>${p?.image ? 'New photo' : 'Photo'}</span></button><input type="file" accept="image/*" hidden>
     <div><label>Name</label><input id="in" maxlength="40" value="${esc(p?.name || '')}" style="${inp}"><label>Price</label><input id="ip" data-num="decimal" inputmode="none" placeholder="0.00" value="${p ? (p.price_cents / 100).toFixed(2) : ''}" style="${inp}">
-    <div class="prow" style="margin-top:12px"><button class="chip big" data-c="drinks">Drink</button><button class="chip big" data-c="snacks">Snack</button></div></div></div>
+    <div class="prow" style="margin-top:calc(12px*var(--tz,1))"><button class="chip big" data-c="drinks">Drink</button><button class="chip big" data-c="snacks">Snack</button></div></div></div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
     const back = () => { close(); itemsSheet(from); };
     v.onclick = (e) => { if (e.target === v) back(); };
@@ -2498,14 +2520,14 @@ function checkinStage() {
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pastpick="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Past shows</h2><div class="evgrid${[1, 2, 4].includes(S.catalog?.past?.length) ? ' two' : ''}">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
+  sheet(`<h2>Past shows</h2><div class="evgrid${[1, 2, 4].includes(S.catalog?.past?.length) ? ' two' : ''}">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:calc(16px*var(--tz,1))">Upcoming shows</button>`, (v, close) => {
     v.querySelectorAll('[data-pastpick]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pastpick); });
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
 }
 // Which list a typed name goes on. Only Lief can add to friends and crew.
 const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
-const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()].slice(0, innerWidth < 600 && ADDTO().length < 2 ? -7 : undefined);
+const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()].slice(0, innerWidth < 600 * TZ && ADDTO().length < 2 ? -7 : undefined);
 // Shows the choice without redrawing the bar, so the keyboard stays up.
 const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
 let adding = false;
@@ -2549,8 +2571,8 @@ function showPerson(j) {
   if (j.error) { out.innerHTML = `<div class="flag">${esc(j.error)}</div>`; return; }
   const c = j.customer || {};
   out.innerHTML = `<div class="card">${c.flagged ? `<div class="flag">Do not admit: ${esc(c.flagged.note)} (${esc(c.flagged.until)})</div>` : ''}
-    <h2>${esc(c.name || '(no name)')}</h2><p style="margin:4px 0;color:var(--muted)">${j.type === 'booking' ? 'Ticket for this event' : `${j.balance ?? 0} tokens`}${j.booking_here ? ' · booked tonight' : ''}</p>
-    <button class="btn main" id="ciGo" style="width:100%;margin-top:8px">Check in</button></div>`;
+    <h2>${esc(c.name || '(no name)')}</h2><p style="margin:calc(4px*var(--tz,1)) 0;color:var(--muted)">${j.type === 'booking' ? 'Ticket for this event' : `${j.balance ?? 0} tokens`}${j.booking_here ? ' · booked tonight' : ''}</p>
+    <button class="btn main" id="ciGo" style="width:100%;margin-top:calc(8px*var(--tz,1))">Check in</button></div>`;
   document.getElementById('ciGo').onclick = async () => {
     if (c.flagged && !confirm(`${c.name} is on the do not admit list. Check in anyway?`)) return;
     try {
@@ -2817,7 +2839,7 @@ async function connectReader(simulated) {
 function permissionHelp(e) {
   if (!NATIVE || !/iPad|iPhone|Macintosh/.test(navigator.userAgent) || !/location|bluetooth|permission|authoriz/i.test(e?.message || '')) return false;
   sheet(`<h2>The reader needs two switches</h2><p style="color:var(--muted)">Location and Bluetooth both have to be on for Requiem. The iPad only asks once, so after a "don't allow" the switches live in Settings.</p>
-    <p style="color:var(--muted);font-size:13px">${esc(e.message || '')}</p>
+    <p style="color:var(--muted);font-size:calc(13px*var(--tz,1))">${esc(e.message || '')}</p>
     <div class="acts"><button class="btn o" data-x>Not now</button><button class="btn main" data-ok>Open Settings</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     v.querySelector('[data-ok]').onclick = () => { close(); window.location.href = 'app-settings:'; };
@@ -3066,7 +3088,7 @@ async function boot() {
   S.eventId = (await loadP('event')) || null;
   S.flyerBy = (await loadP('flyerBy')) || '';
   S.master = !!(await loadP('master'));
-  S.theme = (await loadP('theme2')) || 'blue'; applyTheme();
+  S.theme = (await loadP('theme2')) || 'blue'; applyTheme(); await sizeLoad(); padAsk();
   S.extraTabs = JSON.parse((await loadP('extraTabs')) || '[]');
   S.offCats = JSON.parse((await loadP('offCats')) || '[]');
   S.mode = (await loadP('mode')) || (S.offCats.includes('tickets') && !S.offCats.includes('classes') ? 'classes' : 'shows');
