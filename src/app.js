@@ -237,11 +237,13 @@ function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.o
 const qrMode = () => !NATIVE && simOk === false;
 async function ticketQr() {
   if (!S.eventId) return toast('Pick a show at the top first', true);
-  const n = S.cart.filter((x) => x.kind === 'ticket').reduce((a, x) => a + (x.qty || 1), 0) || 1;
-  let j; try { j = await api(`ticketlink?occ=${encodeURIComponent(S.eventId)}&qty=${n}`); } catch (e) { return toast(e.message, true); }
+  const n = S.cart.filter(isTicket).reduce((a, x) => a + (x.qty || 1), 0), rest = S.cart.some((l) => !isTicket(l));
+  // The code goes to the website's checkout, which sells tickets at the listed price and nothing else.
+  if (rest && !n) return toast('The QR code only sells tickets. Take cash for this, or ring it up on Square.', true);
+  let j; try { j = await api(`ticketlink?occ=${encodeURIComponent(S.eventId)}&qty=${n || 1}`); } catch (e) { return toast(e.message, true); }
   const q = qrcode(0, 'M'); q.addData(j.url); q.make();
   sheet(`<h2 style="text-align:center">Scan to buy ${j.qty > 1 ? j.qty + ' tickets' : 'a ticket'}</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
-    <p style="text-align:center;color:var(--muted);margin:10px 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.</p>
+    <p style="text-align:center;color:var(--muted);margin:10px 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.${rest || S.discount ? ` ${[rest && 'drinks and snacks', S.discount && 'the discount'].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase())} ${rest ? 'are' : 'is'} not in it.` : ''}</p>
     <div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
 // Set a new master PIN: Lief only, confirmed with her own PIN, then the new one typed twice (6 to 10 digits).
@@ -405,14 +407,15 @@ function assignCrew(role) {
     const wire = (b) => b.onclick = () => { tap(); const n = b.dataset.an; if (picked.has(n)) picked.delete(n); else picked.add(n); b.classList.toggle('on', picked.has(n)); };
     v.querySelectorAll('[data-an]').forEach(wire);
     const o = v.querySelector('#arO');
-    o.onkeydown = (e) => {
-      if (e.key !== 'Enter' || !o.value.trim()) return;
-      const n = o.value.trim(); o.value = ''; picked.add(n);
+    // The names are saved as one line per role with commas between, so a comma or colon can't be part of a name.
+    const typed = () => {
+      const n = o.value.replace(/[,:]/g, ' ').replace(/\s+/g, ' ').trim(); o.value = ''; if (!n) return; picked.add(n);
       if (!v.querySelector(`[data-an="${CSS.escape(n)}"]`)) { v.querySelector('#arP').insertAdjacentHTML('beforeend', chip(n)); wire(v.querySelector('#arP').lastElementChild); }
       else v.querySelector(`[data-an="${CSS.escape(n)}"]`).classList.add('on');
     };
-    v.querySelector('[data-ok]').onclick = () => { tap(); finish(); };
-    v.onclick = (e) => { if (e.target === v) finish(); };
+    o.onkeydown = (e) => { if (e.key === 'Enter') typed(); };
+    v.querySelector('[data-ok]').onclick = () => { tap(); typed(); finish(); };
+    v.onclick = (e) => { if (e.target === v) { typed(); finish(); } };
   });
   return v;
 }
@@ -443,11 +446,13 @@ function setSheet(i) {
     const drawSt = () => { v.querySelector('#ssR').innerHTML = ['Inside', 'Outside'].map((x) => `<button class="chip big${x === stage ? ' on' : ''}" data-ss="${x}">${x}</button>`).join(''); v.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { stage = b.dataset.ss; drawSt(); }); };
     drawSt();
     v.querySelector('[data-x]').onclick = close;
-    v.querySelector('[data-rm]')?.addEventListener('click', async () => { list.splice(i, 1); close(); await saveLineup(list); });
+    let sent = false;
+    v.querySelector('[data-rm]')?.addEventListener('click', async () => { if (sent) return; sent = true; list.splice(i, 1); close(); try { await saveLineup(list); } catch (e) { toast(e.message, true); } });
     v.querySelector('[data-ok]').onclick = async () => {
       const t1 = v.querySelector('#st1').value, t2 = v.querySelector('#st2').value;
       const r = { dj: v.querySelector('#sd').value.trim().replace(/[|,]/g, ' '), stage, time_label: t1 ? setLabel(t1) + (t2 ? ' to ' + setLabel(t2) : '') : cur.time_label && !tm[0] ? cur.time_label : '' };
       if (!r.dj) return toast('Add a name', true);
+      if (sent) return; sent = true;
       if (i == null) list.push(r); else list[i] = r; close(); try { await saveLineup(list); } catch (e) { toast(e.message, true); }
     };
   });
@@ -1642,9 +1647,10 @@ function amountSheet(title, cents, save, extra = '', split = false) {
 }
 function drawerSheet(kind) {
   const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', out: 'Take cash out of the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
+  const key = saleKey(); // one sheet is one entry, however often Set is pressed
   amountSheet(t, kind === 'start' ? S.money?.drawer.start || null : null, async (c, v) => {
     if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
-    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName() }); render();
+    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
 }
@@ -2166,7 +2172,8 @@ function itemSheet(p, from) {
       const name = v.querySelector('#in').value.trim(), price = dollars(v.querySelector('#ip').value || 'x');
       if (!name) return toast('Give it a name', true);
       if (!(price >= 0)) return toast('Give it a price', true);
-      try { await api('item', { id: p?.id, name, price_cents: price, category: cat, ...(photo ? { photo } : {}) }); back(); } catch (e) { toast(e.message, true); }
+      const b = v.querySelector('[data-ok]'); b.disabled = true;
+      try { await api('item', { id: p?.id, name, price_cents: price, category: cat, ...(photo ? { photo } : {}) }); back(); } catch (e) { b.disabled = false; toast(e.message, true); }
     };
   });
 }
