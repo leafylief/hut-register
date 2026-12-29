@@ -1005,3 +1005,4 @@ html .page.money .dsales .tsl.dkline{width:100%;height:40px;min-height:40px;flex
 .sheet.exsheet:has(#exn){max-height:calc(100dvh - 32px)}
 @media (max-width:480px),(max-height:500px){.exsheet:has(>.numpad) .prow{display:none}}
 @media (max-height:500px){.sheet.exsheet:has(>.numpad){display:grid}}
+@media (max-width:350px){.page.money .drawer .acts4{gap:2px;margin-left:-8px;margin-right:-8px}.page.money .drawer .acts4 .btn{width:62px;height:62px;font-size:10px}}
