@@ -1285,7 +1285,7 @@ function wire() {
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
     const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
-  (b) => { const g = G(b.dataset.gplus); if (g) setPlus(g, (g.plus || 0) - 1); });
+  (b) => { const g = G(b.dataset.gplus); if (!g) return; if (g.grp !== 'guests' && g.grp !== 'tickets' && !canBook()) return toast('Only Lief can take a plus one off friends or crew'); setPlus(g, (g.plus || 0) - 1); });
   // check in
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
   // flyering
@@ -2251,10 +2251,10 @@ const delOff = () => { clearTimeout(delIdle); if (!S.delMode) return; S.delMode 
 const delStay = () => { clearTimeout(delIdle); delIdle = setTimeout(delOff, 10000); };
 document.addEventListener('pointerdown', (e) => {
   holdSkip = false; clearTimeout(delHold); if (S.delMode) delStay();
-  const f = e.target instanceof Element && e.target.closest('.glcols .hrow')?.querySelector('[data-fold]'); if (!f || S.delMode || !canBook() || !e.isPrimary || e.button) return;
+  const f = e.target instanceof Element && e.target.closest('.glcols .hrow')?.querySelector('[data-fold]'); if (!f || S.delMode || !e.isPrimary || e.button) return;
   const r = f.getBoundingClientRect(); if (e.clientX < r.right - 80) return;
   delFrom = [e.clientX, e.clientY]; const k = f.dataset.fold.slice(2);
-  delHold = setTimeout(() => { tap(); holdSkip = true; if (!S.guests.some((g) => delList(g) === k)) return toast(k === 'tickets' ? 'Bought tickets can\'t be deleted here' : 'No names here to delete'); S.delMode = k; S.delAsk = null; S.fold = { ...(S.fold || {}), ['gl' + k]: false }; delStay(); render(); }, 500);
+  delHold = setTimeout(() => { tap(); holdSkip = true; if (!canBook()) return toast('Only Lief can delete names from a list'); if (!S.guests.some((g) => delList(g) === k)) return toast(k === 'tickets' ? 'Bought tickets can\'t be deleted here' : 'No names here to delete'); S.delMode = k; S.delAsk = null; S.fold = { ...(S.fold || {}), ['gl' + k]: false }; delStay(); render(); }, 500);
 }, true);
 document.addEventListener('pointermove', (e) => { if (delFrom && Math.hypot(e.clientX - delFrom[0], e.clientY - delFrom[1]) > 12) { clearTimeout(delHold); delFrom = null; } }, true);
 ['pointerup', 'pointercancel'].forEach((k) => document.addEventListener(k, () => { clearTimeout(delHold); delFrom = null; }, true));
