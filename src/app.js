@@ -1123,8 +1123,8 @@ const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
 const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 1e6}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>${FAKE.rip.includes(nm) ? '<i class="rip">RIP</i>' : ''}`;
 // Where a drawing sits: sized by the name's own letters. On the review bar it is a third taller, so it covers the letters from top to tail.
 const inkZ = (t) => (parseFloat(getComputedStyle(t).fontSize) || 17) / 17 * (t.closest('.mini-cart') ? 1.35 : 1);
-// The review words are as big as the bar's own size, and only a line too long for the phone gets smaller, with room left for the ends of the stroke.
-function barFit() { const b = document.querySelector('.mini-cart'), t = b?.querySelector('.mt'); if (!t) return; t.style.fontSize = ''; const w = t.scrollWidth, room = b.clientWidth - 40; if (room > 0 && w > room) t.style.fontSize = Math.floor((parseFloat(getComputedStyle(t).fontSize) || 26) * room / w * 10) / 10 + 'px'; }
+// The review words are one and a half times a name. Only a line too long for the phone gets smaller, and both ends of the stroke stay on the screen.
+function barFit() { const b = document.querySelector('.mini-cart'), t = b?.querySelector('.mt'), m = t?.parentElement; if (!t || !b.clientWidth) return; t.style.fontSize = ''; const f = parseFloat(getComputedStyle(t).fontSize) || 26; t.style.fontSize = Math.floor(Math.min(f, b.clientWidth / (t.offsetWidth / f + 3.1)) * 10) / 10 + 'px'; const nw = Math.round(t.offsetWidth / inkZ(t) * 2); m.dataset.ink = `t${inkW(IO + nw + 46)},${+m.dataset.k},${nw}`; }
 const inkSit = (c, z) => { c.style.cssText = `left:${(c.x0 - IO) / 2 * z}px;margin-top:${-25 * z}px;width:${c.width / 2 * z}px;height:${50 * z}px`; };
 const inkDone = new Map(); // finished drawings by name and line, newest last, so a redraw of the page puts them straight back
 function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z); m.prepend(c); } }
@@ -1149,7 +1149,7 @@ function inkFit(root = document, again) {
     if (c?.width && !m.querySelector('.ink:not(.pen)')) { if (old) { m.dataset.was = key; inkSet(m, c, inkZ(m.lastElementChild)); } else inkShow(m, 1); } else if (m.inkSeen && (root !== document || again || own)) inkWant(m);
   }
 }
-addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
+addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true)); document.fonts?.addEventListener?.('loadingdone', () => inkFit(document, true));
 const inkSeed = () => Math.floor(Math.random() * 1e6);
 // The stroke a tap draws, from one side or the other.
 const inkTap = (el) => { const m = el.querySelector('.mk'), t = m?.lastElementChild; if (!t?.offsetWidth) return ''; const z = inkZ(t), b = el.getBoundingClientRect(), n = t.getBoundingClientRect(); return `t${inkW((b.right - n.left) / z * 2 + IO)},${inkSeed()},${Math.round(t.offsetWidth / z * 2)}`; };
