@@ -285,7 +285,7 @@ function pinPad(host, done) {
 }
 function renderLogin() { pinPad($app, boot); }
 let testIn = false, testMaster = false; // the test register's PIN screen was passed since the page opened
-const quickQ = {}; // the last save sent for each name
+const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
@@ -603,7 +603,7 @@ const VIEWS = {
   list() {
     const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
-      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
+      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: viaOf(b), plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
@@ -888,6 +888,8 @@ function ticketTotals() {
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
     <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
 }
+// The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
+const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 // ---------- the highlighter behind a checked in name ----------
 // A flat, slightly slanted marker tip dragged along a line, solid through the middle and worn at both ends. There are
@@ -1158,13 +1160,17 @@ function wire() {
   const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => inkPut(el, g));
     document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', plusLit(g).has(+el.dataset.pi))); };
   const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => inkPut(el, x));
-  const quick = async (row, paint, change, call, said) => {
-    const was = { ...row }; change(); paint(row); if (said) inOut(said); quickN++; quickGen++; clearTimeout(quickT);
+  // The counts on the page move in the same moment as the name. quickRow remembers how each name stood at the last save that
+  // went through: if the newest save of a name fails, the name, its line and the counts go back to that.
+  const quick = async (row, paint, change, call, said, again) => {
+    const k = quickRow[row.id] ||= { n: 0, was: { ...row, stroke: inkOf(row) } }; k.n++; change(); const now = { ...row, stroke: inkOf(row) };
+    paint(row); tapCounts(); if (said) inOut(said); quickN++; quickGen++; clearTimeout(quickT);
     // Saves for the same name go out one after another, so a quick in then out lands in that order.
     const turn = (quickQ[row.id] || Promise.resolve()).then(call, call); quickQ[row.id] = turn.catch(() => {});
-    try { const j = await turn; if (j?.error) throw new Error(j.error); }
-    catch (e) { Object.assign(row, was); paint(row); toast(e.message, true); }
-    if (!--quickN) quickT = setTimeout(() => loadGuests(true).catch(() => {}), 1200);
+    try { const j = await turn; if (j?.error) throw new Error(j.error); k.was = now; }
+    catch (e) { if (k.n === 1) { Object.assign(row, k.was); inkKeep(row.id, k.was.stroke); paint(row); tapCounts(); } toast(`${row.name || 'That one'} didn't save. ${e instanceof TypeError ? 'No connection.' : e.message}`, true); }
+    if (!--k.n) delete quickRow[row.id];
+    if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200);
   };
   const G = (id) => S.guests.find((x) => x.id === id), B = (id) => S.bookings.find((x) => x.id === id), nowIso = () => new Date().toISOString();
   // Check in buttons answer the moment the finger lifts instead of waiting for the browser's click, which it holds
@@ -1233,7 +1239,9 @@ function wire() {
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `${x.name || 'Walk up'} is ${out ? 'out' : 'in'}`); }, null,
   { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${x.name || 'Walk up'} is in`); } });
-  const cib = async (b, s) => { const out = b.classList.contains('isin'), x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib) || { id: b.dataset.cib }; x.checked_in_at = out ? null : nowIso(); mark(x, s); inkPut(b, x); inOut(`${x.name || 'Walk up'} is ${out ? 'out' : 'in'}`); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }); } catch (e) { toast(e.message, true); } ciLoad(); };
+  const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
+  const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at;
+    quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${x.name || 'Walk up'} is ${out ? 'out' : 'in'}`, ciLoad); };
   fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
@@ -1947,8 +1955,8 @@ function ciCur() {
 const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}` : (p || ''); };
 async function ciLoad() {
   const { g } = ciCur(); if (!g || !S.ci.occ) return;
-  const occ = S.ci.occ;
-  try { const j = await api('door/guests', { occurrence_id: occ }); if (S.ci.occ === occ) { S.ci.bookings = j.bookings || []; S.ci.loaded = occ; if (S.cat === 'checkin' || S.tab === 'cin') render(); } } catch (e) { toast(e.message, true); }
+  const occ = S.ci.occ, n = quickGen;
+  try { const j = await api('door/guests', { occurrence_id: occ }); if (S.ci.loaded === occ && (n !== quickGen || quickN)) return; if (S.ci.occ === occ) { S.ci.bookings = j.bookings || []; S.ci.loaded = occ; if (S.cat === 'checkin' || S.tab === 'cin') render(); } } catch (e) { toast(e.message, true); }
 }
 async function ciSearch() {
   const box = document.getElementById('cires'); if (!box) return;
@@ -1983,7 +1991,7 @@ function checkinStage() {
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
       <div id="cires"></div></div>
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${swipe(b.name || 'Walk up', b)}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${swipe(b.name || 'Walk up', b)}</b><small>${esc(payLabel(viaOf(b)))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
@@ -2323,6 +2331,14 @@ async function loadCatalog() {
 // After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
 // that is still tapping names, so when the same people are still on it only the marks and the counts are brought
 // up to date in place. Anyone added or gone in the meantime means a normal redraw.
+// How many are in, straight from the names in hand: the circle at the top, the number on each list and the ones on a class.
+function tapCounts() {
+  const put = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; }, here = (a) => a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0);
+  const pg = document.querySelector('.glpage'), all = pg ? [...S.guests, ...S.bookings.map((b) => ({ grp: 'tickets', checked_in_at: b.checked_in_at }))] : [];
+  if (pg) put(pg.querySelector('[data-glv="in"] b'), here(all));
+  if (pg) for (const k of ['tickets', 'guests', 'friends', 'crew']) { const of = all.filter((g) => (k === 'crew' ? g.grp === 'permanent' || g.grp === 'crew' : g.grp === k)); if (of.length) put(pg.querySelector(`.gl-${k} .glcnt`), here(of) + ' / ' + of.reduce((n, g) => n + 1 + (g.plus || 0), 0)); }
+  const ci = document.querySelectorAll('.cistats b'), bk = S.ci?.bookings || []; if (ci.length === 3 && S.ci.loaded === S.ci.occ) [bk.length, here(bk), bk.length - here(bk)].forEach((v, i) => put(ci[i], v));
+}
 function softList() {
   const pg = document.querySelector('.glpage'); if (!pg || S.tab !== 'list') return render();
   const t = document.createElement('div'); t.innerHTML = VIEWS.list();
@@ -2336,7 +2352,7 @@ function softList() {
   inkFit(pg);
 }
 async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
-  if (soft && (g !== quickGen || quickN)) return; // someone was tapped while this was on its way, so it is already out of date; the next one follows
+  if (g !== quickGen || quickN) return soft ? undefined : loadGuests(); // someone was tapped while this was on its way, so it is already out of date; the next one follows
   S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
