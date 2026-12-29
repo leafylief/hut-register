@@ -827,9 +827,9 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 @media (min-width:701px) and (max-height:860px),(orientation:landscape) and (max-height:500px){.page.money .card{padding:10px 18px}.page.money .drawer .mline{padding-top:3px;padding-bottom:3px}.mcol>.tsales:not(.shut){min-height:204px}.mcol .tsl{min-height:21px}}
 /* Checked in: a marker swipe across the middle of the name and nothing else in the row changes. The stroke is a mask, so it
    takes the look's own color. */
-.mk{position:relative;z-index:0;display:inline-block;vertical-align:top;max-width:100%;box-sizing:border-box;padding:4px 8px;margin:-4px 0 -4px -8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.isin .mk::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--mk,var(--green));-webkit-mask:var(--ms) 0 0/100% 100% no-repeat;mask:var(--ms) 0 0/100% 100% no-repeat}.mkx::before{transform:scaleX(-1)}.mky::before{transform:scaleY(-1)}.mkx.mky::before{transform:scale(-1)}
-.mk0{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-1 36 C18 27 34 38 52 31 S84 27 101 34 L98 46 L102 56 L97 68 C78 63 62 73 44 67 S14 73 1 66 L4 53 Z'/%3E%3C/svg%3E")}.mk1{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M2 42 C24 30 46 40 66 32 S92 28 99 27 L102 44 L96 61 C76 68 54 61 36 71 S10 69 -1 73 L3 57 Z'/%3E%3C/svg%3E")}.mk2{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-2 30 C16 36 36 27 58 35 S88 38 103 32 L99 50 L101 69 C82 64 58 72 40 65 S14 64 3 71 L0 49 Z'/%3E%3C/svg%3E")}.mk3{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M0 33 C22 38 40 29 61 30 S86 35 98 30 L102 41 L97 52 L100 66 C80 72 60 64 42 70 S16 66 2 69 L-2 55 L3 44 Z'/%3E%3C/svg%3E")}.mk4{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-2 38 C14 31 32 33 50 29 S82 36 102 29 L97 43 L101 60 C84 70 66 66 48 69 S20 74 0 64 L3 50 Z'/%3E%3C/svg%3E")}
+.mk{position:relative;z-index:0;display:inline-block;vertical-align:top;max-width:100%}.mt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ink{position:absolute;z-index:-1;left:0;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none;display:none}.isin .ink,.mk.live .ink{display:block}.ink path{fill:var(--mk,var(--green));stroke:var(--mk,var(--green));stroke-width:.7}.glrow .n small,.row.tapin .n small{position:relative;z-index:1}
+html.dark .mk.live{color:#fff}.row.tapin{touch-action:pan-y;-webkit-touch-callout:none}
 html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.t-red{--mk:#cf4242}html.t-orange{--mk:#c2582f}html.t-gray{--mk:#6b6b6b}html:not(.dark){--mk:var(--sea)}
 .glrow .gname.isin,.row.tapin.isin{background:none}html.dark .isin .mk{color:#fff}html:not(.dark) .isin .mk{color:var(--ink)}.glrow .gname.isin b,.row.tapin.isin b{color:var(--ink)}.glrow .gname.isin small,.row.tapin.isin small{color:var(--muted)}.glrow .gname .n b,.row.tapin .n b{overflow:visible}.glrow .gname,.row.tapin{padding-left:10px}
 /* Short wide screens (a laptop browser, a small tablet on its side): the guest list counts are one slim line, so the
@@ -918,3 +918,14 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 /* Show pickers: posters across the width, one scroll */
 .sheet:has(>.evgrid){max-width:680px}.sheet>.evgrid{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}.sheet>.evgrid~.btn{margin-top:10px!important;padding:10px}
 }
+
+/* Pop ups never run past the screen: the buttons at the bottom stay in view while the rest scrolls. In the show pickers every poster shows whole, all the same size, and a short last row sits in the middle. */
+.sheet>.acts:last-child{position:sticky;bottom:calc(var(--pad,16px)*-1);z-index:2;background:var(--panel);padding:8px 0;margin-bottom:-8px}
+.sheet:has(>.evgrid){display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 24px)}.sheet:has(>.evgrid)>*{flex:none}
+.sheet>.evgrid{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:14px 12px;flex:0 1 auto!important;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+.sheet>.evgrid .evcard{flex:none;width:calc((100% - 24px)/3);justify-content:flex-start;padding:0;border:0}.sheet>.evgrid.two .evcard{width:calc((100% - 12px)/2)}
+.sheet>.evgrid .evcard img,.sheet>.evgrid .evcard .noimg{flex:none;height:auto;padding:0;aspect-ratio:3/4;object-fit:contain;background:#000;box-sizing:border-box}.sheet>.evgrid .evcard .noimg{background:var(--line)}
+.sheet>.evgrid .evcard.on img{outline:2px solid var(--tx);outline-offset:-2px}.sheet>.evgrid .evcard b{overflow-wrap:anywhere}
+.sheet:has(>.evgrid)>.btn{align-self:center}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.sheet:has(>.evgrid){max-width:680px}.sheet>.evgrid .evcard,.sheet>.evgrid.two .evcard{width:118px}}
+@media (min-width:701px) and (min-height:760px){.sheet>.evgrid .evcard,.sheet>.evgrid.two .evcard{width:146px}}

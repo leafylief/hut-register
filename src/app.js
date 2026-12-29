@@ -82,7 +82,7 @@ const I = {
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
   money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
-  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
+  list: [{ s: '#gq', t: 'Type a name and add it to the list' }, { s: '.gl-tickets .tapin:not(.isin), .tapin:not(.isin)', t: 'Swipe across a name to draw the line yourself, or tap and it draws for you' }, { s: '.gname', t: 'Hold a name to add a plus one' }, { s: '.plusbtn', t: 'Hold a +1 to delete it' }, { s: '.gl-friends .glrow, .gl-guests .glrow', t: 'Swipe a name left to delete it', l: 1 }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-crew [data-fold], .gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
@@ -168,7 +168,7 @@ function render() {
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
   if (keepS) { const ns = document.getElementById('saleRes'); if (ns) ns.scrollTop = keepS; }
-  wire();
+  wire(); inkFit();
   quoteCheck();
   if (S.tipsOpen) setTimeout(placeTips, 0); else document.querySelector('.tiplayer')?.remove();
 }
@@ -233,7 +233,7 @@ function pinPad(host, done) {
   let pin = '', wrong = false;
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">Enter your PIN</p>
+      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">${TEST ? 'This is just a test version.<br>Type any 4 numbers you want.' : 'Enter your PIN'}</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}
@@ -245,16 +245,20 @@ function pinPad(host, done) {
       if (k === '⌫') pin = pin.slice(0, -1);
       else if (k === '→') {
         if (!pin) return;
+        // The test register lets any 4 numbers in, and they stay on this screen. The live site never runs with TEST on,
+        // and everything the test register does goes to the test server, where PINs are switched off.
+        if (TEST) { if (pin.length === 4) return done(); toast('Any 4 numbers will do', true); pin = ''; return draw(); }
         try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Requiem did not answer'); await signedIn(j); return done(); }
         // A wrong PIN shows as a red circle on the pad until the next key; anything else (locked out, offline) is a message.
         catch (e) { if (/^wrong pin$/i.test(e.message)) wrong = true; else toast(e.message, true); pin = ''; }
-      } else if (pin.length < 10) pin += k;
+      } else if (pin.length < (TEST ? 4 : 10)) pin += k;
       draw();
     });
   };
   draw();
 }
 function renderLogin() { pinPad($app, boot); }
+let testIn = false; // the test register's PIN screen was passed since the page opened
 const quickQ = {}; // the last save sent for each name
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
@@ -574,7 +578,7 @@ const VIEWS = {
   list() {
     const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
-      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty }))].sort(abc);
+      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: b.method, plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
@@ -861,13 +865,90 @@ function ticketTotals() {
     <div class="tslist">${box('Cash', sum('cash'))}${box('Tips', { n: S.money?.drawer?.sales?.tip_count || 0, c: S.money?.drawer?.sales?.tips || 0 })}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
 }
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
-// The marker swipe behind a checked in name. Five hand drawn strokes, each also mirrored and turned over, picked from the
-// person's own name, so someone keeps the same swipe through a refresh or when the list moves around.
-const swipe = (nm) => { let h = 7; for (const c of String(nm).toLowerCase()) h = (h * 33 + c.charCodeAt(0)) >>> 0; h = (h ^ h >>> 11) >>> 0; return `<span class="mk mk${h % 5}${h >> 3 & 1 ? ' mkx' : ''}${h >> 4 & 1 ? ' mky' : ''}">${esc(nm)}</span>`; };
+// ---------- the highlighter behind a checked in name ----------
+// A flat, slightly slanted marker tip dragged along a line, solid through the middle and worn at both ends. There are
+// forty ready made strokes, picked by who the person is, so someone keeps the same one through a refresh. A finger
+// dragged across a name draws its own line with the same tip.
+const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+const inkN = (v) => v.toFixed(1);
+// The area the tip covers along the points. Every piece winds the same way, so a line that doubles back has no holes in it.
+function inkNib(p, h, sl) {
+  let d = '';
+  for (let i = 1; i < p.length; i++) {
+    const [a, b] = p[i - 1], [x, y] = p[i], q = [[a + sl, b - h], [x + sl, y - h], [x - sl, y + h], [a - sl, b + h]];
+    if ((x - a) * h + (y - b) * sl < 0) q.reverse();
+    d += 'M' + q.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
+  }
+  return `<path d="${d}"/>`;
+}
+// A worn end: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
+function inkFray(r, x, y, h, sl, dir, max) {
+  const n = 8 + Math.floor(r() * 5), cut = [-1]; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
+  let len = max * (0.3 + r() * 0.4), d = `M${inkN(x - dir * 3 + sl)} ${inkN(y - h)}`;
+  for (let i = 0; i < n; i++) {
+    len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
+    d += `L${inkN(x + dir * len - sl * cut[i])} ${inkN(y + h * cut[i] + 0.1)}L${inkN(x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1])} ${inkN(y + h * cut[i + 1])}`;
+  }
+  return `<path d="${d}L${inkN(x - dir * 3 - sl)} ${inkN(y + h)}Z"/>`;
+}
+// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across.
+function inkReady(k, w, u) {
+  const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
+  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, xe = x0 + (x1 - x0) * u;
+  return inkNib(Array.from({ length: 15 }, (_, i) => { const x = x0 + (xe - x0) * i / 14; return [x, at(x)]; }), h, sl) + inkFray(inkRnd(k * 17 + 3), x0, at(x0), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), xe, at(xe), h, sl, 1, mb);
+}
+// A line someone drew, worn at both ends from the first moment. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
+function inkOwn(q, seed) {
+  const a = q[0], b = q[q.length - 1], dir = b[0] >= a[0] ? 1 : -1;
+  return inkNib(q, 7.8, 1.6) + inkFray(inkRnd(seed), a[0], a[1], 7.8, 1.6, -dir, 5) + inkFray(inkRnd(seed + 999), b[0], b[1], 7.8, 1.6, dir, 12);
+}
+// Kept as "width of the name,seed;x,y;x,y..." in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
+const inkRead = (s) => { if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){2,60}$/.test(s || '')) return null; const [[w, seed], ...q] = s.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; };
+const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((s, u) => s + u[0], 0) / a.length, a.reduce((s, u) => s + u[1], 0) / a.length]; });
+// Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
+let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
+const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - 400))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); } catch {} };
+const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
+const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>`;
+const inkSet = (m, html) => { m.querySelector('.ink')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
+// The strokes go in after the page is drawn, because they are cut to the width of each name: all the widths are read first, then all the strokes are written.
+function inkFit(root = document, again) {
+  const all = [...root.querySelectorAll('.isin .mk')].filter((m) => again || m.dataset.was !== m.dataset.k + m.dataset.ink), w = all.map((m) => m.lastElementChild.offsetWidth);
+  all.forEach((m, i) => { if (!w[i]) return; const own = inkRead(m.dataset.ink); m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, own ? inkOwn(own.q.map(([x, y]) => [x * w[i] / own.w, y]), own.seed) : inkReady(+m.dataset.k, w[i], 1)); });
+}
+addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
+// One name was just checked in or out here. A tap sees the ready made stroke run across, worn tip first.
+function inkPut(el, x) {
+  const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); if (!m) return;
+  const s = on ? inkOf(x) : ''; m.dataset.ink = s; const run = m.inkRun = (m.inkRun || 0) + 1;
+  if (!on) { delete m.dataset.was; return inkSet(m, ''); }
+  if (was || s || matchMedia('(prefers-reduced-motion: reduce)').matches) return inkFit(el);
+  const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, t0 = performance.now(); m.dataset.was = m.dataset.k;
+  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkReady(k, w, 1 - (1 - u) * (1 - u))); if (u < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// Follows one finger once it turns out to be moving sideways. The line stays on the button it started on, so the +1 circles are never marked.
+function inkPen(el, x, y) {
+  const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 1e6), raw = []; let q = [], tall = 0;
+  const add = (px, py) => { tall = Math.max(tall, Math.abs(py - y)); raw.push([Math.max(b.left + 8, Math.min(b.right - 12, px)) - n.left, Math.max(-14, Math.min(14, py - mid))]); };
+  const thin = (p, e) => { if (p.length < 3) return p; const [ax, ay] = p[0], [bx, by] = p[p.length - 1], l = Math.hypot(bx - ax, by - ay) || 1; let far = 0, at = 0; for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((by - ay) * (p[i][0] - ax) - (bx - ax) * (p[i][1] - ay)) / l; if (d > far) { far = d; at = i; } } return far <= e ? [p[0], p[p.length - 1]] : [...thin(p.slice(0, at + 1), e).slice(0, -1), ...thin(p.slice(at), e)]; };
+  add(x, y); m.classList.add('live');
+  return {
+    to(px, py) { add(px, py); q = inkSmooth(raw); inkSet(m, inkOwn(q, seed)); },
+    // Only a real line across the name counts: long enough, wider than it is tall, and over a good part of the name. Gives back the line to keep, or nothing.
+    end(keep) {
+      m.classList.remove('live'); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
+      if (!keep || !(c - a > 34) || tall > c - a || Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4)) { inkSet(m, ''); delete m.dataset.was; return ''; }
+      let p = q; for (let e = 0.3; e === 0.3 || p.length > 58; e *= 1.5) p = thin(q, e);
+      return [[n.width, seed / 10], ...p].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
+    },
+  };
+}
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
-  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`}><div class="n"><b>${swipe(p.name)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
+  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`}><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div>${p.checked_in_at ? '<span class="tag">in</span>' : ''}</button>`;
 }
 // The list only keeps how many of someone's plus ones came, not which circles. So that each +1 circle works as its
 // own switch, this tablet remembers which ones were tapped; when the count from the list doesn't match (another
@@ -885,7 +966,7 @@ function guestRow(g, tag = '') {
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
   // Lief swiped this row left: a red delete circle stands in for the +1s until it's tapped (that deletes) or she taps elsewhere.
   const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
-  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${swipe(g.name)}</b>
+  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`}><div class="n"><b>${swipe(g.name, g)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
@@ -926,7 +1007,6 @@ function wire() {
   on('[data-cig]', (b) => { S.ci.cls = b.dataset.cig; S.ci.occ = null; S.ci.past = false; render(); ciLoad(); });
   on('[data-cid]', (b) => { S.ci.occ = b.dataset.cid; render(); ciLoad(); });
   on('#ciPast', () => { S.ci.past = !S.ci.past; if (!S.ci.past) S.ci.occ = null; render(); ciLoad(); });
-  on('[data-cib]', async (b) => { const out = b.classList.contains('isin'); b.classList.toggle('isin'); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: b.dataset.cib }); } catch (e) { toast(e.message, true); } ciLoad(); });
   on('#ciNew', () => customerSheet('New person for this class. They get a drop in for this date in the sale.', () => { addItem('occ:' + S.ci.occ); S.cartOpen = true; render(); }, true));
   const ciq = document.getElementById('ciq'); if (ciq) ciq.oninput = () => { S.ci.q = ciq.value; clearTimeout(S.ci.t); S.ci.t = setTimeout(ciSearch, 250); };
   on('[data-add]', (b) => { if (Date.now() - dragDone > 600) addItem(b.dataset.add); });
@@ -1049,9 +1129,9 @@ function wire() {
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
-  const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => el.classList.toggle('isin', !!g.checked_in_at));
+  const paintG = (g) => { document.querySelectorAll(`[data-gin="${g.id}"],[data-gundo="${g.id}"]`).forEach((el) => inkPut(el, g));
     document.querySelectorAll(`[data-gplus="${g.id}"]`).forEach((el) => el.classList.toggle('isin', plusLit(g).has(+el.dataset.pi))); };
-  const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => el.classList.toggle('isin', !!x.checked_in_at));
+  const paintB = (x) => document.querySelectorAll(`[data-bin="${x.id}"],[data-bout="${x.id}"]`).forEach((el) => inkPut(el, x));
   const quick = async (row, paint, change, call, said) => {
     const was = { ...row }; change(); paint(row); if (said) toast(said); quickN++; quickGen++; clearTimeout(quickT);
     // Saves for the same name go out one after another, so a quick in then out lands in that order.
@@ -1064,12 +1144,18 @@ function wire() {
   // Check in buttons answer the moment the finger lifts instead of waiting for the browser's click, which it holds
   // back when two taps land close together (it is deciding whether that was a double tap). The click that follows is ignored.
   // A hold (half a second without moving) does hold() instead, when one is given, and the tap is skipped.
-  const fast = (sel, fn, hold) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false, timer = 0;
-    el.onpointerdown = (e) => { down = true; x = e.clientX; y = e.clientY; clearTimeout(timer);
+  // A finger that sets off sideways draws a line instead, when draw is given: ok says whether this row takes one, done gets the line.
+  const fast = (sel, fn, hold, draw) => document.querySelectorAll(sel).forEach((el) => { let at = 0, x = 0, y = 0, down = false, timer = 0, pen = null;
+    const drop = (keep) => { const s = pen ? pen.end(keep) : ''; if (pen) at = Date.now(); pen = null; return s; };
+    el.onpointerdown = (e) => { drop(); down = e.isPrimary; x = e.clientX; y = e.clientY; clearTimeout(timer);
       if (hold) timer = setTimeout(() => { if (!down) return; down = false; at = Date.now(); tap(); hold(el); }, 500); };
-    el.onpointermove = (e) => { if (down && Math.hypot(e.clientX - x, e.clientY - y) > 14) { down = false; clearTimeout(timer); } };
-    el.onpointercancel = el.onpointerleave = () => { down = false; clearTimeout(timer); };
-    el.onpointerup = (e) => { clearTimeout(timer); if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
+    el.onpointermove = (e) => { if (!e.isPrimary) return; if (pen) { lastTouch = Date.now(); return pen.to(e.clientX, e.clientY); }
+      const dx = e.clientX - x, dy = e.clientY - y;
+      if (down && draw && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5 && draw.ok(el, dx)) { down = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} return pen.to(e.clientX, e.clientY); }
+      if (down && Math.hypot(e.clientX - x, e.clientY - y) > 14) { down = false; clearTimeout(timer); } };
+    el.onpointercancel = () => { down = false; clearTimeout(timer); drop(); };
+    el.onpointerleave = () => { down = false; clearTimeout(timer); };
+    el.onpointerup = (e) => { clearTimeout(timer); if (pen) { const s = drop(true); if (s) { tap(); draw.done(el, s); } return; } if (!down || Math.hypot(e.clientX - x, e.clientY - y) > 14) return; down = false; at = Date.now(); tap(); fn(el, e); };
     el.onclick = (e) => { if (Date.now() - at < 700) return; tap(); fn(el, e); }; });
   // Payouts: Lief swipes a row left for its delete circle; tapping it takes that person off tonight's payouts.
   if (canBook()) document.querySelectorAll('.row.pay[data-pdk]').forEach((row) => {
@@ -1102,15 +1188,25 @@ function wire() {
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
+  // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
+  const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
+  const guestIn = (g, s) => {
+    if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
+    quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${g.name} is in`);
+  };
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
-    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; }, () => api('door/guestin', { guest_id: g.id, undo: true }));
-    if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    quick(g, paintG, () => { g.checked_in_at = nowIso(); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }), `${g.name} is in`);
-  }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); });
+    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }));
+    guestIn(g, '');
+  }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
+  // Draw a line across a name to check them in with it. Lief's swipe to the left stays the one that brings up delete.
+  { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && !g.checked_in_at && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) guestIn(g, s); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); });
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); }, null,
+  { ok: (b) => { const x = B(b.dataset.bin || b.dataset.bout); return !!x && !x.checked_in_at; }, done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s })); } });
+  const cib = async (b, s) => { const out = b.classList.contains('isin'), x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib) || { id: b.dataset.cib }; x.checked_in_at = out ? null : nowIso(); mark(x, s); inkPut(b, x); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }); } catch (e) { toast(e.message, true); } ciLoad(); };
+  fast('[data-cib]', (b) => cib(b, ''), null, { ok: (b) => !b.classList.contains('isin'), done: cib });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
@@ -1628,14 +1724,14 @@ async function saveLater(oid) {
   }
   toast('The card was charged but the sale has not saved yet. Look it up under Transactions in Cash before charging again.', true);
 }
-let handPicked = false; // the test register opens on the most recent show until a show is picked by hand
+let handPicked = false; // the test register opens on Glow until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
 function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pk="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Pick a night</h2><div class="evgrid">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
+  sheet(`<h2>Pick a night</h2><div class="evgrid${shows.length < 3 || shows.length === 4 ? ' two' : ''}">${shows.map(card).join('') || '<p style="color:var(--muted)">No shows coming up.</p>'}</div>${S.catalog?.past?.length ? '<button class="btn o" id="pkPast" style="width:100%;margin-top:16px">Past shows</button>' : ''}
     ${classes.length ? `<h2 style="margin-top:18px">Classes</h2>${classes.map((g) => `<div class="pkclass"><button class="pkc" data-pkc="${esc(g.key)}">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<b>${esc(g.name)}</b></button>
       <div class="dates" data-pkd="${esc(g.key)}" style="display:${g.dates.some((d) => d.id === S.eventId) || (pastBy[g.key] || []).some((d) => d.id === S.eventId) ? 'flex' : 'none'}">${g.dates.map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}${(pastBy[g.key] || []).length ? `<button class="datechip pastchip" data-pkpast="${esc(g.key)}"><b>Past dates</b></button><div class="dates" data-pkpd="${esc(g.key)}" style="display:${pastBy[g.key].some((d) => d.id === S.eventId) ? 'flex' : 'none'};width:100%">${pastBy[g.key].map((d) => `<button class="datechip${d.id === S.eventId ? ' on' : ''}" data-pk="${d.id}"><b>${esc(when(d.starts_at, { month: 'numeric', day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}</div></div>`).join('')}` : ''}`, (v, close) => {
     const pp = v.querySelector('#pkPast'); if (pp) pp.onclick = () => { close(); pastShowPicker(); };
@@ -1859,12 +1955,12 @@ function checkinStage() {
       <input id="ciq" class="search" placeholder="Name, phone or email" autocomplete="off" value="${esc(S.ci.q || '')}" style="width:100%">
       <div id="cires"></div></div>
     <div class="card"><div class="hrow"><h3>Booked for ${esc(when(d.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3></div>
-      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${swipe(b.name || 'Walk up')}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
+      <div class="cigrid">${bk ? bk.map((b) => `<button class="row tapin${b.checked_in_at ? ' isin' : ''}" data-cib="${b.id}"><div class="n"><b>${swipe(b.name || 'Walk up', b)}</b><small>${esc(payLabel(b.method))}</small></div></button>`).join('') || '<p style="color:var(--muted)">No one booked yet. Find walk ins above.</p>' : '<p style="color:var(--muted)">Loading…</p>'}</div></div></div></div></div>`;
 }
 // Past shows from the night picker: picking one makes it the night everywhere, so its numbers can be looked over.
 function pastShowPicker() {
   const card = (e) => `<button class="evcard${e.id === S.eventId ? ' on' : ''}" data-pastpick="${e.id}">${e.flyer ? `<img src="${esc(e.flyer)}" alt="">` : '<div class="noimg"></div>'}<b>${esc(e.title)}</b><small>${esc(when(e.starts_at, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></button>`;
-  sheet(`<h2>Past shows</h2><div class="evgrid">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
+  sheet(`<h2>Past shows</h2><div class="evgrid${[1, 2, 4].includes(S.catalog?.past?.length) ? ' two' : ''}">${(S.catalog?.past || []).map(card).join('')}</div><button class="btn o" id="ppBack" style="width:100%;margin-top:16px">Upcoming shows</button>`, (v, close) => {
     v.querySelectorAll('[data-pastpick]').forEach((b) => b.onclick = () => { close(); pickEvent(b.dataset.pastpick); });
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
@@ -2128,21 +2224,27 @@ function permissionHelp(e) {
 // The test register only: every show opened on it gets a packed, half finished night of made up people, sales, pay and
 // crew, once per show, so every section is full and has something left to do. Names are invented.
 const practiced = new Set();
-const FAKE_FIRST = 'Sarah Michael Emily David Jessica Daniel Ashley Matthew Lauren Andrew Rachel Joshua Megan Ryan Nicole Brian Stephanie Kevin Amanda Eric Jennifer Jason Melissa Adam Heather Mark Laura Steven Angela Patrick Maria Carlos Elena Miguel Sofia Luis Gabriela Diego Isabel Antonio Hannah Tyler Olivia Nathan Grace Aaron Natalie Kyle Claire Justin Allison Sean Katherine Jacob Anna Benjamin Julia Samuel Leah Peter Diana Gregory Monica Derek Teresa Paul Christine Scott Vanessa George Denise Philip Valerie Marcus Tiffany Henry Brianna Isaac Kelsey Victor Erin Dominic Paige Trevor Caroline Joel Michelle Ian Rebecca Colin Tara Wesley Kristen Alan Danielle Martin Holly Jeremy Alicia Douglas Mei Raj Yuki Omar Anjali Hassan Linh Kenji Fatima Andre Simone Terrence Jasmine Malik Renee Walter Joanne Curtis Beth Russell Carmen Roberto'.split(' ');
-const FAKE_LAST = 'Miller Johnson Garcia Nguyen Thompson Martinez Anderson Clark Lopez Walker Robinson Patel Hall Young Hernandez King Wright Scott Torres Hill Green Adams Baker Nelson Carter Mitchell Perez Roberts Turner Phillips Campbell Parker Evans Edwards Collins Stewart Sanchez Morris Rogers Reed Cook Morgan Bell Murphy Bailey Rivera Cooper Richardson Cox Howard Ward Peterson Gray Ramirez James Watson Brooks Kelly Sanders Price Bennett Wood Barnes Ross Henderson Coleman Jenkins Perry Powell Long Patterson Hughes Flores Washington Butler Simmons Foster Gonzales Bryant Alexander Russell Griffin Diaz Hayes Myers Ford Hamilton Graham Sullivan Wallace Woods Cole West Jordan Owens Reynolds Fisher Ellis Harrison Gibson McDonald Cruz Marshall Ortiz Gomez Murray Freeman Wells Webb Simpson Stevens Tucker Porter Hunter Hicks Crawford Henry Boyd Mason'.split(' ');
+const FAKE_FIRST = 'James Michael Robert John David William Mary Jennifer Linda Sarah Jessica Emily Ashley Amanda Matthew Chris Daniel Josh Andrew Ryan Kevin Brian Jason Justin Brandon Nicole Megan Lauren Rachel Stephanie Heather Amy Melissa Rebecca Laura Katie Kelly Erin Anna Emma Tyler Eric Adam Mark Steve Scott Greg Jeff Tim Tom Ben Sam Nick Alex Jake Kyle Sean Patrick Peter Paul Julie Karen Susan Lisa Michelle Kim Angela Christina Allison Hannah Olivia Grace Claire Molly Beth Jenny'.split(' ');
+const FAKE_LAST = 'Johnson Miller Davis Brown Wilson Moore Taylor Clark Hall Smith Anderson Thomas Jackson White Harris Martin Thompson Robinson Lewis Walker Young Allen King Wright Scott Hill Green Adams Baker Nelson Carter Mitchell Roberts Turner Phillips Campbell Parker Evans Edwards Collins Stewart Morris Rogers Reed Cook Morgan Bell Murphy Bailey Cooper Howard Ward Peterson Gray Watson Brooks Kelly Sanders Price Bennett Wood Ross Henderson Coleman Jenkins Perry Powell Long Hughes Foster'.split(' ');
 // Three times round the first names, each round starting further along the last names: no full name comes up twice.
 const FAKE_NAMES = Array.from({ length: FAKE_FIRST.length * 3 }, (_, i) => `${FAKE_FIRST[i % FAKE_FIRST.length]} ${FAKE_LAST[(i + Math.floor(i / FAKE_FIRST.length) * 41) % FAKE_LAST.length]}`);
 async function practiceNight(id) {
   if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
   practiced.add(id);
-  const load = async () => (await api('door/guests', { occurrence_id: id })).guests || [], kind = (all, g) => all.filter((x) => x.grp === g);
+  const kind = (all, g) => all.filter((x) => x.grp === g);
   // Several at a time, so a couple hundred people take seconds.
   const each = async (list, fn) => { const q = [...list]; await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) await fn(q.shift()).catch(() => {}); })); };
-  let all = await load(); const short = 204 - kind(all, 'tickets').length;
+  let books = 0;
+  const load = async () => { const j = await api('door/guests', { occurrence_id: id }); books = (j.bookings || []).length; return j.guests || []; };
+  let all = await load(); const short = 204 - kind(all, 'tickets').length - books;
   if (short <= 0) return;
   toast('Filling in a practice night. Give it half a minute.');
   const used = new Set(all.map((g) => g.name.toLowerCase())), names = FAKE_NAMES.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase()));
-  await each(names.slice(0, short).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: ['cash', 'online', 'door', 'cash', 'online'][i % 5] })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
+  // Cash at the door is rung up as real sales on the test server, so those come out the way live lists them: no name, already in.
+  // A show that is over has no tickets left to ring up, so its list is all people who paid ahead.
+  const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? Math.round(short * 0.4) : 0;
+  await each(Array.from({ length: Math.ceil(cash / 3) }, () => [1, 2]).flat(), (qty) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: door.product_id, qty }] }));
+  await each(names.slice(0, short - cash).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: i % 9 === 4 ? 'venmo' : 'online' })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   await each(names.slice(short, short + 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   // Most of them have come through the door.
   all = await load();
@@ -2150,7 +2252,7 @@ async function practiceNight(id) {
   await each([...part('tickets', 0.8), ...part('guests', 0.7), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
   const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
   await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Rachel Turner', 'Security: Marcus Hill'].join('\n') });
-  for (const [k, cents, note] of [['start', 30000, ''], ['in', 204000, 'door cash'], ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
+  for (const [k, cents, note] of [['start', 30000, ''], ...(cash ? [] : [['in', 204000, 'door cash']]), ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
   // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
   let m = await api('money/' + id);
   for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
@@ -2174,7 +2276,8 @@ async function loadCatalog() {
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   // The test register opens on the last show that happened, so there is always a finished night to work with.
-  if (TEST && !handPicked && S.catalog.past?.[0]) { S.eventId = S.catalog.past[0].id; practiceNight(S.eventId).then(loadGuests).then(() => render()).catch(() => {}); }
+  const glow = TEST && !handPicked && (S.catalog.events.find((e) => !e.class_key && /glow/i.test(e.title)) || S.catalog.past?.[0]);
+  if (glow) { S.eventId = glow.id; practiceNight(S.eventId).then(loadGuests).then(() => render()).catch(() => {}); }
   render();
 }
 // After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
@@ -2187,9 +2290,10 @@ function softList() {
   for (const sel of ['.tapin', '.plusbtn']) {
     const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)];
     if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return Date.now() - lastTouch > 2500 ? render() : undefined;
-    a.forEach((x, i) => b[i].classList.toggle('isin', x.classList.contains('isin')));
+    a.forEach((x, i) => { b[i].classList.toggle('isin', x.classList.contains('isin')); const m = x.querySelector('.mk'), n = b[i].querySelector('.mk'); if (m) n.dataset.ink = m.dataset.ink; });
   }
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
+  inkFit(pg);
 }
 async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
   if (soft && (g !== quickGen || quickN)) return; // someone was tapped while this was on its way, so it is already out of date; the next one follows
@@ -2315,6 +2419,8 @@ async function boot() {
   if (!TEST) try { localStorage.setItem('rq_base', S.server); } catch {}
   S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
   openOnTab();
+  // The test register opens on the PIN screen too, and any 4 numbers go through.
+  if (TEST && !testIn) return pinPad($app, () => { testIn = true; boot(); });
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
   // picks up its mark, and a freshly opened app asks for a PIN before anything shows.
   if (!S.token) { try { const r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"pin":""}' }); if (r.ok) await signedIn(await r.json()); } catch {} }
