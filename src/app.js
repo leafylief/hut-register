@@ -1493,6 +1493,7 @@ function wire() {
       paySave('payout/' + S.eventId + '/djs', { pay: true, method: how, by: myName(), at }, () => artistsNow((p) => { p.method = how; if (how !== 'square') p.paid_at = at; }));
       return;
     }
+    if (!S.payOpen) return; // a second press while the first one closes the drawer
     const pid = S.payOpen.split(':')[1];
     // A Square payout with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return nudge(document.querySelector(`[data-pamt="${pid}"]`), 'Set the amount first');
