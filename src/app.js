@@ -951,7 +951,7 @@ function inkDraw(passes, k) {
 // Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
 const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
 // A very long drawing gets its points thinned, turns kept, until it is short enough to store. No line is ever dropped.
-const inkCap = (s) => { while (s.length > 9000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
+const inkCap = (s) => { while (s.length > 4000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
 const inkAdd = (x, s) => [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')].join('|');
 // The path the tip took: a point every 3 pixels, smoothed a touch, then every other one, in tenths of a pixel. Fast turns keep their full reach.
 function inkPath(raw) {
@@ -1257,8 +1257,11 @@ function wire() {
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { s = inkCap(s); x.stroke = s; inkKeep(x.id, s); };
-  // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines.
-  const over = (x, s, paint, path, body) => { mark(x, inkAdd(x, s)); paint(x); if (S.inkSync) api(path, { ...body, stroke: x.stroke }).catch(() => {}); };
+  // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines,
+  // after anything still on its way for that name, and the list isn't loaded again until it has landed.
+  const over = (x, s, paint, path, body, again) => { mark(x, inkAdd(x, s)); paint(x); if (!S.inkSync) return;
+    const send = () => api(path, { ...body, stroke: x.stroke }); quickN++; quickGen++; clearTimeout(quickT);
+    quickQ[x.id] = (quickQ[x.id] || Promise.resolve()).then(send, send).catch(() => {}).then(() => { if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200); }); };
   const guestIn = (g, s) => {
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
     quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${first(g.name)} is in`);
@@ -1277,7 +1280,7 @@ function wire() {
   const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
   const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at;
     quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
-  fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }); else cib(b, s); } });
+  fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }, ciLoad); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
