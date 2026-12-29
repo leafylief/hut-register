@@ -251,7 +251,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 /* Discounts in two columns so Custom sits under Friends */
 .cart .cdisc{grid-template-columns:1fr 1fr}
 
-.salescard .rowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}@media (max-width:700px){.salescard .rowgrid{grid-template-columns:1fr}}
+.salescard .rowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.salescard .rowgrid{grid-template-columns:1fr}}
 
 .viab{border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;margin:0 4px 4px 0}.viab.on{background:var(--green);color:var(--on)}
 
@@ -437,7 +437,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!important;text-transform:lowercase;letter-spacing:.02em}
 .etq,.etqfoot{font-family:Lexend,sans-serif}.etq{font-weight:300}.etqfoot{font-weight:400}
 /* Phones: the pay screen stacks, payment first, etiquette underneath. */
-@media (max-width:700px){.paysc .cpaywrap{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:22px;padding:0 18px 24px;overflow-y:auto}.paysc .cright{order:-1;flex:none;max-width:none;width:100%}.paysc .cpaywrap.two>.cetq2{flex:none;max-width:none;width:100%}.paysc .cetq2 h2{font-size:24px}.paysc .cetq2 .etq{font-size:16px}.paysc .cetq2 .etqfoot{font-size:17px}.custscreen .ctotal{font-size:48px}.custscreen.welcome h2{font-size:32px}.custscreen .cbody{padding:0 20px 30px}}.btn.sm{padding:8px 14px;font-size:14px}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.paysc .cpaywrap{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:22px;padding:0 18px 24px;overflow-y:auto}.paysc .cright{order:-1;flex:none;max-width:none;width:100%}.paysc .cpaywrap.two>.cetq2{flex:none;max-width:none;width:100%}.paysc .cetq2 h2{font-size:24px}.paysc .cetq2 .etq{font-size:16px}.paysc .cetq2 .etqfoot{font-size:17px}.custscreen .ctotal{font-size:48px}.custscreen.welcome h2{font-size:32px}.custscreen .cbody{padding:0 20px 30px}}.btn.sm{padding:8px 14px;font-size:14px}
 
 /* Older Android tablets ship a web engine without aspect-ratio, which squashed the photo tiles and
    flyers into thin slivers. These give them the same shapes the old way. */
@@ -562,7 +562,7 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 /* Left: working the door. Middle: tonight's register over connections. Right: sections over look. */
 .page.gear>.gdoor{grid-column:1;grid-row:2/4}.page.gear>.gconn{grid-column:2;grid-row:2/4}.page.gear>.gsect{grid-column:3;grid-row:2}.page.gear>.glook{grid-column:3;grid-row:3}
 .page.gear #summary{width:100%;text-align:left}
-@media (max-width:700px){.page.gear{grid-template-columns:1fr}.page.gear>.card{grid-column:1!important;grid-row:auto!important}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.page.gear{grid-template-columns:1fr}.page.gear>.card{grid-column:1!important;grid-row:auto!important}}
 /* Everything in lower case, everywhere. */
 *,*::before,*::after{text-transform:lowercase!important}::placeholder{text-transform:lowercase!important}
 /* Crew: an assigned role shows just the name. Tap it to change who it is. */
