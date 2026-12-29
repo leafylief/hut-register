@@ -1172,13 +1172,13 @@ function inkBarDraw(seed, nw, z, pal, res = Math.max(2, Math.min(4, window.devic
   // One hair from the edge e at height v: w thick where it starts, len long, curving to a point.
   const hair = (e, v, w, len, tilt, d) => { const y = e.y + v * h, x = e.at(v) - d * 2.5, t = w / 2; g.beginPath(); g.moveTo(x, y - t); g.bezierCurveTo(x + d * (len * .4 + 2.5), y - t, x + d * (len * .75 + 2.5), y + tilt * .6 - t * .35, x + d * (len + 2.5), y + tilt); g.bezierCurveTo(x + d * (len * .75 + 2.5), y + tilt * .6 + t * .35, x + d * (len * .4 + 2.5), y + t, x, y + t); g.closePath(); g.fill(); };
   for (const e of [A, B]) {
-    const n = wave(), L = e.last ? 13 : 9.5; g.fillStyle = pal.COL;
-    for (let y = -h + 1.6; y < h - 1.4;) { const w = 1 + R() * 1.5, v = y / h, far = (.1 + .9 * Math.max(0, .5 + n(v * 2.6 + 5) * .8)) * (1 - .5 * Math.abs(v) ** 5); hair(e, v, w * 1.7, Math.max(1, L * far * (.35 + R() * .9)), (R() - .5) * 1.8, e.d); y += w * .72; }
+    const n = wave(), L = e.last ? 9.8 : 7.2; g.fillStyle = pal.COL;
+    for (let y = -h + 1.6; y < h - 1.4;) { const w = 1.3 + R() * 1.8, v = y / h, far = (.1 + .9 * Math.max(0, .5 + n(v * 2.6 + 5) * .8)) * (1 - .5 * Math.abs(v) ** 5); hair(e, v, w * 1.7, Math.max(1, L * far * (.5 + R() * .65)), (R() - .5) * 1.4, e.d); y += w * .66; }
     // The ink pushed to the end: a little darker there, gone a few pixels in.
     const k = e.last ? .5 : .22, [q, w] = [pal.coat(1.5).replace('rgb', 'rgba').replace(')', ''), e.last ? 11 : 7]; g.save(); g.globalCompositeOperation = 'source-atop'; g.transform(1, 0, -sl / h, 1, sl / h * e.y, 0);
     const s = g.createLinearGradient(e.x + e.d * L * .7, 0, e.x - e.d * w, 0); for (const [o, a] of [[0, 1], [.3, .8], [.6, .34], [1, 0]]) s.addColorStop(o, `${q},${(k * a).toFixed(3)})`); g.fillStyle = s; g.fillRect(e.d > 0 ? e.x - w : e.x - 24, e.y - h - 6, w + 24, 2 * h + 12); g.restore();
     // A few hairs ran dry and leave a thin gap that closes further in.
-    g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0, m = 3 + Math.floor(R() * 3); i < m; i++) { g.fillStyle = `rgba(0,0,0,${(.5 + R() * .4).toFixed(2)})`; hair({ at: (v) => e.at(v) + e.d * L * 1.2, y: e.y }, -.8 + 1.6 * (i + R()) / m, .7 + R() * .7, L * 1.2 + 3 + R() * 9, (R() - .5) * 1.8, -e.d); } g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0, m = 2 + Math.floor(R() * 2); i < m; i++) { g.fillStyle = `rgba(0,0,0,${(.5 + R() * .4).toFixed(2)})`; hair({ at: (v) => e.at(v) + e.d * L * 1.2, y: e.y }, -.8 + 1.6 * (i + R()) / m, .7 + R() * .7, L * 1.2 + 2 + R() * 7, (R() - .5) * 1.8, -e.d); } g.restore();
   }
   return c;
 }
