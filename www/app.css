@@ -825,6 +825,13 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .mcol>.salesfind:not(.shut):not(.open){flex:1 0 190px;min-height:0;height:0}.mcol>.salesfind:not(.open) #saleRes{flex:1 1 0;min-height:0}
 .mcol:has(>.salesfind.open)>.payouts{flex:none;overflow:visible}
 @media (min-width:701px) and (max-height:860px),(orientation:landscape) and (max-height:500px){.page.money .card{padding:10px 18px}.page.money .drawer .mline{padding-top:3px;padding-bottom:3px}.mcol>.tsales:not(.shut){min-height:204px}.mcol .tsl{min-height:21px}}
+/* Checked in: a marker swipe across the middle of the name and nothing else in the row changes. The stroke is a mask, so it
+   takes the look's own color. */
+.mk{position:relative;z-index:0;display:inline-block;vertical-align:top;max-width:100%;box-sizing:border-box;padding:4px 8px;margin:-4px 0 -4px -8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.isin .mk::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--mk,var(--green));-webkit-mask:var(--ms) 0 0/100% 100% no-repeat;mask:var(--ms) 0 0/100% 100% no-repeat}.mkx::before{transform:scaleX(-1)}.mky::before{transform:scaleY(-1)}.mkx.mky::before{transform:scale(-1)}
+.mk0{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-1 36 C18 27 34 38 52 31 S84 27 101 34 L98 46 L102 56 L97 68 C78 63 62 73 44 67 S14 73 1 66 L4 53 Z'/%3E%3C/svg%3E")}.mk1{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M2 42 C24 30 46 40 66 32 S92 28 99 27 L102 44 L96 61 C76 68 54 61 36 71 S10 69 -1 73 L3 57 Z'/%3E%3C/svg%3E")}.mk2{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-2 30 C16 36 36 27 58 35 S88 38 103 32 L99 50 L101 69 C82 64 58 72 40 65 S14 64 3 71 L0 49 Z'/%3E%3C/svg%3E")}.mk3{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M0 33 C22 38 40 29 61 30 S86 35 98 30 L102 41 L97 52 L100 66 C80 72 60 64 42 70 S16 66 2 69 L-2 55 L3 44 Z'/%3E%3C/svg%3E")}.mk4{--ms:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 0 107 100' preserveAspectRatio='none'%3E%3Cpath d='M-2 38 C14 31 32 33 50 29 S82 36 102 29 L97 43 L101 60 C84 70 66 66 48 69 S20 74 0 64 L3 50 Z'/%3E%3C/svg%3E")}
+html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.t-red{--mk:#cf4242}html.t-orange{--mk:#c2582f}html.t-gray{--mk:#6b6b6b}html:not(.dark){--mk:var(--sea)}
+.glrow .gname.isin,.row.tapin.isin{background:none}html.dark .isin .mk{color:#fff}html:not(.dark) .isin .mk{color:var(--ink)}.glrow .gname.isin b,.row.tapin.isin b{color:var(--ink)}.glrow .gname.isin small,.row.tapin.isin small{color:var(--muted)}.glrow .gname .n b,.row.tapin .n b{overflow:visible}.glrow .gname,.row.tapin{padding-left:10px}
 /* Short wide screens (a laptop browser, a small tablet on its side): the guest list counts are one slim line, so the
    names get the room */
 @media (min-width:701px) and (max-height:760px){.glpage .stat{gap:10px;margin:0 0 10px;flex-wrap:nowrap}.glpage .stat .salesbtn{flex:1 1 0;width:auto!important;height:40px!important;min-height:0;aspect-ratio:auto;border-radius:0;flex-direction:row;gap:8px;padding:0 8px;margin:0;font-size:13px;transform:none}.glpage .stat .salesbtn b{font-size:20px}.page.glpage{padding-top:10px}.glbar{padding-top:7px;padding-bottom:7px}.glbar .search{padding-top:10px;padding-bottom:10px}.glbar .btn{width:50px;height:50px}}
@@ -851,6 +858,8 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 /* Guest list: the counts in a row, one full width column of names */
 .glpage .stat{flex-wrap:nowrap;gap:10px;justify-content:space-around}.glpage .stat .salesbtn{flex:1 1 0;max-width:132px;width:auto!important;min-width:0;height:auto!important;aspect-ratio:1;padding:4px;font-size:12px;margin:0}.glpage .stat .salesbtn b{font-size:24px}
 .glpage .glcols,.glpage .glcols.three{grid-template-columns:minmax(0,1fr)!important}.glcols>.glc{display:contents}.gl-guests{order:1}.gl-tickets{order:2}.gl-crew{order:3}.gl-friends{order:4}
+/* Pop ups: posters two across, and a number pad that fits a short phone */
+.evgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* Settings: four names across */
 .page.gear .gdoor .chip{width:66px;height:66px;font-size:12px;padding:2px}
 .glbar .search{font-size:16px;padding:14px 12px}
@@ -870,6 +879,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 /* Payouts: the name gets the room, the amount and pay circles a little smaller */
 .row.pay .n{min-width:0}.row.pay .n b{font-size:14px}.row.pay .n small{font-size:11px;letter-spacing:-.2px}.row.pay .pamt,.row.pay .toggle{width:52px;height:52px;min-width:0;font-size:11.5px;padding:2px}
 }
+@media (max-width:700px) and (max-height:720px) and (orientation:portrait){.sheet{padding:14px 16px;max-height:96vh}.sheet h2{font-size:23px;margin-bottom:4px}.sheet .numpad{grid-template-columns:repeat(3,54px);gap:8px;margin:8px auto 4px}.sheet .numpad button{width:54px;height:54px}.sheet .acts{margin-top:8px}.sheet .acts .btn{width:74px;height:74px;font-size:13px}}
 /* Phones held sideways: the tabs stand on the left, the header is one slim line, and everything sits in the space
    between. Last in the file so it wins. The iPad is taller than this and never reads it. */
 @media (orientation:landscape) and (max-height:500px){
