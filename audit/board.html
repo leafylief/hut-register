@@ -52,6 +52,7 @@ async function one(sz,tab=TAB,steps=STEPS,pin=Q.get('pin')){const [W,H]=sz.split
     if(q.startsWith('hit:')){const k=q.slice(4).split('~'),e=D().querySelectorAll(k[0])[+k[1]||0];const t0=performance.now(),r=e.getBoundingClientRect(),ev=t=>e.dispatchEvent(new w.PointerEvent(t,{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch',isPrimary:true,clientX:r.left+20,clientY:r.top+10}));ev('pointerdown');ev('pointerup');log.push('hit '+e.innerText.split('\n')[0]+' '+(performance.now()-t0).toFixed(1)+'ms');continue}
     if(q.startsWith('scroll:')){const e=D().querySelector(q.slice(7));if(e)e.scrollTop=1e6;await wait(300);continue}
     if(q.startsWith('html:')){D().documentElement.className=q.slice(5).replace(/\+/g,' ');continue}
+    if(q.startsWith('type:')){const [z,...v]=q.slice(5).split('='),e=D().querySelector(z);if(e){e.value=v.join('=');e.dispatchEvent(new (w.Event)('input',{bubbles:true}))}else log.push('no '+z);await wait(150);continue}
     if(q.startsWith('text:')){const e=[...D().querySelectorAll('button')].filter(x=>x.offsetParent!==null&&x.innerText.trim().toLowerCase().startsWith(q.slice(5).toLowerCase())).pop();if(e)e.click();else log.push('no '+q);await wait(700);continue}
     const e=await until(()=>D().querySelectorAll(q)[+(m[2]||0)],4000);if(e){e.click()}else log.push('no '+s);await wait(700)}
   await wait(500);
