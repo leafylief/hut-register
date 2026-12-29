@@ -910,7 +910,7 @@ const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2),
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - 400))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); } catch {} };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
-const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>`;
+const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>${FAKE.rip.includes(nm) ? '<i class="rip">RIP</i>' : ''}`;
 const inkSet = (m, html) => { m.querySelector('.ink')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
 // The strokes go in after the page is drawn, because they are cut to the width of each name: all the widths are read first, then all the strokes are written.
 function inkFit(root = document, again) {
@@ -2224,10 +2224,8 @@ function permissionHelp(e) {
 // The test register only: every show opened on it gets a packed, half finished night of made up people, sales, pay and
 // crew, once per show, so every section is full and has something left to do. Names are invented.
 const practiced = new Set();
-const FAKE_FIRST = 'James Michael Robert John David William Mary Jennifer Linda Sarah Jessica Emily Ashley Amanda Matthew Chris Daniel Josh Andrew Ryan Kevin Brian Jason Justin Brandon Nicole Megan Lauren Rachel Stephanie Heather Amy Melissa Rebecca Laura Katie Kelly Erin Anna Emma Tyler Eric Adam Mark Steve Scott Greg Jeff Tim Tom Ben Sam Nick Alex Jake Kyle Sean Patrick Peter Paul Julie Karen Susan Lisa Michelle Kim Angela Christina Allison Hannah Olivia Grace Claire Molly Beth Jenny'.split(' ');
-const FAKE_LAST = 'Johnson Miller Davis Brown Wilson Moore Taylor Clark Hall Smith Anderson Thomas Jackson White Harris Martin Thompson Robinson Lewis Walker Young Allen King Wright Scott Hill Green Adams Baker Nelson Carter Mitchell Roberts Turner Phillips Campbell Parker Evans Edwards Collins Stewart Morris Rogers Reed Cook Morgan Bell Murphy Bailey Cooper Howard Ward Peterson Gray Watson Brooks Kelly Sanders Price Bennett Wood Ross Henderson Coleman Jenkins Perry Powell Long Hughes Foster'.split(' ');
-// Three times round the first names, each round starting further along the last names: no full name comes up twice.
-const FAKE_NAMES = Array.from({ length: FAKE_FIRST.length * 3 }, (_, i) => `${FAKE_FIRST[i % FAKE_FIRST.length]} ${FAKE_LAST[(i + Math.floor(i / FAKE_FIRST.length) * 41) % FAKE_LAST.length]}`);
+// The made up people live on the test register's own page, not in here, so the live app never carries them.
+const FAKE = (TEST && window.RQ_NAMES) || { big: [], tix: [], crew: [], rip: [] };
 async function practiceNight(id) {
   if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
   practiced.add(id);
@@ -2239,25 +2237,25 @@ async function practiceNight(id) {
   let all = await load(); const short = 204 - kind(all, 'tickets').length - books;
   if (short <= 0) return;
   toast('Filling in a practice night. Give it half a minute.');
-  const used = new Set(all.map((g) => g.name.toLowerCase())), names = FAKE_NAMES.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase()));
+  const used = new Set(all.map((g) => g.name.toLowerCase())), fresh = (l) => l.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase())), names = fresh(FAKE.tix), listed = fresh(FAKE.big);
   // Cash at the door is rung up as real sales on the test server, so those come out the way live lists them: no name, already in.
   // A show that is over has no tickets left to ring up, so its list is all people who paid ahead.
   const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? Math.round(short * 0.4) : 0;
   await each(Array.from({ length: Math.ceil(cash / 3) }, () => [1, 2]).flat(), (qty) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: door.product_id, qty }] }));
   await each(names.slice(0, short - cash).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: i % 9 === 4 ? 'venmo' : 'online' })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
-  await each(names.slice(short, short + 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
+  await each(listed.slice(0, 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   // Most of them have come through the door.
   all = await load();
   const part = (g, share) => kind(all, g).filter((x, i) => !x.checked_in_at && i % 10 < share * 10);
-  await each([...part('tickets', 0.8), ...part('guests', 0.7), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
+  await each([...part('tickets', 0.4), ...part('guests', 0.5), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
   const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
-  await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Rachel Turner', 'Security: Marcus Hill'].join('\n') });
+  await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), ...FAKE.crew.slice(0, 2).map((n, i) => ['Door: ', 'Security: '][i] + n)].join('\n') });
   for (const [k, cents, note] of [['start', 30000, ''], ...(cash ? [] : [['in', 204000, 'door cash']]), ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
   // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
   let m = await api('money/' + id);
   for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
   const rows = [...m.payouts].sort((a, b) => /^artist/i.test(b.role || '') - /^artist/i.test(a.role || ''));
-  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Rachel Turner' }); }
+  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: FAKE.crew[0] || '' }); }
   if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 30000 });
   // Bar sales for the transactions list.
   const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');

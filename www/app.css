@@ -829,6 +829,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
    takes the look's own color. */
 .mk{position:relative;z-index:0;display:inline-block;vertical-align:top;max-width:100%}.mt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ink{position:absolute;z-index:-1;left:0;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none;display:none}.isin .ink,.mk.live .ink{display:block}.ink path{fill:var(--mk,var(--green));stroke:var(--mk,var(--green));stroke-width:.7}.glrow .n small,.row.tapin .n small{position:relative;z-index:1}
+.rip{position:relative;z-index:1;font-style:normal;font-size:10px;letter-spacing:.08em;color:var(--muted);margin-left:16px;vertical-align:baseline;line-height:inherit}
 html.dark .mk.live{color:#fff}.row.tapin{touch-action:pan-y;-webkit-touch-callout:none}
 html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.t-red{--mk:#cf4242}html.t-orange{--mk:#c2582f}html.t-gray{--mk:#6b6b6b}html:not(.dark){--mk:var(--sea)}
 .glrow .gname.isin,.row.tapin.isin{background:none}html.dark .isin .mk{color:#fff}html:not(.dark) .isin .mk{color:var(--ink)}.glrow .gname.isin b,.row.tapin.isin b{color:var(--ink)}.glrow .gname.isin small,.row.tapin.isin small{color:var(--muted)}.glrow .gname .n b,.row.tapin .n b{overflow:visible}.glrow .gname,.row.tapin{padding-left:10px}
