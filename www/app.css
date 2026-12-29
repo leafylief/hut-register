@@ -1029,6 +1029,7 @@ html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 .fpanel:not(.pastp)>.flycol~h2{font-size:17px}.fpanel:not(.pastp)>.flycol~.frow{gap:6px}.fpanel>.frow .stepper.big{gap:6px}.fpanel:not(.pastp)>.flycol~.frow .fhint{display:none}
 .fpanel:not(.pastp)>.flycol~.pextras{grid-column:1/-1;grid-row:3;margin-top:6px}.fpanel:not(.pastp)>.pextras .cdisc.big{display:flex!important;gap:5px;justify-content:space-between}
 .drow .itile b{font-size:11px;letter-spacing:-.2px}
+.sheet:has(>.keys)>img{height:46px!important}.sheet:has(>.itlist){max-height:374px}.sheet>.itlist{max-height:216px}.itrow{gap:6px}.itname{gap:7px;font-size:12px}.itname img,.itname i{width:34px;height:34px}.itrow .itpr,.itrow .toggle{width:44px;height:44px}
 .row.pay{gap:6px!important}.row.pay .n b{font-size:13px!important}.row.pay .pamt,.row.pay .toggle{width:46px;height:46px;font-size:10.5px;margin:0}
 .glpage{padding-top:8px}.glpage .stat{gap:8px;margin-bottom:8px}.glpage .stat .salesbtn{max-width:62px;font-size:9px;padding:2px;line-height:1.1}.glpage .stat .salesbtn b{font-size:17px}
 .glbar.four{gap:5px 10px;padding-top:5px;padding-bottom:5px}.glbar.four .btn{width:42px;height:42px;font-size:10.5px}.glbar.four .search{padding-top:7px;padding-bottom:7px}
