@@ -1,0 +1,35 @@
+# Builds Requiem Renewer, the Windows program that keeps Requiem on the iPad (see renewer/README.md),
+# and puts it with the newest Requiem.ipa in one zip on the "renewer" release.
+name: Build Requiem Renewer
+on:
+  push:
+    branches: [main]
+    paths: ['renewer/**', '.github/workflows/renewer.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: choco install strawberryperl make --no-progress
+      - run: cargo build --release --locked
+        working-directory: renewer
+      - name: Put it together
+        run: |
+          mkdir "Requiem Renewer"
+          cp renewer/target/release/RequiemRenewer.exe renewer/target/release/RequiemRenewerQuiet.exe "Requiem Renewer/"
+          cp renewer/shortcuts/*.cmd "Requiem Renewer/"
+          curl -sSfL -o "Requiem Renewer/Requiem.ipa" https://github.com/${{ github.repository }}/releases/download/latest/Requiem.ipa
+          7z a RequiemRenewer.zip "Requiem Renewer"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: renewer
+          name: Requiem Renewer
+          body: "Windows program that keeps Requiem on the iPad. Built by GitHub from the renewer folder."
+          files: RequiemRenewer.zip

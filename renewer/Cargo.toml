@@ -1,0 +1,36 @@
+[package]
+name = "requiem-renewer"
+version = "1.0.0"
+edition = "2024"
+description = "Signs Requiem with a regular Apple ID and puts it on the iPad over Wi-Fi before its 7 days run out"
+publish = false
+
+[[bin]]
+name = "RequiemRenewer"
+path = "src/main.rs"
+
+# Same program without a window, for the automatic runs.
+[[bin]]
+name = "RequiemRenewerQuiet"
+path = "src/bin/quiet.rs"
+
+[lib]
+name = "renewer"
+path = "src/lib.rs"
+
+[dependencies]
+isideload = "=1.0.2"
+idevice = { version = "0.1.68", default-features = false, features = ["ring", "usbmuxd", "tcp"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "time"] }
+rootcause = "0.13.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rpassword = "7"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+strip = true
