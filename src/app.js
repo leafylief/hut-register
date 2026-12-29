@@ -632,12 +632,13 @@ const VIEWS = {
   // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
   sales() { return `<div class="page sales">${salesCard()}<p class="sub">A card refund goes back to the card it was paid with. A cash refund comes out of the drawer.</p></div>`; },
 
+  // Two columns that stack on their own, so nothing on one side ever waits for the height of the other.
   money() {
     const m = S.money;
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
     const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
-    return `<div class="showcols"><div class="page money">
+    return `<div class="showcols"><div class="page money"><div class="mcol">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}
@@ -645,10 +646,10 @@ const VIEWS = {
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
       </div>
-      <div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
+      ${ticketTotals()}</div><div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
         ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
-        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${ticketTotals()}${salesCard()}</div></div>`;
+        <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${salesCard()}</div></div></div>`;
   },
 
   vibe() {
@@ -2124,8 +2125,10 @@ function permissionHelp(e) {
 // The test register only: every show opened on it gets a packed, half finished night of made up people, sales, pay and
 // crew, once per show, so every section is full and has something left to do. Names are invented.
 const practiced = new Set();
-const FAKE_FIRST = 'Juniper Otis Wren Felix Marigold Silas Priya Bodhi Clementine Hugo Sable Theo Ines Rowan Dot Lucian Odette'.split(' ');
-const FAKE_LAST = 'Vale Marlowe Castellan Okonjo Finch Thorne Lark Quill Rue Bellweather Marsh Calloway Pike'.split(' ');
+const FAKE_FIRST = 'Sarah Michael Emily David Jessica Daniel Ashley Matthew Lauren Andrew Rachel Joshua Megan Ryan Nicole Brian Stephanie Kevin Amanda Eric Jennifer Jason Melissa Adam Heather Mark Laura Steven Angela Patrick Maria Carlos Elena Miguel Sofia Luis Gabriela Diego Isabel Antonio Hannah Tyler Olivia Nathan Grace Aaron Natalie Kyle Claire Justin Allison Sean Katherine Jacob Anna Benjamin Julia Samuel Leah Peter Diana Gregory Monica Derek Teresa Paul Christine Scott Vanessa George Denise Philip Valerie Marcus Tiffany Henry Brianna Isaac Kelsey Victor Erin Dominic Paige Trevor Caroline Joel Michelle Ian Rebecca Colin Tara Wesley Kristen Alan Danielle Martin Holly Jeremy Alicia Douglas Mei Raj Yuki Omar Anjali Hassan Linh Kenji Fatima Andre Simone Terrence Jasmine Malik Renee Walter Joanne Curtis Beth Russell Carmen Roberto'.split(' ');
+const FAKE_LAST = 'Miller Johnson Garcia Nguyen Thompson Martinez Anderson Clark Lopez Walker Robinson Patel Hall Young Hernandez King Wright Scott Torres Hill Green Adams Baker Nelson Carter Mitchell Perez Roberts Turner Phillips Campbell Parker Evans Edwards Collins Stewart Sanchez Morris Rogers Reed Cook Morgan Bell Murphy Bailey Rivera Cooper Richardson Cox Howard Ward Peterson Gray Ramirez James Watson Brooks Kelly Sanders Price Bennett Wood Barnes Ross Henderson Coleman Jenkins Perry Powell Long Patterson Hughes Flores Washington Butler Simmons Foster Gonzales Bryant Alexander Russell Griffin Diaz Hayes Myers Ford Hamilton Graham Sullivan Wallace Woods Cole West Jordan Owens Reynolds Fisher Ellis Harrison Gibson McDonald Cruz Marshall Ortiz Gomez Murray Freeman Wells Webb Simpson Stevens Tucker Porter Hunter Hicks Crawford Henry Boyd Mason'.split(' ');
+// Three times round the first names, each round starting further along the last names: no full name comes up twice.
+const FAKE_NAMES = Array.from({ length: FAKE_FIRST.length * 3 }, (_, i) => `${FAKE_FIRST[i % FAKE_FIRST.length]} ${FAKE_LAST[(i + Math.floor(i / FAKE_FIRST.length) * 41) % FAKE_LAST.length]}`);
 async function practiceNight(id) {
   if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
   practiced.add(id);
@@ -2135,7 +2138,7 @@ async function practiceNight(id) {
   let all = await load(); const short = 204 - kind(all, 'tickets').length;
   if (short <= 0) return;
   toast('Filling in a practice night. Give it half a minute.');
-  const used = new Set(all.map((g) => g.name.toLowerCase())), names = FAKE_LAST.flatMap((l, i) => FAKE_FIRST.map((f, j) => `${f} ${FAKE_LAST[(i + j) % FAKE_LAST.length]}`)).filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase()));
+  const used = new Set(all.map((g) => g.name.toLowerCase())), names = FAKE_NAMES.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase()));
   await each(names.slice(0, short).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: ['cash', 'online', 'door', 'cash', 'online'][i % 5] })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   await each(names.slice(short, short + 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   // Most of them have come through the door.
@@ -2143,13 +2146,13 @@ async function practiceNight(id) {
   const part = (g, share) => kind(all, g).filter((x, i) => !x.checked_in_at && i % 10 < share * 10);
   await each([...part('tickets', 0.8), ...part('guests', 0.7), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
   const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
-  await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Nina', 'Security: Mitch Gustin'].join('\n') });
+  await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Rachel Turner', 'Security: Marcus Hill'].join('\n') });
   for (const [k, cents, note] of [['start', 30000, ''], ['in', 204000, 'door cash'], ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
   // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
   let m = await api('money/' + id);
   for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
   const rows = [...m.payouts].sort((a, b) => /^artist/i.test(b.role || '') - /^artist/i.test(a.role || ''));
-  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Nina' }); }
+  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Rachel Turner' }); }
   if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 30000 });
   // Bar sales for the transactions list.
   const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');
