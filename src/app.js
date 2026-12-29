@@ -456,7 +456,7 @@ function setTimes(label) {
 function setSheet(i) {
   const list = (S.show?.lineup || []).map((r) => ({ ...r })), cur = i == null ? { stage: list[list.length - 1]?.stage || 'Inside', time_label: '', dj: '' } : list[i];
   let stage = /^out/i.test(cur.stage || '') ? 'Outside' : 'Inside';
-  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
+  const inp = 'width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))';
   const tm = setTimes(cur.time_label);
   sheet(`<h2>${i == null ? 'Add an artist' : 'Edit artist'}</h2><label>Artist</label><input id="sd" value="${esc(cur.dj)}" style="${inp}"><label>Stage</label><div class="prow" id="ssR"></div><label>Time</label><div class="trow"><input id="st1" type="time" step="300" value="${tm[0]}" style="${inp}"><span>to</span><input id="st2" type="time" step="300" value="${tm[1]}" style="${inp}"></div>${cur.time_label && !tm[0] ? `<p class="sub" style="margin:calc(6px*var(--tz,1)) 0 0">Now: ${esc(cur.time_label)}. Pick a time to change it.</p>` : ''}
     <div class="acts">${i == null ? '' : '<button class="btn o" data-rm style="color:var(--bad)">Remove</button>'}<button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Save</button></div>`, (v, close) => {
@@ -1860,7 +1860,7 @@ async function personPaySheet(preRole) {
   if (!S.info) { try { S.info = await api('info'); } catch {} }
   let role = preRole || 'Artists', name = '';
   const namesFor = (r) => peopleFor(r);
-  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
+  const inp = 'width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))';
   sheet(`<h2>Who and why</h2><label>Who</label><div class="prow" id="nRow"></div>
     <input id="pn" placeholder="Someone else" style="${inp};margin-top:calc(8px*var(--tz,1))">
     <label>Role</label><div class="prow"><span id="rRow" style="display:contents"></span><input id="newRole" class="chip big newrole" maxlength="16" placeholder="new role" autocomplete="off"></div>
@@ -2392,7 +2392,7 @@ async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
 // One drink or snack: name, price, drink or snack, and a photo taken or picked on the tablet (cut square, 800px).
 function itemSheet(p, from) {
   let cat = p ? (p.category === 'snacks' ? 'snacks' : 'drinks') : from, photo = null;
-  const inp = 'width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px';
+  const inp = 'width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))';
   sheet(`<h2>${p ? 'Change ' + esc(p.name) : from === 'snacks' ? 'New snack' : 'New drink'}</h2>
     <div class="itedit"><button class="itpic" data-pic>${p?.image ? `<img src="${esc(p.image)}" alt="">` : ''}<span>${p?.image ? 'New photo' : 'Photo'}</span></button><input type="file" accept="image/*" hidden>
     <div><label>Name</label><input id="in" maxlength="40" value="${esc(p?.name || '')}" style="${inp}"><label>Price</label><input id="ip" data-num="decimal" inputmode="none" placeholder="0.00" value="${p ? (p.price_cents / 100).toFixed(2) : ''}" style="${inp}">
