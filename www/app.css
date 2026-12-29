@@ -101,7 +101,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 18px;border-radius:0;font-weight:600;z-index:90;max-width:90%;text-align:center}
 .toast.bad{background:var(--bad)}
 
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){
   .cart{display:none}.cart.open{display:flex;position:fixed;top:0;right:0;bottom:0;left:0;max-width:none;width:auto;z-index:40;padding-top:var(--safe-t)}
   .mini-cart{display:flex}
   .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));padding-bottom:90px}
@@ -129,7 +129,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .fpanel label{font-size:13px;font-weight:600;margin-top:8px}.fpanel input{padding:12px;border:1px solid var(--line);border-radius:0;font-size:18px;background:var(--panel);color:var(--ink)}
 .fpanel .frow{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}.fpanel .frow .btn{flex:1;padding:16px;font-size:17px}
 .tile.sel{outline:4px solid var(--sea);outline-offset:2px}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 16px;overflow:visible}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.stage{flex-direction:column;overflow-y:auto}.grid.narrow{width:auto;flex:none;padding-bottom:12px}.fpanel{padding:0 14px 16px;overflow:visible}}
 /* Money tab: informal cash drawer and payouts */
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hrow h2{margin:0}
 .money .drawer .big{font-size:44px;font-weight:800;margin:8px 0 0}.money .sub{color:var(--muted);margin:0 0 8px;font-size:14px}
@@ -142,7 +142,7 @@ h1,h2,h3{margin:0;color:var(--tx)}
 .chip{padding:8px 12px;border-radius:0;border:1px solid var(--line);background:var(--panel);font-size:14px}.chip i{color:var(--muted);font-style:normal;margin-left:4px}
 .chip.on{background:var(--green);color:var(--on);border-color:var(--green)}.chip.on i{color:inherit;opacity:.75}
 .row .x{width:36px;height:36px;border-radius:50%;color:var(--muted);font-size:22px}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.acts4{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.acts4{grid-template-columns:repeat(2,1fr)}}
 
 /* Dark themes. Green is the base; blue, purple and gray lay their colors over it. */
 html.dark{--bg:#0e1412;--field:#0f1613;--on:#06120d;--head:#a8d8b6;--tog:#24302b;--panel:#161d1a;--ink:#e6efeb;--green:#5fa877;--dark:#0b100e;--sea:#2f6e45;--sea2:#1f2b26;--plum:#e08ab3;--pink:#2a1f26;--line:#2a3631;--muted:#8fa39b;--bad:#ff7a9a;--ok:#5fd3a6}
@@ -186,7 +186,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .set .t:empty{display:none}
 
 .showcols{display:flex;gap:18px}.showcols .page{flex:1;min-width:0}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.showcols{flex-direction:column;padding:0}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.showcols{flex-direction:column;padding:0}}
 .netdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:8px}.netdot.on{background:var(--ok)}.netdot.off{background:var(--bad)}
 .row.staff .tel{font-weight:600;color:var(--tx)}
 
@@ -202,11 +202,11 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .rowgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:18px}
 .page.vibe ul.etq{list-style:none;padding:0}.page.vibe ul.etq li{break-inside:avoid}
 @media (max-width:900px){.glcols{grid-template-columns:1fr 1fr}}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.glcols,.page.waiver{grid-template-columns:1fr}.page.vibe ul.etq{columns:1}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.glcols,.page.waiver{grid-template-columns:1fr}.page.vibe ul.etq{columns:1}}
 
 .page.lineup3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-content:start;align-items:start}.lineup3 .lcol>.card{margin:0}.lineup3 h2{font-size:26px}
 .lineup3 .row.staff{flex-direction:column;align-items:flex-start;gap:0;padding:6px 2px}.lineup3 .row.staff .n{width:100%}.lineup3 .row.staff .tel{font-size:14px}
-@media (max-width:900px){.page.lineup3{grid-template-columns:1fr 1fr}}@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.page.lineup3{grid-template-columns:1fr}}
+@media (max-width:900px){.page.lineup3{grid-template-columns:1fr 1fr}}@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.page.lineup3{grid-template-columns:1fr}}
 
 /* Guest columns: name on its own line, controls under it */
 .glcols .row{flex-wrap:wrap;gap:6px 8px}.glcols .row .n{flex:1 1 100%;min-width:0}.glcols .row .n b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -295,13 +295,13 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 .slider::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--panel);border:4px solid var(--green);cursor:pointer}
 .slideends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
 /* Flyer on the left, the show's name, price and choices beside it, so the space is used. */
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel{display:grid;column-gap:24px;align-content:start;align-items:start}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel{display:grid;column-gap:24px;align-content:start;align-items:start}
 .fpanel>.flycol{grid-column:1;grid-row:1/span 30}.fpanel>*:not(.flycol){grid-column:2;min-width:0}.fpanel>h2{margin-top:0}}.readerpulse{width:110px;height:110px;margin:8px auto 14px;border-radius:50%;border:3px solid var(--green);display:grid;place-items:center;animation:rp 1.6s ease-in-out infinite}.readerpulse div{width:46px;height:46px;border-radius:0;background:var(--green);opacity:.85}
 @keyframes rp{0%,100%{box-shadow:0 0 0 0 rgba(111,168,255,.5)}50%{box-shadow:0 0 0 18px rgba(111,168,255,0)}}
 .pextras{max-width:620px}.pextras h3{margin:0 0 8px}.cdisc.big{padding:0}.cdisc.big button{padding:14px 10px;font-size:15px}
 .fpanel .bigflyer.swapin{height:auto;max-height:62vh;width:auto;max-width:min(46vw,420px);animation:swapin .28s ease-out}
 @keyframes swapin{from{opacity:0;transform:translateX(-40px) scale(.92)}to{opacity:1;transform:none}}
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);overflow-x:hidden}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);overflow-x:hidden}
 .fpanel .bigflyer,.fpanel .bigflyer.swapin{width:100%;max-width:100%;height:auto;max-height:64vh;object-fit:contain;object-position:top left}}.fpanel .slidebox{max-width:100%}.tsales h2{margin-bottom:14px}
 /* Discount buttons: clean tiles, name on top, amount under it, everything inside the box. */
 .cdisc .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;overflow:hidden;white-space:normal}
@@ -448,7 +448,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 }
 .showcols{padding-left:0}
 /* Tablets held upright: the sale goes across the bottom so the tickets and drinks get the full width. */
-@media (orientation:portrait) and (min-width:700px){
+@media (orientation:portrait) and (min-width:701px){
   .reg{flex-direction:column;min-height:0}
   .reg>.left{flex:1;min-height:0;width:100%}
   .reg>.cart{width:auto;max-width:none;flex:none;max-height:34vh;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto 1fr auto;column-gap:16px}
@@ -462,7 +462,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
   .lineup3>.lcol:nth-child(3){grid-column:1/3}
   .lineup3 .stafflist{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
 }
-@media (orientation:portrait) and (min-width:700px){.reg>.cart .pay .btn{white-space:nowrap}}
+@media (orientation:portrait) and (min-width:701px){.reg>.cart .pay .btn{white-space:nowrap}}
 .page.sales{max-width:900px;margin:0 auto;width:100%}.page.sales .refrow{gap:10px;align-items:center}.page.sales .refrow.gone .n{opacity:.5}.page.sales .refrow .btn.sm{flex:none}.page.sales .refq{font-weight:600;white-space:nowrap}
 /* Cash tab: drawer over ticket sales on the left, payouts over the sale search on the right. One screen, no page scroll. */
 .page.money .drawer{padding:14px 18px}.page.money .drawer .big{font-size:34px;line-height:1.1}.page.money .drawer .sub{margin:0 0 6px}
@@ -474,7 +474,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 #saleRes:not(:empty){margin-top:8px;max-height:38vh;overflow-y:auto}
 .salesfind .refrow{gap:10px;align-items:center}.salesfind .refrow.gone .n{opacity:.5}.salesfind .refrow .btn.sm{flex:none}.salesfind .refq{font-weight:600;white-space:nowrap}
 .page.sales .salesfind{margin:10px 0}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.salesfind .refrow{flex-wrap:wrap}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.salesfind .refrow{flex-wrap:wrap}}
 /* Taps answer at once: no double tap wait, and every button shows it was pressed. */
 html{touch-action:manipulation}button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tabs button:active,.toggle:active,.chip:active,.evcard:active,.salesbtn:active,.datechip:active{opacity:.6}
@@ -494,10 +494,10 @@ html .btn.main[disabled],html.dark .btn.main[disabled]{background:transparent!im
 .page.money .salesfind{display:flex;flex-direction:column;min-height:0;padding:14px 18px}
 .page.money .salesfind #saleRes{min-height:0;max-height:none;overflow-y:auto;margin-top:8px}
 
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.page.money .salesfind #saleRes{max-height:50vh}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.page.money .salesfind #saleRes{max-height:50vh}}
 .sftop{display:flex;align-items:center;gap:14px}.sftop h2{margin:0!important;flex:1}
 .salesfind .refrow{padding:7px 0}
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.sftop{flex-direction:column;align-items:stretch;gap:8px}}
 .ctipline button.two{line-height:1.15}.ctipline button.two small{display:block;font-weight:500;color:var(--muted)}.ctipline button.two.on small{color:inherit}.ctipline button.tmode{min-width:0;width:40px;height:40px;padding:0;border-radius:50%;font-size:15px;color:var(--muted);margin-left:4px}.ctipline>span{flex-basis:100%;text-align:center;margin:0 0 2px}
 .ctiphead{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 8px;color:var(--muted);font-size:17px}
 .ctiphead .tmode{border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:0}
@@ -652,7 +652,7 @@ html:not(.dark) .cart .pay #charge:not([disabled]),html:not(.dark) .cart .pay #c
 html.dark .btn.redclear{background:#451722!important}html.dark .cart .pay #cash{background:#173d2b!important}
 html.dark .cart .pay #charge:not([disabled]),html.dark .cart .pay #charge[disabled]{background:#1b2545!important}
 /* Ticket page, show column: the tiles give up height before the past shows circle is pushed off the bottom */
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.stage>.grid.narrow.tcol{display:flex;flex-direction:column}.tcol .tile{flex:0 1 auto;min-height:120px;width:100%}.tcol .pastbtn2{margin:10px auto 6px!important}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.stage>.grid.narrow.tcol{display:flex;flex-direction:column}.tcol .tile{flex:0 1 auto;min-height:120px;width:100%}.tcol .pastbtn2{margin:10px auto 6px!important}}
 /* Dark looks: a red action button (yes, refund; disconnect) keeps its pale fill, with the same red text the light looks use */
 html.dark .btn.bad{background:#fbe3ea;color:#b23a5b}
 /* Ticket page: typing your own amount is a circle with a big dollar sign; once set it shows the amount */
@@ -694,7 +694,7 @@ html .page.money .payouts .toggle.paybtn.open{color:var(--on)}
 .assplit{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:16px}.assplit[hidden]{display:none}.assplit input{flex:1;min-width:0;font-size:20px;padding:10px;border:1px solid var(--line);border-radius:0;background:var(--field,var(--panel));color:inherit}.assplit b{white-space:nowrap}
 /* Payouts: the someone else line is one tappable row */
 .page.money .payouts button.addrow{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center}.page.money .payouts button.addrow .pamt{margin-right:0}
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.page.money .drawer .acts4 .btn{width:68px;height:68px;font-size:11.5px}.page.money .drawer .acts4{margin-top:8px}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.page.money .drawer .acts4 .btn{width:68px;height:68px;font-size:11.5px}.page.money .drawer .acts4{margin-top:8px}}
 /* Cash page: a box folds down to its title when the title is tapped; its neighbor takes the room */
 .page.money [data-fold]{cursor:pointer}.page.money [data-fold]::after{content:'–';float:right;margin-left:12px;color:var(--muted);font-weight:400}.page.money .shut [data-fold]::after{content:'+'}
 .page.money .card.shut>*:not(h2):not(.hrow):not(.sftop),.page.money .card.shut .sftop>*:not(h2),.page.money .card.shut .hrow>*:not(h2){display:none}.page.money .card.shut{overflow:hidden}.page.money .card.shut h2{margin:0}
@@ -706,7 +706,7 @@ html .glcols .card .hrow h3{font-family:Montserrat,system-ui,sans-serif!importan
 html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);border-color:var(--pc)}html .gear .gdoor .chip.on[style*='--pc']{box-shadow:0 0 0 3px var(--pc)}
 /* Shorter screens (a small tablet, a browser window): circles step down a size so the fixed pages and the sheets
    still fit without scrolling. Lists that grow can still scroll. */
-@media (max-height:760px) and (min-width:761px),(orientation:landscape) and (max-height:500px){
+@media (max-height:760px) and (min-width:701px),(orientation:landscape) and (max-height:500px){
 .gear .chip,#pingNow,.gear .gbtns .btn{padding:4px}.gear .gconn .gbtns .btn,.gear .gconn #pingNow{font-size:11px}.page.gear>.card{padding-top:10px;padding-bottom:10px}.page.gear .glook .lkrow .chip{width:44px;height:44px}
 .sheet{padding:16px}.sheet h2{font-size:24px;margin-bottom:6px}.sheet .prow .chip.big{width:62px;height:62px;font-size:12px}.sheet .acts{margin-top:10px}.sheet .acts .btn{width:74px;height:74px;font-size:13px}
 
@@ -717,14 +717,14 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 }
 /* Ticket panel: the flyer spans many grid rows, and a gap between each empty row was adding height nobody could
    see, which made the panel scroll. No row gap; the pieces keep their own spacing. */
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel{row-gap:0}.fpanel>h2{margin-bottom:6px}.fpanel>.fwhen{margin-bottom:10px}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel{row-gap:0}.fpanel>h2{margin-bottom:6px}.fpanel>.fwhen{margin-bottom:10px}}
 /* Class purchase, new person: name, phone and email share a row and the two circles sit side by side under them,
    so the page fits without scrolling */
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel.noflyer .bfnew{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.fpanel.noflyer .bfnew>:first-child{grid-column:auto}.fpanel.noflyer .bfnew input{padding:11px 12px}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel.noflyer .bfnew{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.fpanel.noflyer .bfnew>:first-child{grid-column:auto}.fpanel.noflyer .bfnew input{padding:11px 12px}
 .fpanel.noflyer .bfnew>button{grid-column:auto;justify-self:start;margin:4px 0 0}#bfk,#bfAdd{width:74px;height:74px}}
 /* Line up, crew: a long first name keeps its full width instead of being cut */
 
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.page.money .payouts .row.pay{padding-top:2px;padding-bottom:2px}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.page.money .payouts .row.pay{padding-top:2px;padding-bottom:2px}}
 
 
 /* The ticket QR code: black on white so any phone camera reads it */
@@ -732,7 +732,7 @@ html .gear .gdoor .chip[style*='--pc']{background:var(--pb);color:var(--pc);bord
 /* Ticket tiles with a flyer: the ticket and price on a solid strip, nothing printed over the flyer's own words */
 
 /* Small tablets (1024 wide or short screens): the class purchase and check in pages fit without scrolling */
-@media (min-width:761px) and (max-width:1100px),(min-width:761px) and (max-height:760px),(orientation:landscape) and (max-height:500px){
+@media (min-width:701px) and (max-width:1100px),(min-width:701px) and (max-height:760px),(orientation:landscape) and (max-height:500px){
 html .fpanel.noflyer .dates{gap:6px;margin:2px 0 4px}html .fpanel.noflyer .dates .optchip{width:86px;height:86px;font-size:11px}
 html .fpanel.noflyer .dates .datechip{width:60px;height:60px;font-size:10.5px}html .fpanel.noflyer .fwhen{margin-bottom:2px}
 html .fpanel.noflyer .bookfor{padding:8px 12px;margin:2px 0 0}html .fpanel.noflyer .bookfor input{padding:8px 10px}html .fpanel.noflyer .bfnew{gap:6px;margin-top:6px}html .fpanel.noflyer .bfnew button,html .fpanel.noflyer .bfnew .btn{width:50px;height:50px;font-size:10.5px}
@@ -772,7 +772,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .cart .cdisc.cartdisc{padding:8px 10px;gap:6px;justify-content:center}.cart .cdisc.cartdisc .chip{width:54px;height:54px;padding:3px;font-size:10px;line-height:1.05}.cart .cdisc.cartdisc .chip i{font-size:9px}
 .sheet .prow .newrole{width:62px;height:62px;border-radius:31px;padding:0 6px;box-sizing:border-box;text-align:center;font:inherit;font-size:12px;font-weight:600;background:transparent;color:var(--ink);border:1px dashed var(--line);outline:none;flex:none}.sheet .prow .newrole::placeholder{color:var(--ink);opacity:.75}.sheet .prow .newrole.on{border:2px solid var(--green)}
 
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel>h2{font-size:22px;line-height:1.15}.fpanel .cdisc.big .chip{width:60px;height:60px;font-size:10.5px;padding:3px}.fpanel .cdisc.big .chip i{font-size:9.5px}.fpanel .cdisc.big{gap:6px}.fpanel .pextras{padding-top:12px;margin-top:10px}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel>h2{font-size:22px;line-height:1.15}.fpanel .cdisc.big .chip{width:60px;height:60px;font-size:10.5px;padding:3px}.fpanel .cdisc.big .chip i{font-size:9.5px}.fpanel .cdisc.big{gap:6px}.fpanel .pextras{padding-top:12px;margin-top:10px}}
 .page.money{scrollbar-gutter:stable}
 .glrow,.glrow *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
@@ -803,8 +803,8 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .slidetop{display:flex;align-items:center;gap:16px;margin-bottom:6px}.slidetop .slideval{margin-bottom:0}.slidetop #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.slidetop #famtCustom small{font-size:10px}.slidetop .fcust>span{font-size:11px}
 .flycol{min-width:0}.flycol .fwhen{margin:8px 0 0}
 .pastp .flycol .pastfly{width:100%;max-width:240px}.pastp .flycol h2{font-size:20px;margin:6px 0 2px}
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){html .fpanel.noflyer.pastp{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:24px;align-items:start}.pastp>.flycol{grid-column:1;grid-row:1}.pastp>:not(.flycol){grid-column:2;grid-row:1;margin-top:0}.pastp .flycol .pastfly{max-height:calc(100dvh - 330px);width:auto;max-width:min(30vw,260px)}.pastp .flycol{max-width:min(30vw,260px)}}
-@media (min-width:761px),(orientation:landscape) and (max-height:500px){.fpanel:has(>.flycol){grid-template-columns:fit-content(46%) minmax(0,1fr)}.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{max-height:calc(100dvh - 300px);width:auto;max-width:100%}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){html .fpanel.noflyer.pastp{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:24px;align-items:start}.pastp>.flycol{grid-column:1;grid-row:1}.pastp>:not(.flycol){grid-column:2;grid-row:1;margin-top:0}.pastp .flycol .pastfly{max-height:calc(100dvh - 330px);width:auto;max-width:min(30vw,260px)}.pastp .flycol{max-width:min(30vw,260px)}}
+@media (min-width:701px),(orientation:landscape) and (max-height:500px){.fpanel:has(>.flycol){grid-template-columns:fit-content(46%) minmax(0,1fr)}.fpanel .flycol .bigflyer,.fpanel .flycol .bigflyer.swapin{max-height:calc(100dvh - 300px);width:auto;max-width:100%}}
 .nudge{animation:nudge 1.6s ease-out;position:relative}@keyframes nudge{0%,60%{box-shadow:0 0 0 3px #6fa8ff,0 0 18px #6fa8ff}100%{box-shadow:0 0 0 0 transparent}}.stepper.nudge{border-radius:40px}.pay .btn.dim{opacity:.55}
 .slidelbl{margin:0 0 8px;font-size:20px;font-weight:600;color:var(--tx);text-transform:lowercase}.sliderow{display:flex;align-items:flex-start;gap:14px}.slidecol{flex:1;min-width:0}.sliderow .fcust{flex:none}.sliderow #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.sliderow #famtCustom small{font-size:10px}.sliderow .fcust>span{font-size:11px}.slidebox .slideends span{font-size:17px;font-weight:400;color:var(--tx)}
 .nudgeveil{position:fixed;left:var(--x);top:var(--y);width:var(--w);height:var(--h);border-radius:44px;box-shadow:0 0 0 200vmax rgba(0,0,0,.62);z-index:89;pointer-events:none}
@@ -824,10 +824,13 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .mcol>.payouts:not(.shut){flex:0 1 auto;min-height:150px;overflow-y:auto}
 .mcol>.salesfind:not(.shut):not(.open){flex:1 0 190px;min-height:0;height:0}.mcol>.salesfind:not(.open) #saleRes{flex:1 1 0;min-height:0}
 .mcol:has(>.salesfind.open)>.payouts{flex:none;overflow:visible}
-@media (min-width:761px) and (max-height:860px),(orientation:landscape) and (max-height:500px){.page.money .card{padding:10px 18px}.page.money .drawer .mline{padding-top:3px;padding-bottom:3px}.mcol>.tsales:not(.shut){min-height:204px}.mcol .tsl{min-height:21px}}
-/* Phones held upright: one block for everything 760px and under, last so it wins. A phone on its side reads the next
+@media (min-width:701px) and (max-height:860px),(orientation:landscape) and (max-height:500px){.page.money .card{padding:10px 18px}.page.money .drawer .mline{padding-top:3px;padding-bottom:3px}.mcol>.tsales:not(.shut){min-height:204px}.mcol .tsl{min-height:21px}}
+/* Short wide screens (a laptop browser, a small tablet on its side): the guest list counts are one slim line, so the
+   names get the room */
+@media (min-width:701px) and (max-height:760px){.glpage .stat{gap:10px;margin:0 0 10px;flex-wrap:nowrap}.glpage .stat .salesbtn{flex:1 1 0;width:auto!important;height:40px!important;min-height:0;aspect-ratio:auto;border-radius:0;flex-direction:row;gap:8px;padding:0 8px;margin:0;font-size:13px;transform:none}.glpage .stat .salesbtn b{font-size:20px}.page.glpage{padding-top:10px}.glbar{padding-top:7px;padding-bottom:7px}.glbar .search{padding-top:10px;padding-bottom:10px}.glbar .btn{width:50px;height:50px}}
+/* Phones held upright: one block for everything 700px and under, last so it wins. A phone on its side reads the next
    block instead, however narrow it is, and the iPad reads neither. */
-@media (max-width:760px) and (orientation:portrait),(max-width:760px) and (min-height:501px){
+@media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){
 .top{gap:10px}.top .tipsbtn{margin-left:0!important}
 .tabs{padding:6px 4px calc(6px + var(--safe-b));gap:0}.tabs button{padding:7px 0 5px;min-width:0}.tabs button span{font-size:10px;white-space:nowrap;letter-spacing:-.1px}
 .main{flex-direction:column}.main>.reg,.main>.showcols{flex:1 1 0;min-height:0}
@@ -846,7 +849,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .page.money{flex-direction:column}.mcol{display:contents}.page.money .card{flex:none!important;height:auto!important;min-height:0!important;overflow:visible!important}.mcol>.payouts{order:1}.mcol>.tsales{order:2}.mcol>.salesfind{order:3}
 .page.money .drawer .acts4{flex-wrap:nowrap;gap:8px;justify-content:space-between}.page.money .drawer .acts4 .btn{width:74px;height:74px;font-size:12px;padding:2px;margin:0}
 /* Guest list: the counts in a row, one full width column of names */
-.glpage .stat{flex-wrap:nowrap;gap:10px;justify-content:space-between}.glpage .stat .salesbtn{flex:1 1 0;width:auto!important;min-width:0;height:auto!important;aspect-ratio:1;padding:4px;font-size:12px;margin:0}.glpage .stat .salesbtn b{font-size:24px}
+.glpage .stat{flex-wrap:nowrap;gap:10px;justify-content:space-around}.glpage .stat .salesbtn{flex:1 1 0;max-width:132px;width:auto!important;min-width:0;height:auto!important;aspect-ratio:1;padding:4px;font-size:12px;margin:0}.glpage .stat .salesbtn b{font-size:24px}
 .glpage .glcols,.glpage .glcols.three{grid-template-columns:minmax(0,1fr)!important}.glcols>.glc{display:contents}.gl-guests{order:1}.gl-tickets{order:2}.gl-crew{order:3}.gl-friends{order:4}
 /* Settings: four names across */
 .page.gear .gdoor .chip{width:66px;height:66px;font-size:12px;padding:2px}
