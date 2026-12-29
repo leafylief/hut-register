@@ -626,9 +626,9 @@ function addClassDate(pid) {
 }
 function color(s) { const c = ['#1f5f4f', '#8f5371', '#2d6f8f', '#7a5a2f', '#4a5d8f', '#6d3f5c', '#2f7d62', '#9a4a3a']; let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return c[h % c.length]; }
 
-// The count on the review bar is highlighted with a stroke of its own: a new one when the bar shows up or its count changes.
+// The review bar is a highlighter stroke: a new one when it shows up or its count changes.
 let barInk = null;
-const barMark = (n) => (barInk?.n === n ? barInk : barInk = { n, k: 'b' + inkSeed() }).k;
+const barMark = (n) => (barInk?.n === n ? barInk : barInk = { n, k: inkSeed() }).k;
 const VIEWS = {
   buy() { return VIEWS.sell(); },
   drinks() { return VIEWS.sell(); },
@@ -650,7 +650,7 @@ const VIEWS = {
             <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
-      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><span class="isin">${swipe(`${t.count} item${t.count === 1 ? '' : 's'}`, { id: barMark(t.count), checked_in_at: 1, stroke: '' })}</span> · Review ${money(t.total)}</button>` : ''}`;
+      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><canvas aria-hidden="true" data-k="${barMark(t.count)}"></canvas><span>${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</span></button>` : ''}`;
   },
 
   list() {
@@ -985,14 +985,12 @@ const inkRnd = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(
 function inkCuts(r) { const n = 9 + Math.floor(r() * 5), c = [-1]; for (let i = 1; i < n; i++) c.push(-1 + 2 * (i + (r() - .5) * .7) / n); c.push(1); return c; }
 function inkTip(c, x, y, h, sl, dir, cut, lens, back) { c.beginPath(); c.moveTo(x - dir * back + sl, y - h); for (let i = 0; i < lens.length; i++) { c.lineTo(x + dir * lens[i] - sl * cut[i], y + h * cut[i] + .2); c.lineTo(x + dir * (lens[i] + ((i * 7) % 5 - 2) * .45) - sl * cut[i + 1], y + h * cut[i + 1]); } c.lineTo(x - dir * back - sl, y + h); c.closePath(); }
 // The look's own marker color, and the darker shade of it that slow spots leave.
-let inkWas = '', inkPal = null, inkBar = null;
-function inkPalette(m) {
-  if (m?.closest('.mini-cart')) { inkPalette(); return inkBar; }
+let inkWas = '', inkPal = null;
+function inkPalette() {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--mk').trim() || '#4a83e0'; if (v === inkWas) return inkPal; inkWas = v;
   const t = document.createElement('canvas').getContext('2d'); t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, b] = t.getImageData(0, 0, 1, 1).data;
   const dark = r === 74 && g === 131 && b === 224 ? [33, 78, 172] : [r * .47, g * .6, b * .72].map((n) => Math.round(n + (Math.min(r, g, b) - n) * .08));
   const pal = (id, [r, g, b], dark) => ({ id, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})`, coat: (k) => `rgb(${[r, g, b].map((n) => Math.round(n * (n / 255) ** k))})` });
-  inkBar = pal(v + ' bar', dark, dark.map((n) => Math.round(n * .5)));
   return inkPal = pal(v, [r, g, b], dark);
 }
 function Ink(W, H, ln, ex, seed, pal, buf) {
@@ -1099,6 +1097,20 @@ function inkFlat(strokes, pal) {
 function inkPress(cs, strokes, W) {
   const xs = strokes.flatMap((s) => s.pts.map((p) => p[0])), x0 = Math.max(0, Math.min(...xs) - 34), x1 = Math.min(W, Math.max(...xs) + 34), c = inkCanvas(Math.max(1, x1 - x0)); for (const l of cs.slice(0, 3)) c.drawImage(l.canvas, -x0, 0); c.canvas.className = 'ink'; c.canvas.x0 = x0; c.canvas.setAttribute('aria-hidden', 'true'); return c.canvas;
 }
+// The review bar is one stroke of the same marker from edge to edge, drawn at the bar's own size so it stays sharp. b is its button.
+function inkBand(b) {
+  const c = b.firstElementChild, w = b.offsetWidth, h = b.offsetHeight, v = getComputedStyle(b).getPropertyValue('--green').trim(); if (!w || !h) return;
+  const t = inkCanvas(1); t.canvas.height = 1; t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, l] = t.getImageData(0, 0, 1, 1).data, rgb = [r, g, l], sd = +c.dataset.k;
+  const pal = { rgb, COL: `rgb(${rgb})`, coat: (k) => `rgb(${rgb.map((n) => Math.round(n * (n / 255) ** k))})` }, R = inkRnd(sd * 31 + 5), m = Ink(8, IH, null, null, sd, pal);
+  const HB = 15.6, k = (h - 5) / 2 / HB, W = w / k, H = h / k, px = Math.min(3, devicePixelRatio || 1), out = 12 / k, d = R() < .5 ? -1 : 1, x = c.getContext('2d'); // k: how many pixels one of the marker's units is here
+  c.width = Math.round((w + 24) * px); c.height = Math.round(h * px); x.scale(px * k, px * k); x.translate(out, 0);
+  const yL = H / 2 - d * (R() - .5) * 2.2, yR = H - yL, edge = (s, e) => Array.from({ length: 41 }, (_, i) => { const X = 6 + (W - 12) * i / 40, y = yL + (yR - yL) * i / 40; return [X - s * 3.2, y + s * (HB + (m.nz(X / 42 + e, 9) - .5) * 1.5)]; });
+  // A worn end: teeth of different lengths, the longest just past the edge of the bar.
+  const end = (s, y, far) => { const cut = inkCuts(R), P = []; let q = far * (.4 + R() * .4); for (let i = 1; i < cut.length; i++) { q = Math.max(0, Math.min(far, q + (R() - .5) * far * 1.3)); for (const j of [i - 1, i]) P.push([(s < 0 ? 0 : W) + s * (q - far * .72 + (j - i + .5) * .6) - 3.2 * cut[j], y + HB * cut[j]]); } return P; };
+  const A = end(-1, yL, d < 0 ? 12 : 7), B = end(1, yR, d < 0 ? 7 : 12);
+  x.beginPath(); for (const p of [...edge(-1, R() * 90), ...B, ...edge(1, R() * 90).reverse(), ...A.slice().reverse()]) x.lineTo(...p); x.closePath(); x.fillStyle = pal.COL; x.fill();
+  const [stop, go] = d < 0 ? [A, B] : [B, A]; m.heap(x, stop, d < 0 ? yL : yR, d, .2 + R() * .12, sd + 5, W); m.heap(x, go, d < 0 ? yR : yL, -d, .03, sd, 4);
+}
 // Drawings are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; if (S.inkSync) return; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
@@ -1113,7 +1125,7 @@ const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (ink
 const inkLast = {}; // the last drawing of a mark that takes its shape from the name's width, so a redraw of the page finds it again
 const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
 function inkShow(m, w) {
-  const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(m), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
+  const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
   let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
 }
 // Only names on the screen, or about to be, are drawn: a list of hundreds costs no more than the ones in view.
@@ -1123,9 +1135,9 @@ const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice);
 function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
 // After the page is drawn, or its marks have changed: drawings already made go straight back in, the rest follow as they come into view.
 function inkFit(root = document, again) {
-  if (root === document) inkWatch(root);
+  if (root === document) { inkWatch(root); const b = document.querySelector('.mini-cart'); if (b) inkBand(b); }
   for (const m of root.querySelectorAll('.mk')) {
-    const pal = inkPalette(m).id, own = m.closest('.cart,.mini-cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
+    const pal = inkPalette().id, own = m.closest('.cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
     if (again) delete m.dataset.was; const old = inkOld(m.dataset.ink), key = old ? inkLast[m.dataset.k + '|' + pal + '|' + m.dataset.ink] : m.dataset.k + '|' + pal + '||' + m.dataset.ink, c = !again && inkDone.get(key);
     if (c?.width && !m.querySelector('.ink:not(.pen)')) { if (old) { m.dataset.was = key; inkSet(m, c, inkZ(m.lastElementChild)); } else inkShow(m, 1); } else if (m.inkSeen && (root !== document || again || own)) inkWant(m);
   }
