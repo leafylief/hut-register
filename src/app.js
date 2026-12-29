@@ -37,8 +37,9 @@ const tap = () => NATIVE && Haptics.impact({ style: ImpactStyle.Light }).catch((
 
 // The test register keeps its own copy of every saved setting (sign in, theme, ...), apart from the live one's.
 const PK = (k) => (TEST ? 'test.' + k : k);
-async function saveP(k, v) { await Preferences.set({ key: PK(k), value: v == null ? '' : String(v) }); }
-async function loadP(k) { return (await Preferences.get({ key: PK(k) })).value || null; }
+// A tablet with full or blocked storage still works, it just doesn't remember.
+async function saveP(k, v) { try { await Preferences.set({ key: PK(k), value: v == null ? '' : String(v) }); } catch {} }
+async function loadP(k) { try { return (await Preferences.get({ key: PK(k) })).value || null; } catch { return null; } }
 
 function toast(msg, bad = false) {
   document.querySelector('.toast')?.remove();
@@ -62,14 +63,31 @@ const over = () => !!(S.catalog?.events || []).find((e) => e.id === S.eventId)?.
 // What is said when nothing comes back, whatever the reason underneath.
 const DOWN = /D1_|SQLITE|exceeded|no such (table|column)|connection lost|overloaded|timed out/i;
 const noAnswer = () => (navigator.onLine === false ? 'No internet right now. Check the wifi, then try again.' : "Can't reach the list right now. Try again in a minute.");
-async function api(path, body, method) {
+const stopIn = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+// A check in whose answer never came stays lit and is sent again until it lands; sending the same one twice changes nothing.
+// Only a real no from the server puts the name back.
+let waiting = 0;
+const insist = async (send) => {
+  let late = false, ok = false;
+  try {
+    for (let i = 0; ; i++) {
+      try { const j = await Promise.race([send(12000), new Promise((_y, no) => setTimeout(() => no(new Error(noAnswer())), 13000))]); if (j?.lost) throw new Error(j.error); ok = true; return late ? { ...j, already: false } : j; }
+      catch (e) {
+        if (!S.token || (e.status && !e.data?.lost && (e.status < 500 || i > 4)) || i > 500) throw e;
+        if (!late) { late = true; waiting++; toast('The internet is slow. Check ins stay marked and save by themselves.', true); }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  } finally { if (late && !--waiting && ok) toast('Every check in is saved'); }
+};
+async function api(path, body, method, ms) {
   if (body && path !== 'login' && path !== 'door/guests') seen = new Set();
   const r = await fetch(S.server + '/api/pos/' + path, {
     method: method || (body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(S.token && S.token !== 'session' ? { authorization: 'Bearer ' + S.token } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? JSON.stringify(body) : undefined, signal: ms ? stopIn(ms) : undefined,
   }).catch(() => { throw new Error(noAnswer()); });
-  const j = await r.json().catch(() => ({ error: noAnswer() }));
+  const j = await r.json().catch(() => ({ error: noAnswer(), lost: true }));
   if (!r.ok && DOWN.test(j.error)) j.error = noAnswer();
   if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
   if (!r.ok && j.error) throw Object.assign(new Error(/^unknown$/i.test(j.error) ? "The server doesn't know that one, so nothing was saved. Refresh and try again." : j.error), { status: r.status, data: j });
@@ -436,14 +454,22 @@ function assignCrew(role) {
   });
   return v;
 }
+// Line up and crew saves go out one after another, each built on the one before, so quick edits never undo each other.
+let showN = 0, showQ = Promise.resolve();
+async function saveShow(part, body) {
+  const id = S.eventId, n = ++showN, was = S.show; S.show = { ...S.show, ...part }; render();
+  const go = () => api('show/' + id, body), t = showQ.then(go, go); showQ = t.catch(() => {});
+  try { const j = await t; if (S.eventId !== id || n !== showN) return; S.show = j; S.money = null; render(); }
+  catch (e) { if (S.eventId === id && n === showN) { S.show = was; render(); } throw e; }
+}
 async function saveRoles(list) {
   const text = list.filter((r) => r.people.length).map((r) => `${r.role}: ${r.people.join(', ')}`).join('\n');
-  S.show = await api('show/' + S.eventId, { roles: text || ' ' }); S.money = null; render();
+  await saveShow({ roles: list.filter((r) => r.people.length).map((r) => ({ role: r.role, people: r.people.join(', ') })) }, { roles: text || ' ' });
 }
 
 async function saveLineup(list) {
   const text = list.map((r) => [r.stage || 'Inside', r.time_label || '', r.dj].join(' | ')).join('\n');
-  S.show = await api('show/' + S.eventId, { lineup: text || ' ' }); S.money = null; render();
+  await saveShow({ lineup: list }, { lineup: text || ' ' });
 }
 // A set's time is picked on the tablet's own clock wheel, not typed. It is kept as a short label ("9p to 10:30p").
 // setTimes reads a label back into the two clock fields; a label typed some other way reads as blank and is kept until a time is picked.
@@ -721,13 +747,13 @@ const VIEWS = {
   money() {
     const m = S.money;
     if (!m) return `<div class="page"><h2>Cash</h2><p style="color:var(--muted)">${S.eventId ? 'Loading…' : 'Pick the night at the top first.'}</p></div>`;
-    const d = m.drawer, diff = d.last_count ? d.last_count.cents - d.expected : null;
+    const d = m.drawer, diff = d.last_count?.expected != null ? d.last_count.cents - d.last_count.expected : null; // as it stood when it was counted
     const line = (label, v, sign = '') => `<div class="mline"><span>${label}</span><span>${sign}${money(v)}</span></div>`;
     return `<div class="showcols"><div class="page money"><div class="mcol">
       <div class="card drawer${shut('drawer')}"><h2 data-fold="drawer">Cash drawer${sum1(d.expected ? money(d.expected) + ' in the box' : 0)}</h2>
         <div class="big">${money(d.expected)}</div><p class="sub">should be in the box</p>
         ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}${m.square?.cash.c ? `<div class="mline sqcash"><span>Cash taken on Square, not counted here</span><span>${money(m.square.cash.c)}</span></div>` : ''}
-        ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
+        ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff == null ? '' : diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
         ${drawerHist(d)}
       </div>
@@ -979,8 +1005,8 @@ function histWire() {
     if (sent) return; sent = true; tap(); const ev = S.eventId;
     try { const j = await api((h.id.startsWith('exp_') ? 'expense/' : 'drawer/') + h.id, { ...body, was: h.was, by: myName() }); if (S.eventId === ev) { S.money = j; S.histEd = null; render(); } toast(say); }
     catch (er) {
-      sent = false; if (!er.status) return toast('No connection, so that was not saved', true);
-      try { const j = await api('money/' + ev); if (S.eventId === ev) { S.money = j; const e = histOf(h.id); if (e) open(e); else S.histEd = null; render(); } } catch {} toast(er.message, true);
+      sent = false; const say2 = er.status ? er.message : 'No answer. Check the amount, and save it again if it is still the old one.';
+      try { const j = await api('money/' + ev); if (S.eventId === ev) { S.money = j; const e = histOf(h.id); if (e) open(e); else S.histEd = null; render(); } } catch {} toast(say2, true);
     }
   };
   q('[data-hs]').onclick = () => {
@@ -1371,7 +1397,7 @@ function guestRow(g, tag = '') {
 function wireCart() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   on('[data-inc]', (b) => { const l = S.cart[b.dataset.inc]; if (l) l.qty++; render(); });
-  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (l && --l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
+  on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (l && --l.qty <= 0) S.cart.splice(b.dataset.dec, 1); if (!S.cart.length) S.discount = null; render(); });
   on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; render(); });
   on('#openCart', () => { S.cart.forEach((l) => { delete l.mark; }); S.cartOpen = true; render(); keepUp(60000); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
@@ -1411,7 +1437,7 @@ function wire() {
   on('#editItems', () => itemsSheet());
   fitDrinks(); dragDrinks();
   const keepAmt = () => { const a = document.getElementById('famt'); if (a && !S.flyerCustom) S.flyerAmt = Math.round(parseFloat(a.value) * 100) || null; };
-  on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); render(); });
+  on('#fMinus', () => { keepAmt(); const ls = S.cart.filter((l) => l.product_id === S.flyerFor); const l = ls[ls.length - 1]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(S.cart.indexOf(l), 1); if (!S.cart.length) S.discount = null; render(); });
   on('#fPlus', () => { keepAmt(); S.flyerQty = 1; addFromPanel(); });
   // On the website only (no pull down with a mouse): the refresh circle lights up, then says Refreshed.
   on('#webRefresh', async (b) => { b.classList.add('on'); try { if (await freshCheck(true)) return; sqMark = sqMark && over() ? '' : sqMark; await Promise.all([loadCatalog(), loadTab(), sqPoll()]); render(); toast('Refreshed'); } catch (e) { toast(e.message, true); } const nb = document.getElementById('webRefresh'); nb?.classList.add('on'); setTimeout(() => nb?.classList.remove('on'), 500); });
@@ -1472,7 +1498,7 @@ function wire() {
   on('[data-pp]', (b) => { if (b.dataset.pp) tog('p:' + b.dataset.pp); });
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
-  on('[data-psq]', (b) => { const at = new Date().toISOString(); paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = at; }); });
+  on('[data-psq]', (b) => { const at = new Date().toISOString(); paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', sent: true, by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = at; }); });
   on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Square' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.classList.remove('on'); } });
   // The typed method: tapping it lights it up right away, it grows with what's typed (40 letters at most), onto more lines once the row is full, and leaving
   // it empty hands the highlight back to cash.
@@ -1498,7 +1524,7 @@ function wire() {
     // A Square payout with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return nudge(document.querySelector(`[data-pamt="${pid}"]`), 'Set the amount first');
     const how = S.payHow || 'cash', at = new Date().toISOString(); S.payOpen = null;
-    paySave('payout/' + pid, { paid: true, method: how, by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = at; });
+    paySave('payout/' + pid, { paid: true, method: how, sent: false, by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = at; });
   });
   // Paid is easy to tap by accident: the first tap only asks (the button reads "unpay?" for a few seconds), the second undoes it.
   on('[data-punpay]', async (b) => {
@@ -1539,8 +1565,8 @@ function wire() {
     const k = quickRow[row.id] ||= { n: 0, was: { ...row, stroke: inkOf(row) } }; k.n++; change(); const now = { ...row, stroke: inkOf(row) };
     paint(row); tapCounts(); if (said) inOut(said); quickN++; quickGen++; clearTimeout(quickT);
     // Saves for the same name go out one after another, so a quick in then out lands in that order.
-    const turn = (quickQ[row.id] || Promise.resolve()).then(call, call); quickQ[row.id] = turn.catch(() => {});
-    try { const j = await turn; if (j?.error) throw new Error(j.error); k.was = now; }
+    const go = () => insist(call), turn = (quickQ[row.id] || Promise.resolve()).then(go, go); quickQ[row.id] = turn.catch(() => {});
+    try { const j = await turn; if (j?.error) throw new Error(j.error); k.was = now; if (j?.already && /[^1] is in$/.test(said || '')) inOut(said.replace(/ is in$/, ' was already in')); }
     catch (e) { if (k.n === 1) { Object.assign(row, k.was); inkKeep(row.id, k.was.stroke); paint(row); tapCounts(); } toast(`${row.name || 'That one'} didn't save. ${e instanceof TypeError ? 'No connection.' : e.message}`, true); }
     if (!--k.n) delete quickRow[row.id];
     if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200);
@@ -1590,11 +1616,11 @@ function wire() {
     if (Date.now() - askAt < 450) return; // a double press on the – doesn't reach Delete
     const g = G(b.dataset.gdel); S.delAsk = null; if (!g) return render();
     S.guests = S.guests.filter((x) => x.id !== g.id); quickGen++; render();
-    try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); quickGen++; toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); loadGuests(true); }
+    try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); quickGen++; toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }
   });
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
-    quickGen++; api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { quickGen++; if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
+    quickGen++; api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { quickGen++; if (j?.error) { toast(j.error, true); listHad = null; loadGuests(true).catch(() => {}); } }, (e) => { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
   // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines,
@@ -1604,28 +1630,28 @@ function wire() {
     quickQ[x.id] = (quickQ[x.id] || Promise.resolve()).then(send, send).catch(() => {}).then(() => { if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200); }); };
   const guestIn = (g, s) => {
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${first(g.name)} is in`);
+    quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, (ms) => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(g.name)} is in`);
   };
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
-    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${first(g.name)} is out`);
+    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, (ms) => api('door/guestin', { guest_id: g.id, undo: true }, 0, ms), `${first(g.name)} is out`);
     guestIn(g, inkTap(b));
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
   // Draw a line across a name to check them in with it, or to add to the line of someone who is in.
   { ok: (b) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g; }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
     const s = out ? '' : inkTap(b);
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
-  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${first(x.name)} is in`); } });
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, (ms) => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
+  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, (ms) => api('door/checkin', { booking_id: x.id, stroke: s }, 0, ms), `${first(x.name)} is in`); } });
   const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
   const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at; if (out) s = ''; else s ||= inkTap(b);
-    quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
+    quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, (ms) => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
   fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }, ciLoad); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
-    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
+    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, (ms) => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }, 0, ms), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
   (b) => { const g = G(b.dataset.gplus); if (!g) return; if (g.grp !== 'guests' && g.grp !== 'tickets' && !canBook()) return toast('Only Lief can take a plus one off friends or crew'); setPlus(g, (g.plus || 0) - 1); });
   // check in
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
@@ -1834,7 +1860,7 @@ function drawerSheet(kind) {
   const key = saleKey(); // one sheet is one entry, however often Set is pressed
   amountSheet(t, kind === 'start' ? S.money?.drawer.start || null : null, async (c, v) => {
     if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
-    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }); render();
+    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }).catch((e) => { if (!e.status) setTimeout(() => { if (S.tab === 'money') loadTab(); }, 4000); throw e.status ? e : new Error('No answer, so it may have saved already. Press Set again, it only counts once.'); }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' ? '<label style="display:block;margin-top:calc(10px*var(--tz,1));font-size:calc(13px*var(--tz,1));font-weight:600">What for?</label><input id="an" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))">' : '');
 }
@@ -1960,7 +1986,7 @@ let expDraw = null; // the open list, so it follows what other tablets add
 function expSheet(first, take) {
   const show = S.eventId; let form = null, ask = null, at = 0, hold = 0, last = '';
   const v = sheet(''), box = v.querySelector('.sheet'); box.classList.add('dssheet', 'exsheet');
-  const bad = (e) => toast(e.status ? e.message : 'No connection, so that was not saved', true);
+  const bad = (e) => { if (!e.status && form) form.lost = true; toast(e.status ? e.message : 'No answer, so it may have saved already. Press it again, it only counts once.', true); };
   const took = (j) => { if (S.eventId === show) { S.money = j; if (S.tab === 'money') render(); } };
   const draw = expDraw = () => {
     if (!v.isConnected || S.eventId !== show) { v.remove(); return void (expDraw = null); }
@@ -1978,12 +2004,12 @@ function expSheet(first, take) {
     chips.forEach((b) => b.onclick = () => { tap(); safe = false; other = !b.dataset.exn; if (!other) nm.value = b.dataset.exn; else if (known(nm.value)) nm.value = ''; lit(); (other ? nm : am).focus(); });
     if (sf) sf.onclick = () => { tap(); safe = !safe; other = false; nm.value = ''; lit(); if (safe) am.focus(); };
     bx.onclick = () => { tap(); out = !out; bx.classList.toggle('on', out); bx.setAttribute('aria-pressed', out); };
-    box.querySelector('[data-exback]').onclick = () => { tap(); if (take) return v.remove(); form = null; draw(); };
+    box.querySelector('[data-exback]').onclick = () => { tap(); const lost = form?.lost; if (lost) api('money/' + show).then((j) => { took(j); if (v.isConnected) draw(); }).catch(() => {}); if (take) return v.remove(); form = null; draw(); };
     ok.onclick = async () => {
       if (sent) return; const name = nm.value.trim() || (take ? 'Cash taken out' : ''), c = am.value.trim() ? dollars(am.value) : 0;
       if (set && !form.id && !c && c === 0) { tap(); form = null; return draw(); } if (!name) return toast('Pick or type a name', true); if (!(c >= 0) || (take && !c)) return toast('Type an amount', true);
       tap(); sent = ok.disabled = true;
-      try { const j = await (safe ? api('drawer/' + show, { kind: 'out', cents: c, note: 'To the safe', by: myName(), key: form.key }) : api('expense/' + (form.id || show), { name, cents: c, drawer: out, key: form.key, by: myName() })); form = null; took(j); if (take) { v.remove(); return toast(safe ? 'Moved to the safe' : 'Taken out and added to expenses'); } draw(); }
+      try { const j = await (safe ? api('drawer/' + show, { kind: 'out', cents: c, note: 'To the safe', by: myName(), key: form.key }) : api('expense/' + (form.id || show), { name, cents: c, drawer: out, key: form.key, by: myName(), ...(x && !x.blank ? { was: { cents: x.cents, note: x.name } } : {}) })); form = null; took(j); if (take) { v.remove(); return toast(safe ? 'Moved to the safe' : 'Taken out and added to expenses'); } draw(); }
       catch (e) { sent = ok.disabled = false; bad(e); }
     };
   };
@@ -2044,25 +2070,25 @@ function sqSheet() {
     const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) return v.remove(); if (b.disabled) return; tap();
     const x = S.money?.square?.items[+b.dataset.sqk], id = S.eventId; if (!x) return; b.disabled = true;
     try { await api('square/kind', { key: x.key, person: !x.person }); const m = await api('money/' + id); if (S.eventId !== id) return v.remove(); S.money = m; await loadGuests(true); render(); if (v.isConnected) box.innerHTML = body(); }
-    catch (err) { b.disabled = false; toast(err.status ? err.message : 'No connection, so that was not saved', true); }
+    catch (err) { b.disabled = false; toast(err.status ? err.message : noAnswer(), true); }
   };
 }
 // The spare way: a door ticket paid on the Square reader, marked by hand. Only there while Square isn't being read.
 const sqSpare = () => !classMode() && S.eventId && S.cart.some(isTicket) && !(S.sq && S.sq.on && S.sq.due && S.sq.ok);
-async function sqPaid(btn, key, close) {
+async function sqPaid(btn, key, close, lost) {
   btn.disabled = true;
   try { const j = await api('square/manual', { ...orderBody('card'), occurrence_id: S.eventId, key }); if (j.error) throw Object.assign(new Error(j.error), { status: 400 }); close(); done(j.total_cents, 'square'); sqMark = ''; loadGuests(true).catch(() => {}); }
-  catch (err) { btn.disabled = false; toast(err.status ? err.message : 'No answer, so it may have saved already. Press it again, it only counts once.', true); }
+  catch (err) { btn.disabled = false; if (!err.status) lost(); toast(err.status ? err.message : 'No answer, so it may have saved already. Press it again, it only counts once.', true); }
 }
 function cashSheet() {
-  const key = saleKey(); let sent = false;
+  const key = saleKey(); let sent = false, sqLost = false;
   // Cash: no GRT, and a discounted cash total rounds down to the dollar. Just the total; staff make change.
   const t0 = cartTotals(), total = t0.off ? Math.floor(t0.sub / 100) * 100 : t0.sub;
   sheet(`<h2>Cash</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Paid</button></div>${sqSpare() ? '<button class="btn o sqpay" data-sqpay>Paid on Square · ' + money(t0.total) + '</button>' : ''}`, (v, close) => {
-    const x = v.querySelector('[data-x]'), sq = v.querySelector('[data-sqpay]'); if (sq) sq.onclick = () => { if (!sent) sqPaid(sq, key, close); };
+    const x = v.querySelector('[data-x]'), sq = v.querySelector('[data-sqpay]'); if (sq) sq.onclick = () => { if (!sent) sqPaid(sq, key, close, () => { sqLost = true; }); };
     x.onclick = async () => {
-      if (!sent) return close(); x.disabled = true;
+      if (!sent) { close(); if (sqLost) toast(LOOK, true); return; } x.disabled = true;
       const r = await api('cancel', { order_id: 'pos_' + key }).catch(() => null); close();
       if (r?.paid) done(r.total_cents, 'cash'); else if (!r) toast(LOOK, true);
     };
@@ -2538,11 +2564,11 @@ async function addName() {
   const f = document.getElementById('gq'), name = S.guestQ.trim(), grp = addTo(), show = S.eventId; if (!name || adding) return f?.focus(); if (!S.eventId) return toast('Pick a night at the top first', true);
   adding = true;
   try {
-    const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }); if (j.error) throw new Error(j.error);
+    const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }, 0, 15000); if (j.error) throw new Error(j.error);
     if (S.eventId !== show) return; quickGen++; S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
     if (S.glView !== 'list') S.glView = null; if (S.fold?.['gl' + grp]) delete S.fold['gl' + grp];
     listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(name + ' is on the list');
-  } catch (e) { toast(e.message, true); } finally { adding = false; }
+  } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); } finally { adding = false; }
 }
 // Draws the lists again but leaves the bar with the field alone, so somebody typing keeps the keyboard.
 function listAgain() {
@@ -2557,12 +2583,14 @@ function addGuestSheet(grp) {
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
     const gg = v.querySelector('#gg'); if (grp) gg.value = grp; v.querySelector('#gn').value = S.guestQ.trim(); gg.onchange = () => { v.querySelector('#gpw').style.display = gg.value === 'tickets' ? '' : 'none'; };
+    let sent = false;
     v.querySelector('[data-ok]').onclick = async () => {
+      if (sent) return; sent = true;
       try { if (gg.value === 'permanent') {
           const nm = v.querySelector('#gn').value.trim(), pl = +v.querySelector('#gpl').value || 0; if (!nm) throw new Error('Add a name.');
-          const j = await api('door/guestadd', { occurrence_id: S.eventId, name: nm, grp: 'permanent', plus: pl }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; close(); render(); loadGuests(true).catch(() => {}); return toast('Added to every night'); }
+          const j = await api('door/guestadd', { occurrence_id: S.eventId, name: nm, grp: 'permanent', plus: pl }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; close(); render(); loadGuests(true).catch(() => {}); return toast('Added to every night'); }
         const j = await api('door/guestadd', { occurrence_id: S.eventId, name: v.querySelector('#gn').value, grp: gg.value, plus: +v.querySelector('#gpl').value, phone: v.querySelector('#gph').value, paid_via: gg.value === 'tickets' ? v.querySelector('#gpv').value : null });
-        if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; close(); render(); toast('Added'); } catch (e) { toast(e.message, true); }
+        if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; close(); render(); toast('Added'); } catch (e) { sent = false; toast(e.message, true); }
     };
   });
 }
@@ -2688,7 +2716,7 @@ const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split(
 // A sale is under way when anything is in the cart beyond the one ticket every sale starts with, or when a customer or pop up screen is open.
 // Only the ticket every sale starts with is in the cart, and nobody has touched it.
 const untouched = () => S.cart.length === 1 && !!S.cart[0].auto && S.cart[0].qty === 1 && !S.customer && !S.discount;
-const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
+const midSale = () => waiting > 0 || S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
 // The push writes its number (RQ_V) and the stylesheet into this file, so code and looks always belong together. A page opened in the seconds a
 // push takes to spread can still be handed the version before under the new number. Nothing starts over for a version until its code is really out,
 // and code that finds itself older than the page asked for keeps asking for the right one until it is.
@@ -2904,7 +2932,7 @@ setInterval(() => { if (S.noList && !S.catalog && document.visibilityState === '
 // as soon as no sale is being worked on, and not five minutes later.
 let turnAt = 0, turning = false;
 setInterval(async () => {
-  if (!turnAt || Date.now() < turnAt || turning || locked || !S.token || (S.cart.length && !untouched()) || document.querySelector('.veil,.paysc') || Date.now() - lastTouch < 1000) return;
+  if (!turnAt || Date.now() < turnAt || turning || locked || !S.token || (S.cart.length && !untouched()) || document.querySelector('.veil,.paysc') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || Date.now() - lastTouch < 1000) return;
   turning = true; try { await loadCatalog(); } catch {} turning = false;
 }, 2000);
 let catAt = 0; // when the shows and prices were last read
@@ -2937,7 +2965,7 @@ async function loadCatalog() {
   S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
   // A show from an earlier night (18 hours past its start, or the next show starts within 6 hours) gives way to the next one, unless it was picked by hand.
   const cur = S.catalog.events.find((e) => e.id === S.eventId);
-  const nextUp = S.catalog.events.filter((e) => !e.past).map((e) => Date.parse(e.starts_at)).sort((a, b) => a - b)[0];
+  const nextUp = S.catalog.events.filter((e) => !e.past && e.kind === 'event').map((e) => Date.parse(e.starts_at)).sort((a, b) => a - b)[0];
   if (!cur || (cur.past && !pickedPast && (Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3 || nextUp - Date.now() < 6 * 3600e3))) {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
     if ((soon?.id || null) !== S.eventId) { S.guests = []; S.bookings = []; S.show = S.money = S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } }
@@ -2960,20 +2988,28 @@ function tapCounts() {
   dsSync();
   const ci = document.querySelectorAll('.cistats b'), bk = S.ci?.bookings || []; if (ci.length === 3 && S.ci.loaded === S.ci.occ) [bk.length, here(bk), bk.length - here(bk)].forEach((v, i) => put(ci[i], v));
 }
+// Somebody new on the list (or gone) needs a real redraw, which waits for a gap between taps so no name moves under a finger.
+let listT = 0, listAt = 0;
+function listLater() {
+  clearTimeout(listT); if (S.tab !== 'list' || locked) return void (listAt = 0);
+  if (penOn || document.querySelector('.veil') || Date.now() - lastTouch < (listAt && Date.now() - listAt > 15000 ? 900 : 2500)) { listAt ||= Date.now(); listT = setTimeout(listLater, 400); return; }
+  listAt = 0; if (document.activeElement?.id === 'gq') listAgain(); else render();
+}
 function softList() {
-  if (penOn) return;
+  if (penOn) return listLater();
   const pg = document.querySelector('.glpage'); if (!pg || S.tab !== 'list') return render();
   const t = document.createElement('div'); t.innerHTML = VIEWS.list();
   const id = (el) => el.dataset.gin || el.dataset.gundo || el.dataset.bin || el.dataset.bout || el.dataset.gplus + ':' + el.dataset.pi;
+  let moved = !t.querySelector('.dsline') !== !pg.querySelector('.dsline');
   for (const sel of ['.tapin', '.plusbtn']) {
-    const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)];
-    if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return Date.now() - lastTouch > 2500 ? render() : undefined;
-    a.forEach((x, i) => { b[i].classList.toggle('isin', x.classList.contains('isin')); if (x.ariaPressed) b[i].ariaPressed = x.ariaPressed; const m = x.querySelector('.mk'), n = b[i].querySelector('.mk'); if (m) n.dataset.ink = m.dataset.ink; });
+    const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)], at = new Map(b.map((x) => [id(x), x]));
+    if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) moved = true;
+    a.forEach((x) => { const o = at.get(id(x)); if (!o) return; o.classList.toggle('isin', x.classList.contains('isin')); if (x.ariaPressed) o.ariaPressed = x.ariaPressed; const m = x.querySelector('.mk'), n = o.querySelector('.mk'); if (m && n) n.dataset.ink = m.dataset.ink; });
   }
-  if (!t.querySelector('.dsline') !== !pg.querySelector('.dsline')) return Date.now() - lastTouch > 2500 ? render() : undefined;
   dsSync();
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
   inkFit(pg);
+  if (moved) listLater(); else { clearTimeout(listT); listAt = 0; }
 }
 // Each full list comes with its version. The quiet look every 15 seconds sends that along, and while nothing has changed
 // anywhere the answer is one word. Every three minutes it reads the whole list anyway.
@@ -3016,7 +3052,8 @@ document.addEventListener('touchend', async () => {
 let lastTouch = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-setInterval(() => { if (calm() && S.tab === 'list' && !quickN && !over()) loadGuests(true, true).catch(() => {}); }, 15000);
+const typing = () => !locked && S.token && document.visibilityState === 'visible' && document.activeElement?.id === 'gq' && !document.querySelector('.veil');
+setInterval(() => { if ((calm() || typing()) && S.tab === 'list' && !quickN && !over()) loadGuests(true, true).catch(() => {}); }, 15000);
 setInterval(() => { if (Date.now() - lastTouch > 8000) keepUp(0); }, 300000);
 async function loadTab(once) {
   const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money|flyer)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
