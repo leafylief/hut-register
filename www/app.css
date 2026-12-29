@@ -828,7 +828,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 /* Checked in: a marker swipe across the middle of the name and nothing else in the row changes. The stroke is a mask, so it
    takes the look's own color. */
 .mk{position:relative;z-index:0;display:inline-block;vertical-align:top;max-width:100%}.mt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ink{position:absolute;z-index:-1;left:0;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none;display:none}.isin .ink,.ink.pen{display:block}.mk.live .ink:not(.pen){display:none}.ink path{fill:var(--mk,var(--green));stroke:var(--mk,var(--green));stroke-width:.7}.glrow .n small,.row.tapin .n small{position:relative;z-index:1}
+.ink{position:absolute;z-index:-1;left:0;top:50%;max-width:none;pointer-events:none;display:none}.isin .ink,.ink.pen{display:block}.ink.pen{width:0;height:0}.pen canvas{position:absolute;top:0;max-width:none}.mk.live .ink:not(.pen){display:none}.glrow .n small,.row.tapin .n small{position:relative;z-index:1}
 .rip{position:relative;z-index:1;font-style:normal;font-size:10px;letter-spacing:.08em;color:var(--muted);margin-left:28px;vertical-align:baseline;line-height:inherit}
 html.dark .mk.live{color:#fff}.line .n small{position:relative;z-index:1;margin-top:6px}.line .n .mk{margin:3px 0 0 8px;font-weight:600}.row.tapin{touch-action:pan-y;-webkit-touch-callout:none}
 html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.t-red{--mk:#cf4242}html.t-orange{--mk:#c2582f}html.t-gray{--mk:#6b6b6b}html:not(.dark){--mk:var(--sea)}
@@ -940,7 +940,7 @@ html .fpanel.pastp:has(>.flycol){grid-template-columns:104px minmax(0,1fr)}.fpan
 @media (min-width:1000px) and (max-width:1250px) and (min-height:600px) and (max-aspect-ratio:17/10) and (orientation:landscape){.stage>.grid.narrow.tcol{width:150px}.fpanel:has(>.flycol):not(.pastp){grid-template-columns:fit-content(42%) minmax(0,1fr)}}
 /* A long line stops at the edge of its own name button, so it never runs under the +1 circles */
 .glrow .gname,.row.tapin{clip-path:inset(-6px 0 -6px -16px)}
-.ink .hat{fill:none}.glrow .gname,.row.tapin,.glcols .hrow{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.glcols [data-fold]{-webkit-touch-callout:none}
+.glrow .gname,.row.tapin,.glcols .hrow{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.glcols [data-fold]{-webkit-touch-callout:none}
 /* Delete mode, from holding the – on a list */
 .delmark{flex:none;align-self:center;width:44px;height:44px;border-radius:50%;border:1px solid #ff8a8a;background:#4a1820;color:#ffb3b3;font-size:20px;font-weight:700;line-height:1;cursor:pointer}html:not(.dark) .delmark{background:#ffe1e1;color:#a3121b;border-color:#a3121b}
 .glcols .card.delmode{outline:2px solid #ff8a8a;outline-offset:-2px}.glcols .delmode [data-fold]::after{content:'done';color:#ff8a8a;font-weight:700}.delmode .glrow .gname{opacity:.75}html:not(.dark) .glcols .card.delmode{outline-color:#a3121b}html:not(.dark) .glcols .delmode [data-fold]::after{color:#a3121b}
