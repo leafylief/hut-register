@@ -1449,7 +1449,7 @@ function wire() {
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
-      try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${firstOf(b.dataset.an)} can set a new PIN at sign in`); } catch (e) { toast(e.message, true); }
+      try { await api('pin/reset', { name: b.dataset.an, master }); toast(`${firstOf(b.dataset.an)}'s PIN is cleared. They need the master PIN to sign in`); } catch (e) { toast(e.message, true); }
     });
     v.querySelector('#newPin').onclick = () => { tap(); close(); myNewPin(); };
     const nm = v.querySelector('#newMaster'); if (nm) nm.onclick = () => { tap(); close(); newMasterPin(); };
