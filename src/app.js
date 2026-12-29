@@ -1726,16 +1726,28 @@ function done(total, method) {
   loadCatalog();
 }
 
+// Stops a card payment that was started. true: it had already gone through, so the sale is paid. false: it is off, nothing was
+// charged. null: no answer, so nobody knows yet and it must not be charged again.
+const settled = (oid) => api('cancel', { order_id: oid }).then((r) => (r.error ? null : !!r.paid), () => null);
+const UNSURE = "No answer, so it isn't clear if the card was charged. Check the wifi, then try again. It looks first and never charges twice.", LOOK = 'It may have gone through. Look under Transactions in Cash before ringing this up again.';
+const saleKey = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => (b % 36).toString(36)).join('');
 function cashSheet() {
+  const key = saleKey(); let sent = false;
   // Cash: no GRT, and a discounted cash total rounds down to the dollar. Just the total; staff make change.
   const t0 = cartTotals(), total = t0.off ? Math.floor(t0.sub / 100) * 100 : t0.sub;
   sheet(`<h2>Cash</h2><div class="big-total">${money(total)}</div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Paid</button></div>`, (v, close) => {
-    v.querySelector('[data-x]').onclick = close;
+    const x = v.querySelector('[data-x]');
+    x.onclick = async () => {
+      if (!sent) return close(); x.disabled = true;
+      const r = await api('cancel', { order_id: 'pos_' + key }).catch(() => null); close();
+      if (r?.paid) done(r.total_cents, 'cash'); else if (!r) toast(LOOK, true);
+    };
+    v.onclick = (e) => { if (e.target === v) x.click(); };
     v.querySelector('[data-ok]').onclick = async (e) => {
-      e.target.disabled = true;
-      try { const j = await api('order', orderBody('cash')); close(); done(j.total_cents, 'cash'); }
-      catch (err) { e.target.disabled = false; toast(err.message, true); }
+      e.target.disabled = x.disabled = true;
+      try { const j = await api('order', { ...orderBody('cash'), key }); close(); done(j.total_cents, 'cash'); }
+      catch (err) { sent = true; e.target.disabled = x.disabled = false; toast(err.status ? err.message : 'No answer, so it may have saved already. Press Paid again, it only counts once.', true); }
     };
   });
 }
@@ -1749,13 +1761,21 @@ function saleExtras(big) {
 let stripeJs;
 async function keyedCharge(tip = 0) {
   const total = cartTotals().total + tip;
-  let order;
+  let order, tried = false, busy = false, warned = false;
   const v = sheet(`<h2>Type card</h2><div class="big-total">${money(total)}</div>${tip ? `<p class="sub" style="text-align:center;color:var(--muted)">includes ${money(tip)} tip</p>` : ''}
     <input id="cardName" class="cardname" placeholder="Name on card" autocomplete="off"><div id="cardEl" class="cardel"></div><div class="status" id="st">Getting ready…</div>
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn o" data-back>Back</button><button class="btn main" data-ok disabled>Charge ${money(total)}</button></div>`, (vv) => {
-    vv.querySelector('[data-x]').onclick = async () => { if (order) await api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); };
+    // Leaving after Charge was pressed looks first whether the card went through. With no answer, Back stays here and Cancel says where to look.
+    const leave = async (then) => {
+      if (!order || !tried) { if (order) api('cancel', { order_id: order.order_id }).catch(() => {}); vv.remove(); return then?.(); }
+      if (busy) return; busy = true; const r = await settled(order.order_id); busy = false;
+      if (r) { vv.remove(); done(order.total_cents, 'card'); return saveLater(order.order_id); }
+      if (r === null) { if (then || !warned) { warned = true; const el = vv.querySelector('#st'); if (el) el.textContent = UNSURE; return; } toast(LOOK, true); }
+      vv.remove(); then?.();
+    };
+    vv.querySelector('[data-x]').onclick = () => leave();
     // Back to the tip screen.
-    vv.querySelector('[data-back]').onclick = async () => { vv.remove(); if (order) api('cancel', { order_id: order.order_id }).catch(() => {}); startCharge(); };
+    vv.querySelector('[data-back]').onclick = () => leave(startCharge);
     vv.onclick = (e) => { if (e.target === vv) vv.querySelector('[data-x]').click(); };
   });
   const st = (m) => { const el = v.querySelector('#st'); if (el) el.textContent = m; };
@@ -1772,13 +1792,12 @@ async function keyedCharge(tip = 0) {
     const go = v.querySelector('[data-ok]'); go.disabled = true;
     card.on('change', (e) => { go.disabled = !e.complete; if (e.error) st(e.error.message); else st(e.complete ? 'Ready to charge' : 'Card number, expiry, CVC and ZIP'); });
     const pay = async (pm) => {
-      go.disabled = true; st('Processing…');
-      const r = await stripeJs.confirmCardPayment(order.client_secret, { payment_method: pm });
-      if (r.error) { go.disabled = false; return st(r.error.message); }
-      let ok = false;
-      for (let i = 0; i < 8 && !ok; i++) { try { await api('complete', { order_id: order.order_id }); ok = true; } catch (e) { if (e.status !== 409) throw e; await new Promise((w) => setTimeout(w, 800)); } }
-      if (!ok) { go.disabled = false; return st('The card went through but the sale did not save yet. Do not charge again; check the Sales tab.'); }
-      v.remove(); done(order.total_cents, 'card');
+      if (busy) return; go.disabled = true; tried = busy = true; st('Processing…');
+      // The same payment is used each time Charge is pressed, so Stripe itself never takes it twice.
+      const r = await stripeJs.confirmCardPayment(order.client_secret, { payment_method: pm }).catch((e) => ({ error: { message: e.message, type: 'api_connection_error' } })); busy = false;
+      if (r.error && r.error.payment_intent?.status !== 'succeeded') { go.disabled = false; return st(r.error.type === 'api_connection_error' ? UNSURE : r.error.message); }
+      // Stripe says it is paid: finish here and keep saving behind it until the server has it.
+      v.remove(); done(order.total_cents, 'card'); saveLater(order.order_id);
     };
     go.onclick = () => { const nm = v.querySelector('#cardName')?.value.trim(); pay({ card, ...(nm ? { billing_details: { name: nm } } : {}) }); };
     // Test mode only: one tap pays with Stripe's test Visa, so the whole flow can be tried without a real card.
@@ -1815,9 +1834,21 @@ async function payScreen() {
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader && order) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
-    if (order) { const o = order; order = null; await api('cancel', { order_id: o.order_id }).catch(() => {}); }
+    if (!order) return false; const o = order, risky = failed; order = null;
+    const r = await settled(o.order_id);
+    // It had gone through after all: the sale is finished, not charged again.
+    if (r) { gone = true; el.remove(); done(o.total_cents, 'card'); saveLater(o.order_id); return true; }
+    if (r === null && risky) { order = o; return null; }
+    return false;
   };
-  const close = async () => { if (busy) return; gone = true; await cancelOrder(); el.remove(); };
+  const unsure = () => { status = UNSURE; failed = armed = true; draw(); };
+  // True when the sale turned out to be paid, or when it isn't known yet and this screen has to stay. Back leaves on a second press; typing a card never does.
+  let warned = false;
+  const close = async (stay) => {
+    if (busy) return true; busy = true; const r = await cancelOrder(); busy = false; if (r) return true;
+    if (r === null) { if (stay === true || !warned) { warned = true; unsure(); return true; } toast(LOOK, true); }
+    gone = true; el.remove(); return false;
+  };
   const list = etq ? S.info?.etiquette || [] : [];
   const draw = () => {
     const total = base + tip;
@@ -1842,18 +1873,21 @@ async function payScreen() {
     el.innerHTML = `<div class="cstaff"><span></span>${TEST || S.server.includes('requiem-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
         <div class="cright">${right}</div></div>`;
-    el.querySelector('[data-cx]').onclick = close;
-    el.querySelector('[data-ck]')?.addEventListener('click', async () => { if (busy) return; const t = tip; await close(); keyedCharge(t); });
+    el.querySelector('[data-cx]').onclick = () => close();
+    el.querySelector('[data-ck]')?.addEventListener('click', async () => { if (busy) return; const t = tip; if (!(await close(true))) keyedCharge(t); });
     el.querySelectorAll('[data-tq]').forEach((b) => b.onclick = () => { tap(); setTip(tipKey === b.dataset.tk ? 0 : +b.dataset.tq, b.dataset.tk); });
     el.querySelector('[data-tnone]')?.addEventListener('click', () => { tap(); setTip(0, ''); });
     el.querySelector('#confirmPay')?.addEventListener('click', () => { tap(); armed = true; begin(); });
     // Change tip: the reader stops and the tip row comes back.
-    el.querySelector('[data-retip]')?.addEventListener('click', async () => { if (busy) return; run++; armed = false; status = ''; draw(); await cancelOrder(); });
+    el.querySelector('[data-retip]')?.addEventListener('click', async () => { if (busy) return; run++; armed = false; status = ''; draw(); if ((await cancelOrder()) === null) unsure(); });
     // The blank at the end of the row opens the app's own number pad (an iPad has no number pad of its own).
     el.querySelector('#tipFill')?.addEventListener('click', () => { tap(); tipPad(); });
     el.querySelector('[data-tmode]')?.addEventListener('click', () => { tap(); mode = mode === 'pct' ? 'usd' : 'pct'; draw(); });
     el.querySelector('#simTap')?.addEventListener('click', simTapNow);
-    el.querySelector('#retryCard')?.addEventListener('click', async () => { run++; await cancelOrder(); begin(); });
+    el.querySelector('#retryCard')?.addEventListener('click', async () => {
+      if (busy) return; run++; busy = true; st('Checking the last try…'); const r = await cancelOrder(); busy = false;
+      if (r === null) return unsure(); if (!r) begin();
+    });
     el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
   };
   // One tap adds a tip (tap it again to take it off).
