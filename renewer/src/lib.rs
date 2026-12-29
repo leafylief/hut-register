@@ -201,16 +201,24 @@ async fn code(params: TwoFactorCallbackParams) -> Result<TwoFactorCallbackRespon
 
 async fn sign_in() -> Result<(), Report> {
     println!("\nSign in with your Apple ID. This goes to Apple. The password isn't saved.");
-    println!("Nothing shows while you type the password. That's normal.\n");
-    let email = ask("Apple ID email:");
-    let password = rpassword::prompt_password("Password: ").context("Couldn't read the password")?;
+    println!("The password shows while you type it, so you can check it before pressing Enter.\n");
+    let last = KeyringStorage::new(SERVICE.into()).retrieve("email").ok().flatten().unwrap_or_default();
+    let mut email = ask(&if last.is_empty() { "Apple ID email:".into() } else { format!("Apple ID email (just press Enter for {last}):") });
+    if email.is_empty() {
+        email = last;
+    }
+    // Kept before the password is checked, so a second try doesn't need the email again.
+    let _ = KeyringStorage::new(SERVICE.into()).store("email", &email);
+    let password = ask("Password:");
+    // Wipe it off the screen, scrollback included.
+    print!("\x1b[2J\x1b[3J\x1b[H");
+    println!("Checking with Apple...");
     let mut account = AppleAccount::builder(&email).anisette_provider(anisette()?).login(&password, code).await?;
     drop(password);
     let session = DeveloperSession::from_account(&mut account).await?;
     let store = KeyringStorage::new(SERVICE.into());
     store.store("adsid", &session.adsid)?;
     store.store("token", &serde_json::to_string(&session.token)?)?;
-    store.store("email", &email)?;
     say("Signed in to Apple.");
     Ok(())
 }
@@ -398,7 +406,12 @@ fn popup(text: &str) {
 fn schedule(on: bool) -> Result<(), Report> {
     let mut command = std::process::Command::new("schtasks");
     if on {
-        let quiet = std::env::current_exe()?.with_file_name("RequiemRenewerQuiet.exe");
+        // Run from a copy next to the settings, so tidying up Downloads can't break it.
+        let here = std::env::current_exe()?;
+        for name in ["RequiemRenewerQuiet.exe", "Requiem.ipa"] {
+            fs::copy(here.with_file_name(name), folder().join(name)).context(format!("Couldn't copy {name}"))?;
+        }
+        let quiet = folder().join("RequiemRenewerQuiet.exe");
         command.args(["/Create", "/F", "/SC", "HOURLY", "/TN", TASK, "/TR", &format!("\"{}\" auto", quiet.display())]);
     } else {
         command.args(["/Delete", "/F", "/TN", TASK]);
@@ -426,7 +439,11 @@ pub fn run(quiet: bool) {
         }
     });
     if let Err(e) = result {
-        say(&format!("Stopped: {e}"));
+        let text = e.to_string();
+        if text.contains("-22406") {
+            println!("\nApple says that password is wrong for this Apple ID. Nothing was changed on the iPad.");
+        }
+        say(&format!("Stopped: {text}"));
     }
     if !quiet {
         ask("\nPress Enter to close.");

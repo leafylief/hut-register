@@ -26,7 +26,6 @@ tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "tim
 rootcause = "0.13.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rpassword = "7"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [target.'cfg(windows)'.dependencies]
