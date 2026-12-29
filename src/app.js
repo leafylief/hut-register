@@ -2117,6 +2117,33 @@ function permissionHelp(e) {
 }
 
 // ---------- loading ----------
+// The test register only: the show it opens on gets a half finished night of made up people, sales, pay and crew,
+// once per show, so every section has something in it and something left to do. Names are invented.
+let practiced = '';
+async function practiceNight(id) {
+  if (!TEST || practiced === id) return;
+  practiced = id;
+  const list = async () => (await api('door/guests', { occurrence_id: id })).guests || [], add = (name, grp, plus, paid_via) => api('door/guestadd', { occurrence_id: id, name, grp, plus, paid_via }).catch(() => {});
+  if ((await list()).filter((g) => g.grp === 'tickets').length >= 8) return;
+  for (const [n, plus, via] of [['Juniper Vale', 1, 'cash'], ['Otis Marlowe', 0, 'online'], ['Wren Castellan', 0, 'online'], ['Felix Okonjo', 1, 'online'], ['Marigold Finch', 0, 'cash'], ['Silas Thorne', 0, 'online'], ['Priya Lark', 2, 'online'], ['Bodhi Quill', 0, 'cash'], ['Clementine Rue', 0, 'online'], ['Hugo Bellweather', 1, 'cash']]) await add(n, 'tickets', plus, via);
+  for (const [n, plus] of [['Sable Whitlock', 1], ['Theo Marsh', 0], ['Ines Calloway', 1], ['Rowan Pike', 0], ['Dot Everly', 0]]) await add(n, 'guests', plus);
+  // About half of them have come through the door.
+  const all = await list(), inside = [...all.filter((g) => g.grp === 'tickets').slice(0, 6), ...all.filter((g) => g.grp === 'guests').slice(0, 2), ...all.filter((g) => !['tickets', 'guests'].includes(g.grp)).slice(0, 5)];
+  for (const g of inside) await api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }).catch(() => {});
+  const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
+  await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Nina', 'Security: Mitch Gustin'].join('\n') });
+  for (const [kind, cents, note] of [['start', 20000, ''], ['in', 24000, 'door cash so far'], ['out', 3500, 'ice and cups']]) await api('drawer/' + id, { kind, cents, note });
+  // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
+  let m = await api('money/' + id);
+  for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
+  const rows = [...m.payouts].sort((a, b) => /^artist/i.test(b.role || '') - /^artist/i.test(a.role || ''));
+  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 15000 }); await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Nina' }); }
+  if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 7500 });
+  // A few bar sales for the transactions list.
+  const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');
+  for (const [i, qty] of [[1, 2], [6, 1], [3, 1]]) if (bar[i]) await api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: bar[i].product_id, qty }] }).catch(() => {});
+  if (S.eventId === id) { S.guests = []; S.show = null; S.money = null; loadTab(); }
+}
 async function loadCatalog() {
   S.catalog = await api('catalog');
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
@@ -2129,7 +2156,7 @@ async function loadCatalog() {
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   // The test register opens on the last show that happened, so there is always a finished night to work with.
-  if (TEST && !handPicked) S.eventId = S.catalog.past?.[0]?.id || S.eventId;
+  if (TEST && !handPicked && S.catalog.past?.[0]) { S.eventId = S.catalog.past[0].id; practiceNight(S.eventId).catch(() => {}); }
   render();
 }
 // After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
