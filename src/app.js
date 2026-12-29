@@ -98,7 +98,7 @@ const I = {
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
-  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Under expenses, tap one to fill it in or add another' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
+  money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.hedit', t: 'Fix an amount or what it was for' }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Under expenses, tap one to fill it in or add another' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
@@ -190,7 +190,7 @@ const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { 
 let lastTab = '';
 function render() {
   if (penOn) { penLate = true; return; }
-  if (S.tab !== 'list') { S.addTo = ''; S.addPlus = false; }
+  if (S.tab !== 'list') { S.addTo = ''; S.addPlus = false; } if (S.tab !== 'money') S.histEd = null;
   if (S.delMode && (S.tab !== 'list' || S.glView === 'in' || S.glView === 'sales')) S.delMode = S.delAsk = null;
   window.__up = true; // tells the start page these screens started fine (see index.html)
   if (!S.token) return renderLogin();
@@ -729,7 +729,7 @@ const VIEWS = {
         ${line('To pay', m.owed)}${line('Paid', m.paid)}${line('Starting cash', d.start)}${line(`Cash sales (${d.sales.count})`, d.sales.cents, '+ ')}${d.added ? line('Cash added', d.added, '+ ') : ''}${d.removed ? line('Cash taken out', d.removed, '− ') : ''}${d.paid_cash ? line('Paid out in cash', d.paid_cash, '− ') : ''}${m.square?.cash.c ? `<div class="mline sqcash"><span>Cash taken on Square, not counted here</span><span>${money(m.square.cash.c)}</span></div>` : ''}
         ${d.last_count ? `<div class="mline count"><span>Last count ${esc(when(d.last_count.at, { hour: 'numeric', minute: '2-digit' }))}${d.last_count.by ? ' · ' + esc(d.last_count.by) : ''}</span><span>${money(d.last_count.cents)} ${diff === 0 ? '✓' : `(${diff > 0 ? 'over' : 'short'} ${money(Math.abs(diff))})`}</span></div>` : ''}
         <div class="acts4"><button class="btn o" data-dk="start">Starting cash</button><button class="btn o" data-dk="in">Add cash</button><button class="btn o" data-dk="out">Take out cash</button><button class="btn main" data-dk="count">Count drawer</button></div>
-        ${d.entries.filter((e) => e.kind !== 'start').length ? `<details><summary>History</summary>${d.entries.map((e) => `<div class="row"><div class="n"><b>${{ start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]} ${money(e.cents)}</b><small>${esc(when(e.at, { hour: 'numeric', minute: '2-digit' }))}${e.by ? ' · ' + esc(e.by) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div></div>`).join('')}</details>` : ''}
+        ${drawerHist(d)}
       </div>
       ${m.revenue && padWide() ? drinkTotals(m) : ticketTotals()}</div>${m.revenue ? `<div class="mcol sums">${padWide() ? ticketTotals() : drinkTotals(m)}${revTotals(m)}</div>` : ''}<div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
@@ -958,13 +958,46 @@ function payRows(m) {
   ];
   return rows.sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.h).join('');
 }
+// What went in and out of the drawer. Each entry has an edit circle: the amount and what it was for open right under it. Cash taken out
+// that is an expense is changed on the expense itself, so both sides follow. Sales and payouts are changed where they live.
+const histOf = (id) => S.money?.drawer.entries.find((e) => e.id === id), histNote = (e) => (e.kind === 'out' && e.note === 'To the safe' ? 'To the safe' : { start: 'Starting cash', in: 'Added', out: 'Taken out', count: 'Counted' }[e.kind]);
+function drawerHist(d) {
+  if (S.histEd && !d.entries.some((e) => e.id === S.histEd.id)) S.histEd = null;
+  const h = S.histEd; if (!d.entries.length) return '';
+  return `<details class="dhist"${S.histOpen ? ' open' : ''}><summary>History</summary>${d.entries.map((e) => { const on = h?.id === e.id, name = histNote(e);
+    return `<div class="row hrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div><div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
+}
+function histWire() {
+  const dh = document.querySelector('.dhist'); if (!dh) return; let hold = 0, at = 0, sent = false;
+  const open = (e) => { S.histEd = { id: e.id, a: (e.cents / 100).toFixed(2), n: e.note || '', was: { cents: e.cents, note: e.note || '' } }; }, h = S.histEd, q = (s) => dh.querySelector(s);
+  dh.ontoggle = () => { S.histOpen = dh.open; if (!dh.open) S.histEd = null; };
+  dh.querySelectorAll('[data-hed]').forEach((b) => b.onclick = () => { const e = histOf(b.dataset.hed); if (!e) return; tap(); S.histOpen = true; open(e); render(); const f = document.querySelector('.hform'); f?.scrollIntoView({ block: 'nearest' }); });
+  if (!h || !q('.hform')) return;
+  q('#hna').oninput = (e) => { h.a = e.target.value; }; q('#hnn').oninput = (e) => { h.n = e.target.value; };
+  q('[data-hx]').onclick = () => { tap(); S.histEd = null; render(); };
+  const send = async (body, say) => {
+    if (sent) return; sent = true; tap(); const ev = S.eventId;
+    try { const j = await api((h.id.startsWith('exp_') ? 'expense/' : 'drawer/') + h.id, { ...body, was: h.was, by: myName() }); if (S.eventId === ev) { S.money = j; S.histEd = null; render(); } toast(say); }
+    catch (er) {
+      sent = false; if (!er.status) return toast('No connection, so that was not saved', true);
+      try { const j = await api('money/' + ev); if (S.eventId === ev) { S.money = j; const e = histOf(h.id); if (e) open(e); else S.histEd = null; render(); } } catch {} toast(er.message, true);
+    }
+  };
+  q('[data-hs]').onclick = () => {
+    const e = histOf(h.id), c = h.a.trim() ? dollars(h.a) : NaN, n = h.n.trim(); if (!e) return;
+    if (!(c >= 0) || (!c && (e.kind === 'in' || e.kind === 'out'))) return toast('Type an amount', true);
+    send(h.id.startsWith('exp_') ? { cents: c, name: n || e.note } : { cents: c, note: n }, 'Saved');
+  };
+  const del = q('[data-hdel]'); if (del) { del.onpointerdown = () => { clearTimeout(hold); hold = setTimeout(() => { tap(); h.del = 1; h.delAt = Date.now(); render(); }, 500); }; del.onpointerup = del.onpointerleave = del.onpointercancel = () => clearTimeout(hold); del.onclick = () => toast('Hold the – to delete it'); }
+  const go = q('[data-hgo]'); if (go) go.onclick = () => { if (Date.now() - h.delAt > 450) send({ remove: true }, 'Deleted'); };
+}
 // Every ticket on the night by how it was paid.
 const ticketRows = () => [...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
 // The same tickets as the lines under revenue: online, cash, card at the door, Square with its cash, then anything else.
 function ticketWays() {
   const by = new Map(), first = ['Online', 'Cash', 'Card at the door', 'Square'];
   for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; by.set(k, w); }
-  const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.c).sort((a, b) => at(a[0]) - at(b[0]));
+  const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.n).sort((a, b) => at(a[0]) - at(b[0]));
 }
 // An iPad held sideways has drink sales under the drawer and ticket sales over revenue. Everything else has them the other way around.
 const IPAD = NATIVE || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), padSide = matchMedia('(min-width:1000px) and (orientation:landscape)');
@@ -974,14 +1007,14 @@ padSide.addEventListener?.('change', () => { if (IPAD && S.tab === 'money' && S.
 function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], rows = ticketRows();
-  const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', sq: (r) => r.via === 'square', sqc: (r) => r.via === 'squarecash', door: (r) => !['Cash', 'Online', 'Square', 'Square cash'].includes(payLabel(r.via)) }, q = S.money?.square;
+  const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', sq: (r) => r.via === 'square', sqc: (r) => r.via === 'squarecash', door: (r) => !['Cash', 'Online', 'Square', 'Square cash'].includes(payLabel(r.via)) }, q = S.money?.square, free = (k) => { const n = rows.filter((r) => sets[k](r) && !r.cents).reduce((x, r) => x + r.qty, 0); return n ? `${n} with no amount` : ''; };
   const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
   const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
   const all = sum('all');
   // One plain line per count, like the drawer: label on the left, how many and how much on the right.
-  const box = (label, o, key) => `<div class="tsl${key ? ' key' : ''}"><span>${label}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
+  const box = (label, o, key, note) => `<div class="tsl${key ? ' key' : ''}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
   return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('Cash', sum('cash'))}${box('Online sales', sum('online'))}${box('Door sales', sum('door'))}${q && (q.on || q.items.length) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}` : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
+    <div class="tslist">${box('Cash', sum('cash'), false, free('cash'))}${box('Online sales', sum('online'), false, free('online'))}${box('Door sales', sum('door'), false, free('door'))}${!q && sum('sq').n ? box('Square', sum('sq')) : ''}${q && (q.on || q.items.length || sum('sq').n) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>` : ''}${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
 }
 // Drinks sold at the show, on the register and on Square: how they were paid, the total, then every drink with the most sold first.
 // All the night's tips sit here on a line of their own, ticket sales' tips too. They are in no total.
@@ -1406,7 +1439,7 @@ function wire() {
     r.people = [...new Set(r.people.filter(Boolean))];
     try { await saveRoles(list); } catch (e) { toast(e.message, true); }
   });
-  on('[data-dk]', (b) => drawerSheet(b.dataset.dk));
+  on('[data-dk]', (b) => drawerSheet(b.dataset.dk)); histWire();
   wireSales();
   on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', unsetAmt(p) || p.pct != null ? null : p.amount_cents, (c, v, cleared, pc) => !cleared && !v.querySelector('#as').value.trim() ? null : paySave('payout/' + p.id, cleared ? { clear: true } : pc != null ? { pct: pc } : { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) { q.pct = pc ?? null; q.amount_cents = pc != null ? splitWorth(pc) : c; q.amount_set = cleared ? 0 : 1; } }), '', true); });
   // One Pay button per row opens a small drawer right under it: amount, how, then Payout (paid now)
@@ -1947,7 +1980,7 @@ function expSheet(first, take) {
 // What another tablet paid, took out or added shows here by itself, every half a minute while the Cash page is open.
 let moneyAsk = false;
 async function moneyPoll() {
-  const id = S.eventId, open = () => expDraw && document.querySelector('.exsheet'), still = () => S.token && !locked && S.tab === 'money' && S.money && S.eventId === id && !payN && document.visibilityState === 'visible' && (open() || (calm() && !S.payOpen && !S.unpayAsk && !S.payDel && !S.refundAsk));
+  const id = S.eventId, open = () => expDraw && document.querySelector('.exsheet'), still = () => S.token && !locked && S.tab === 'money' && S.money && S.eventId === id && !payN && document.visibilityState === 'visible' && (open() || (calm() && !S.histEd && !S.payOpen && !S.unpayAsk && !S.payDel && !S.refundAsk));
   if (moneyAsk || !id || over() || !still()) return; moneyAsk = true;
   try { const m = await api('money/' + id); if (still() && JSON.stringify(m) !== JSON.stringify(S.money)) { S.money = m; loadSales(); await loadGuests(true); render(); expDraw?.(); } } catch {} finally { moneyAsk = false; }
 }
