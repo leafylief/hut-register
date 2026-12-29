@@ -63,7 +63,7 @@ async function api(path, body, method) {
   });
   const j = await r.json().catch(() => ({ error: 'Requiem did not answer' }));
   if (r.status === 401 && path !== 'login') { S.token = null; await saveP('token', ''); render(); throw new Error('Signed out. Enter the PIN again.'); }
-  if (!r.ok && j.error) throw Object.assign(new Error(j.error), { status: r.status, data: j });
+  if (!r.ok && j.error) throw Object.assign(new Error(/^unknown$/i.test(j.error) ? "The server doesn't know that one, so nothing was saved. Refresh and try again." : j.error), { status: r.status, data: j });
   return j;
 }
 
@@ -294,10 +294,10 @@ let testIn = false, testMaster = false; // the test register's PIN screen was pa
 const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
-function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); }
+function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(); }
 function lock() {
   if (locked || !S.token || !S.pinOn) return;
-  locked = true; S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
+  locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
   const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
   pinPad(c, () => { pinPassed = true; unlock(); });
 }
@@ -811,7 +811,7 @@ function wireSales() {
       try { const r = await api('refund', { order_id: b.dataset.refgo, pin }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
       catch (err) { toast(err.message, true); }
       S.refundAsk = null; await loadSales();
-      if (S.tab === 'money' && S.eventId) { try { S.money = await api('money/' + S.eventId); render(); } catch {} }
+      if (S.tab === 'money' && S.eventId) { try { const id = S.eventId, m = await api('money/' + id); if (S.eventId === id) { S.money = m; await loadGuests(); render(); } } catch {} }
     }
   };
 }
@@ -824,12 +824,12 @@ const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x
 // A payout change shows on the row at once and saves behind it. Saves go out one at a time in the order they were
 // tapped, and the list from the server is taken once the last one is back. A row still being added has no id yet,
 // so it can't be tapped until then.
-let payQ = Promise.resolve(), payN = 0;
+let payQ = Promise.resolve(), payN = 0, payWas = null; // payWas: the list as it stood before the saves still on their way
 function paySave(path, body, paint) {
-  paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
+  if (!payN) payWas = structuredClone(S.money); const show = S.eventId; paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
   m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); payN++;
-  const back = (j) => { if (--payN || !j) return; S.money = j; if (S.tab === 'money') render(); };
-  payQ = payQ.then(() => api(path, body)).then(back, (e) => { toast(e.message, true); return api('money/' + S.eventId).then(back, () => back()); });
+  const back = (j) => { if (--payN || !j || S.eventId !== show) return; S.money = j; if (S.tab === 'money') render(); };
+  payQ = payQ.then(() => api(path, body)).then(back, (e) => { toast(e instanceof TypeError ? 'No connection, so that was not saved' : e.message, true); return api('money/' + show).then(back, () => back(payWas)); });
 }
 // Changes every artist still to pay on screen right away (line up artists not on the list yet join it), while the
 // change saves behind it.
@@ -885,7 +885,7 @@ function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], b = S.bookings || [];
   const rows = [...g.filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })),
-    ...b.map((x) => ({ via: x.method, qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+    ...b.map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
   const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', door: (r) => !['Cash', 'Online'].includes(payLabel(r.via)) };
   const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
   const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
@@ -1023,7 +1023,7 @@ function inkPress(cs, strokes, W) {
 }
 // Drawings are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
-const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
+const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; if (S.inkSync) return; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
 const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 1e6}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>${FAKE.rip.includes(nm) ? '<i class="rip">RIP</i>' : ''}`;
 // Where a drawing sits: sized by the name's own letters.
@@ -1212,7 +1212,7 @@ function wire() {
   // When the app opens on a show, the sale starts with one ticket in it. After that it's up to whoever is selling
   // (a drink only sale has none).
   if (!S.oneIn && document.getElementById('fPlus') && !S.cart.some((l) => l.product_id === S.flyerFor)) {
-    S.oneIn = true; S.flyerQty = 1; addFromPanel(); return;
+    S.oneIn = true; S.flyerQty = 1; addFromPanel(); if (S.cart.length === 1) S.cart[0].auto = 1; return;
   }
   on('#famtCustom', () => amountSheet('Amount', S.flyerCustom ? S.flyerAmt : null, async (c) => { const it = S.catalog.items.find((i) => i.product_id === S.flyerFor); if (c > 0 && it && c < it.price_cents) return setTimeout(() => nudge(document.getElementById('famt')?.closest('.slidecol'), `The lowest price is ${short(it.price_cents)}`), 300); S.flyerCustom = c > 0; S.flyerAmt = c > 0 ? c : null; if (c > 0) repriceSliding(S.flyerFor, c); render(); }));
   const fr = document.getElementById('famt');
@@ -1377,12 +1377,12 @@ function wire() {
   on('[data-gdel]', async (b) => {
     if (Date.now() - askAt < 450) return; // a double press on the – doesn't reach Delete
     const g = G(b.dataset.gdel); S.delAsk = null; if (!g) return render();
-    S.guests = S.guests.filter((x) => x.id !== g.id); render();
-    try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); loadGuests(true); }
+    S.guests = S.guests.filter((x) => x.id !== g.id); quickGen++; render();
+    try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); quickGen++; toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); loadGuests(true); }
   });
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
-    api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
+    quickGen++; api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { quickGen++; if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
   // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines,
@@ -1610,13 +1610,14 @@ function amountSheet(title, cents, save, extra = '', split = false) {
     // Clear (payouts): closes the box and puts the amount back to the bare $ circle.
     const clr = v.querySelector('[data-clr]'); if (clr) clr.onclick = async () => { tap(); try { await save(0, v, true); close(); } catch (e) { toast(e.message, true); } };
     v.querySelector('[data-ok]').onclick = async () => {
-      const c = i.value.trim() ? dollars(i.value) : 0; if (!(c >= 0)) return toast('Type an amount', true); try { await save(c, v); close(); } catch (e) { toast(e.message, true); }
+      const c = i.value.trim() ? dollars(i.value) : 0; const b = v.querySelector('[data-ok]'); if (!(c >= 0)) return toast('Type an amount', true); b.disabled = true; try { await save(c, v); close(); } catch (e) { b.disabled = false; toast(e.message, true); }
     };
   });
 }
 function drawerSheet(kind) {
   const t = { start: 'Starting cash in the drawer', in: 'Cash added to the drawer', out: 'Take cash out of the drawer', count: 'Count the drawer: how much is in it now?' }[kind];
   amountSheet(t, kind === 'start' ? S.money?.drawer.start || null : null, async (c, v) => {
+    if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
     S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName() }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
   }, kind === 'in' || kind === 'out' ? '<label style="display:block;margin-top:10px;font-size:13px;font-weight:600">What for?</label><input id="an" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:0;font-size:16px">' : '');
@@ -1664,8 +1665,9 @@ async function personPaySheet(preRole) {
     v.querySelector('[data-ok]').onclick = async () => {
       const who = v.querySelector('#pn').value.trim() || name;
       if (!who) return toast('Pick or type a name', true);
+      const b = v.querySelector('[data-ok]'); b.disabled = true;
       try { S.money = await api('payout/' + S.eventId, { name: who, role: role === 'Artists' ? 'Artist' : role }); close(); render(); }
-      catch (e) { toast(e.message, true); }
+      catch (e) { b.disabled = false; toast(e.message, true); }
     };
   });
 }
@@ -1929,7 +1931,7 @@ async function saveLater(oid) {
 }
 let handPicked = false; // the test register opens on Glow until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; render(); loadTab(); practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } render(); loadTab(); if (TEST) practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -2175,18 +2177,18 @@ const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a fr
 const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
 let adding = false;
 async function addName() {
-  const f = document.getElementById('gq'), name = S.guestQ.trim(), grp = addTo(); if (!name || adding) return f?.focus(); if (!S.eventId) return toast('Pick a night at the top first', true);
+  const f = document.getElementById('gq'), name = S.guestQ.trim(), grp = addTo(), show = S.eventId; if (!name || adding) return f?.focus(); if (!S.eventId) return toast('Pick a night at the top first', true);
   adding = true;
   try {
     const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }); if (j.error) throw new Error(j.error);
-    S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
+    if (S.eventId !== show) return; quickGen++; S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
     if (S.glView !== 'list') S.glView = null; if (S.fold?.['gl' + grp]) delete S.fold['gl' + grp];
     listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(name + ' is on the list');
   } catch (e) { toast(e.message, true); } finally { adding = false; }
 }
 // Draws the lists again but leaves the bar with the field alone, so somebody typing keeps the keyboard.
 function listAgain() {
-  const pg = document.querySelector('.glpage'), t = document.createElement('div'); if (!pg) return render(); t.innerHTML = VIEWS.list();
+  const pg = document.querySelector('.glpage'), t = document.createElement('div'); if (!pg || penOn) return render(); t.innerHTML = VIEWS.list();
   const old = [...pg.children].filter((c) => !c.classList.contains('glbar')); [...t.querySelector('.glpage').children].filter((c) => !c.classList.contains('glbar')).reverse().forEach((c) => pg.prepend(c)); old.forEach((c) => c.remove()); wire(); inkFit();
 }
 function addGuestSheet(grp) {
@@ -2200,8 +2202,7 @@ function addGuestSheet(grp) {
     v.querySelector('[data-ok]').onclick = async () => {
       try { if (gg.value === 'permanent') {
           const nm = v.querySelector('#gn').value.trim(), pl = +v.querySelector('#gpl').value || 0; if (!nm) throw new Error('Add a name.');
-          const text = [...(S.permanent || []).map((p) => `${p.name} | ${p.plus}`), `${nm} | ${pl}`].join('\n');
-          const j = await api('door/permanent', { text, occurrence_id: S.eventId }); S.guests = j.guests; S.bookings = j.bookings; S.permanent = j.permanent; close(); render(); return toast('Added to every night'); }
+          const j = await api('door/guestadd', { occurrence_id: S.eventId, name: nm, grp: 'permanent', plus: pl }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; close(); render(); loadGuests(true).catch(() => {}); return toast('Added to every night'); }
         const j = await api('door/guestadd', { occurrence_id: S.eventId, name: v.querySelector('#gn').value, grp: gg.value, plus: +v.querySelector('#gpl').value, phone: v.querySelector('#gph').value, paid_via: gg.value === 'tickets' ? v.querySelector('#gpv').value : null });
         if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; close(); render(); toast('Added'); } catch (e) { toast(e.message, true); }
     };
@@ -2327,6 +2328,8 @@ async function reloadApp() {
 // starts over once per new version, never in a loop.
 const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split('v=')[1]) || 0;
 // A sale is under way when anything is in the cart beyond the one ticket every sale starts with, or when a customer or pop up screen is open.
+// Only the ticket every sale starts with is in the cart, and nobody has touched it.
+const untouched = () => S.cart.length === 1 && !!S.cart[0].auto && S.cart[0].qty === 1 && !S.customer && !S.discount;
 const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
 async function freshCheck(asked) {
   if (NATIVE ? S.cart.length : midSale()) return;
@@ -2376,7 +2379,9 @@ document.addEventListener('click', (e) => { if (e.target.matches?.('input[data-n
 document.addEventListener('keydown', (e) => {
   const t = e.target instanceof Element ? e.target : null, tag = t?.tagName;
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  const veil = [...document.querySelectorAll('.veil')].pop(), scope = veil || document;
+  // Locked: keys only reach the PIN pad, never a form left open behind it.
+  if (locked && tag === 'INPUT') { e.preventDefault(); return t.blur(); }
+  const veil = locked ? document.querySelector('.lockcover') : [...document.querySelectorAll('.veil')].pop(), scope = veil || document;
   const pad = scope.querySelector('.keys');
   if (pad && tag !== 'INPUT') {
     const k = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? '⌫' : e.key === 'Enter' ? '→' : null;
@@ -2519,6 +2524,8 @@ async function practiceNight(id) {
 }
 async function loadCatalog() {
   S.catalog = await api('catalog');
+  // The price at the door changes when the show starts: the ticket waiting in an untouched sale changes with it.
+  if (untouched() && !S.catalog.items.some((i) => i.product_id === S.cart[0].product_id)) { S.cart = []; S.oneIn = false; S.flyerFor = null; }
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
   S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
   // A show from an earlier night (18 hours past its start, or the next show starts within 6 hours) gives way to the next one, unless it was picked by hand.
@@ -2526,6 +2533,7 @@ async function loadCatalog() {
   const nextUp = S.catalog.events.filter((e) => !e.past).map((e) => Date.parse(e.starts_at)).sort((a, b) => a - b)[0];
   if (!cur || (cur.past && !pickedPast && (Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3 || nextUp - Date.now() < 6 * 3600e3))) {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
+    if ((soon?.id || null) !== S.eventId) { S.guests = []; S.bookings = []; S.show = S.money = S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } }
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   // The test register opens on the last show that happened, so there is always a finished night to work with.
@@ -2560,7 +2568,7 @@ function softList() {
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
   inkFit(pg);
 }
-async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, j = await api('door/guests', { occurrence_id: S.eventId });
+async function loadGuests(soft) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, id = S.eventId, j = await api('door/guests', { occurrence_id: id }); if (S.eventId !== id) return;
   if (g !== quickGen || quickN) return soft ? undefined : loadGuests(); // someone was tapped while this was on its way, so it is already out of date; the next one follows
   S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
@@ -2599,8 +2607,9 @@ let lastTouch = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 setInterval(() => { if (calm() && S.tab === 'list' && !quickN) loadGuests(true).catch(() => {}); }, 15000);
-setInterval(async () => { if (!calm() || S.cart.length || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
+setInterval(async () => { if (!calm() || (S.cart.length && !untouched()) || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
 async function loadTab() {
+  const id = S.eventId; // an answer for a show that is no longer the one on screen is dropped
   try {
     if (S.tab === 'gear') readBattery();
     if (S.tab === 'list') await loadGuests();
@@ -2608,9 +2617,9 @@ async function loadTab() {
     if (S.tab === 'cin') ciLoad();
     if (S.tab === 'cal') calLoad();
     if ((S.tab === 'vibe' || S.tab === 'waiver') && !S.info) { S.info = await api('info'); render(); }
-    if (S.tab === 'show' && S.eventId) { S.show = await api('show/' + S.eventId); if (!S.info) S.info = await api('info'); render(); }
+    if (S.tab === 'show' && S.eventId) { const sh = await api('show/' + id); if (S.eventId !== id) return; S.show = sh; if (!S.info) S.info = await api('info'); render(); }
     if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; loadSales(); }
-    if (S.tab === 'money' && S.eventId) { S.money = await api('money/' + S.eventId); render(); await loadGuests(); render(); }
+    if (S.tab === 'money' && S.eventId) { const m = await api('money/' + id); if (S.eventId !== id) return; if (!payN) S.money = m; render(); await loadGuests(); render(); }
     if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
       if (!S.info) { S.info = await api('info'); render(); }
@@ -2703,6 +2712,7 @@ async function boot() {
     try { const d = await api('device'); S.pinOn = d.pin_on; saveP('pinOn', d.pin_on ? '1' : '0'); S.lockSecs = d.lock_secs || 30; if (!d.pin_on) unlock(); else if (!pinPassed) lock(); } catch {}
   }
   try { await loadCatalog(); } catch (e) { render(); toast(e.message, true); }
+  if (S.token && !locked && S.tab !== 'sell') loadTab();
   // The etiquette for the pay screen loads now, so the first Charge of the night doesn't wait for it.
   if (S.token && !S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {});
   if (NATIVE && !S.server.includes('requiem-test')) setupTerminal(false).then(() => autoConnect(false)).catch((e) => toast('Card reader setup: ' + e.message, true));
