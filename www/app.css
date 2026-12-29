@@ -472,7 +472,7 @@ h1,h2,h3,.custscreen h2{font-family:Lexend,sans-serif!important;font-weight:200!
 .page.money .tsales h2{margin-bottom:8px}
 
 #saleRes:not(:empty){margin-top:8px;max-height:38vh;overflow-y:auto}
-.salesfind .refrow{gap:10px;align-items:center}.salesfind .refrow.gone .n{opacity:.5}.salesfind .refrow .btn.sm{flex:none}.salesfind .refq{font-weight:600;white-space:nowrap}.salesfind .refsay{display:block;color:var(--ink)}
+.salesfind .refrow{gap:10px;align-items:center}.salesfind .refrow.gone .n{opacity:.5}.salesfind .refrow .btn.sm{flex:none}.salesfind .refq{font-weight:600;white-space:nowrap}.salesfind .refsay{display:block;color:var(--ink)}/* asking: the sale keeps the whole width, the question and its two buttons sit under it */.salesfind .refrow:has(.refq){flex-wrap:wrap}.salesfind .refrow:has(.refq) .n{flex:1 0 100%}.salesfind .refrow .refq{flex:1 1 0;white-space:normal}
 .page.sales .salesfind{margin:10px 0}
 @media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.salesfind .refrow{flex-wrap:wrap}}
 /* Taps answer at once: no double tap wait, and every button shows it was pressed. */
