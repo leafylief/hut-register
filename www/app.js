@@ -179,11 +179,11 @@ const start = [seed + n * 2, n ? 4 : 5], stop = [seed + 999 + n * 2, n < runs.le
 return d > 0 ? inkPass(p, 7.8, 1.6, start, stop) : inkPass(p.reverse(), 7.8, 1.6, stop, start);
 });
 }
-function inkKeeps(k) { const r = inkRnd(k * 7 + 11), cut = []; let x = -12; while (x < 900) cut.push(x, x += 9 + r() * 9, x += 20 + r() * 14); return (v) => { for (let i = 0; i < cut.length; i += 3) if (v < cut[i + 1]) return v >= cut[i]; return false; }; }
+function inkKeeps(k) { const rows = [0, 1, 2, 3, 4].map((n) => { const r = inkRnd(k * 7 + n * 101 + 11), cut = []; let x = -14 - r() * 14; while (x < 900) cut.push([x, x += 7 + r() * 17]), x += 12 + r() * 24; return cut; }); return (v, n) => { for (const [a, b] of rows[n]) if (v < b) return v >= a; return false; }; }
 function inkDraw(passes, k) {
 if (passes.length < 2) return passes.length ? `<path d="${passes[0].d}"/>` : '';
 const keep = inkKeeps(k); let kept = '';
-for (const p of passes) for (const s of p.strips) if (keep((s[0][0] + s[2][0]) / 2)) kept += inkPoly(s);
+for (const p of passes) for (const [a, b, c, d] of p.strips) for (let n = 0; n < 5; n++) if (keep((a[0] + c[0]) / 2, n)) { const at = (u, v, t) => [u[0] + (v[0] - u[0]) * t / 5, u[1] + (v[1] - u[1]) * t / 5]; kept += inkPoly([at(a, d, n), at(b, c, n), at(b, c, n + 1), at(a, d, n + 1)]); }
 return `<path fill-rule="evenodd" d="${passes.map((p) => p.d).join('')}"/><path d="${kept}"/><path class="hat" d="${passes.map((p) => p.lines).join('')}"/>`;
 }
 const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
