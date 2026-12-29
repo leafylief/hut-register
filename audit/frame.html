@@ -7,7 +7,7 @@ window.fetch=(u,o)=>{u=String(u?.url||u);
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
   if(Q.get('pin')==='1'&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
-  if((o?.method||'GET')==='POST'&&/\/api\/pos\/(show|drawer|payout|money|door\/(guest(add|in|del|plus)|permanent))/.test(u)&&!window.ALLOW)return Promise.reject(new Error('audit: no writes'));
+  if((o?.method||'GET')==='POST'&&/\/api\/pos\/(show|drawer|payout|money|door\/(guest(add|in|del|plus)|permanent))/.test(u)&&Q.get('rw')!=='1')return Promise.reject(new Error('audit: no writes'));
   return real(u,o)};
 window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
 </script></head><body><div id="app"></div>
