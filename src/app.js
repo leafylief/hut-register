@@ -918,11 +918,11 @@ function inkFray(r, x, y, h, sl, dir, max) {
   }
   return `<path d="${d}L${inkN(x - dir * 3 - sl)} ${inkN(y + h)}Z"/>`;
 }
-// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across.
-function inkReady(k, w, u) {
+// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across, from the left or, with back, from the right.
+function inkReady(k, w, u, back) {
   const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
-  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, xe = x0 + (x1 - x0) * u;
-  return [inkNib(Array.from({ length: 15 }, (_, i) => { const x = x0 + (xe - x0) * i / 14; return [x, at(x)]; }), h, sl), inkFray(inkRnd(k * 17 + 3), x0, at(x0), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), xe, at(xe), h, sl, 1, mb)];
+  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, lo = back ? x1 - (x1 - x0) * u : x0, hi = back ? x1 : x0 + (x1 - x0) * u;
+  return [inkNib(Array.from({ length: 15 }, (_, i) => { const x = lo + (hi - lo) * i / 14; return [x, at(x)]; }), h, sl), inkFray(inkRnd(k * 17 + 3), lo, at(lo), h, sl, -1, ma) + inkFray(inkRnd(k * 29 + 5), hi, at(hi), h, sl, 1, mb)];
 }
 // A line someone drew, worn at both ends from the first moment. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
 function inkOwn(q, seed) {
@@ -932,7 +932,7 @@ function inkOwn(q, seed) {
 const inkDraw = (lines) => `<path d="${lines.map((l) => l[0]).join('')}"/>${lines.map((l) => l[1]).join('')}`;
 // Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
 const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4}){1,240}$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) }; }).filter(Boolean);
-const inkAdd = (x, s) => { const l = [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), s].slice(-6); while (l.length > 1 && l.join('|').length > 6000) l.shift(); return l.join('|'); };
+const inkAdd = (x, s) => { const l = [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')]; while (l.length > 12 || (l.length > 1 && l.join('|').length > 20000)) l.splice(1, 1); return l.join('|'); };
 const inkSmooth = (p) => p.map((v, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((s, u) => s + u[0], 0) / a.length, a.reduce((s, u) => s + u[1], 0) / a.length]; });
 // Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
@@ -947,16 +947,17 @@ function inkFit(root = document, again) {
   all.forEach((m, i) => { if (!w[i]) return; const own = inkRead(m.dataset.ink); m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, inkDraw(inkLines(own, +m.dataset.k, w[i]))); });
 }
 addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
-// One name was just checked in or out here. A tap sees the ready made stroke run across, worn tip first.
+// One name was just checked in or out here. A tap sees the ready made stroke run across from one side or the other, worn tip first.
 function inkPut(el, x) {
   const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); if (!m) return;
   const s = on ? inkOf(x) : ''; m.dataset.ink = s; const run = m.inkRun = (m.inkRun || 0) + 1;
   if (!on) { delete m.dataset.was; return inkSet(m, ''); }
   if (was || s || matchMedia('(prefers-reduced-motion: reduce)').matches) return inkFit(el);
-  const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, t0 = performance.now(); m.dataset.was = m.dataset.k;
-  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw([inkReady(k, w, 1 - (1 - u) * (1 - u))])); if (u < 1) requestAnimationFrame(step); };
+  const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, back = Math.random() < 0.5, t0 = performance.now(); m.dataset.was = m.dataset.k;
+  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw([inkReady(k, w, 1 - (1 - u) * (1 - u), back)])); if (u < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
+let inkAt = 0; // when the last line was finished
 // Follows one finger once it turns out to be moving sideways. The line stays on the button it started on, so the +1 circles are never marked.
 function inkPen(el, x, y) {
   const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 1e6), raw = []; let q = [], tall = 0;
@@ -965,11 +966,11 @@ function inkPen(el, x, y) {
   m.lastElementChild.insertAdjacentHTML('beforebegin', '<svg class="ink pen" aria-hidden="true"></svg>'); const line = m.querySelector('.pen'), under = el.classList.contains('isin') ? inkLines(inkRead(m.dataset.ink), +m.dataset.k, n.width) : [];
   return {
     to(px, py) { add(px, py); q = inkSmooth(raw); line.innerHTML = inkDraw([...under, inkOwn(q, seed)]); },
-    // Only a real line across the name counts: long enough, wider than it is tall, and over a good part of the name. Gives back the line to keep, or nothing.
+    // Only a real line across the name counts: long enough and wider than it is tall. Gives back the line to keep, or nothing. One that misses the name goes with the ready made stroke, so the name is always marked.
     end(keep) {
-      m.classList.remove('live'); line.remove(); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
-      if (!keep || !(c - a > 34) || tall > c - a || Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4)) return '';
-      return [[n.width, seed / 10], ...q].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
+      m.classList.remove('live'); line.remove(); inkAt = Date.now(); const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
+      if (!keep || !(c - a > 34) || tall > c - a) return '';
+      return (Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4) ? 'r|' : '') + [[n.width, seed / 10], ...q].map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10)).join(';');
     },
   };
 }
@@ -1209,7 +1210,7 @@ function wire() {
     row.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
     row.addEventListener('pointerup', (e) => {
       const dx = e.clientX - x0, dy = e.clientY - y0, id = row.querySelector('[data-gin],[data-gundo]'); if (!id) return;
-      if (dx < -60 && Math.abs(dy) < 40) { tap(); S.delAsk = id.dataset.gin || id.dataset.gundo; render(); }
+      if (dx < -60 && Math.abs(dy) < 40 && Date.now() - inkAt > 400) { tap(); S.delAsk = id.dataset.gin || id.dataset.gundo; render(); }
     });
   });
   on('[data-gdel]', async (b) => {
