@@ -1196,15 +1196,15 @@ function wire() {
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
-    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }));
+    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${g.name} is out`);
     guestIn(g, '');
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
   // Draw a line across a name to check them in with it. Lief's swipe to the left stays the one that brings up delete.
   { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id })); }, null,
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), out ? `${x.name || 'Walk up'} is out` : ''); }, null,
   { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s })); } });
-  const cib = async (b, s) => { const out = b.classList.contains('isin'), x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib) || { id: b.dataset.cib }; x.checked_in_at = out ? null : nowIso(); mark(x, s); inkPut(b, x); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }); } catch (e) { toast(e.message, true); } ciLoad(); };
+  const cib = async (b, s) => { const out = b.classList.contains('isin'), x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib) || { id: b.dataset.cib }; x.checked_in_at = out ? null : nowIso(); mark(x, s); inkPut(b, x); if (out) toast(`${x.name || 'Walk up'} is out`); try { await api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }); } catch (e) { toast(e.message, true); } ciLoad(); };
   fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
