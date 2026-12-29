@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>frame</title>
+<script>
+const Q=new URLSearchParams(location.search),L=parent.LAB,DEV=Q.get('dev'),ROOT=location.pathname.split('/').slice(0,3).join('/')+'/'+Q.get('ref')+'/www/',real=window.fetch.bind(window);
+if(Q.get('test')==='1'){window.RQ_TEST=1;window.RQ_NAMES=parent.RQ_NAMES}
+window.Date=L.dateFor(window.Date);
+{const m=L.store(DEV);const s={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>void m.set(k,String(v)),removeItem:k=>void m.delete(k),clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}};Object.defineProperty(window,'localStorage',{value:s,configurable:true})}
+window.fetch=(u,o={})=>{const url=String(u?.url||u);if(/\/api\/pos\/|version\.json|\/testapi/.test(url))return L.fetch(DEV,url,o,window);return real(u,o)};
+window.ERR=[];addEventListener('error',e=>{ERR.push(e.message+' @'+(e.lineno||'')+':'+(e.colno||''))});addEventListener('unhandledrejection',e=>ERR.push('unhandled '+(e.reason?.message||e.reason)));
+window.confirm=(m)=>{ERR.push('confirm '+m);return true};window.alert=(m)=>ERR.push('alert '+m);
+</script></head><body><div id="app"></div><script>
+(async()=>{let css=await(await real(ROOT+'app.css')).text();css=css.replace(/url\((['"]?)(?!['"]|data:|https?:|\/)/g,(m,q)=>'url('+q+ROOT).replace(/env\(safe-area-inset-\w+\)/g,'0px');
+const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap';document.head.appendChild(f);
+let js=await(await real(ROOT+'app.js')).text();const j=document.createElement('script');j.type='module';j.textContent=js;document.body.appendChild(j)})();
+</script></body></html>
