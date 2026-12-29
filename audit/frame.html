@@ -23,7 +23,7 @@ window.REAL=real;window.fetch=(u,o)=>{u=String(u?.url||u);
   if(/\/refund$/.test(u)&&window.PRETEND){window.ASKED=o.body;return Promise.resolve(new Response(JSON.stringify(window.PRETEND==='ok'?{ok:true,method:'card',total_cents:2164}:{error:'The refund did not go through: card network busy'}),{status:window.PRETEND==='ok'?200:400}))}
   if((window.SLOW||window.FAIL)&&/\/door\//.test(u))return new Promise((ok,no)=>setTimeout(()=>window.FAIL&&o?.method==='POST'&&!/guests$/.test(u)?no(new TypeError('Failed to fetch')):real(u,o).then(ok,no),+window.SLOW||300));
   return real(u,o)};
-window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
+{const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return /\.(t_|test_)?.*size$/i.test(k)&&/CapacitorStorage/.test(k)?(Q.get('tz')||null):g.call(this,k)};Object.defineProperty(screen,'width',{get:()=>innerWidth});Object.defineProperty(screen,'height',{get:()=>innerHeight});if(Math.min(innerWidth,innerHeight)<=440&&!PADS)Object.defineProperty(navigator,'userAgent',{get:()=>'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)'})}window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
 </script></head><body><div id="app"></div>
 <script>
 (async()=>{
@@ -31,7 +31,7 @@ window.ERR=[];addEventListener('error',e=>ERR.push(e.message));
   css=css.replace(/url\((['"]?)(?!['"]|data:|https?:|\/)/g,(m,q)=>'url('+q+ROOT);
   const [t,r,b,l]=(Q.get('safe')||'0,0,0,0').split(',');
   css=css.replace(/env\(safe-area-inset-top\)/g,t+'px').replace(/env\(safe-area-inset-right\)/g,r+'px').replace(/env\(safe-area-inset-bottom\)/g,b+'px').replace(/env\(safe-area-inset-left\)/g,l+'px');
-  const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);
+  const s=document.createElement('style');s.id='rqcss';s.textContent=css;document.head.appendChild(s);
   const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap';document.head.appendChild(f);
   const j=document.createElement('script');j.type='module';j.src=ROOT+'app.js';document.body.appendChild(j);
 })();
