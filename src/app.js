@@ -335,7 +335,7 @@ let testIn = false, testMaster = false; // the test register's PIN screen was pa
 const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
-function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(true); }
+function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(true); keepUp(); }
 function lock() { if (!locked && S.token && S.pinOn) cover(); }
 function cover() {
   locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
@@ -512,6 +512,8 @@ async function quoteCheck() {
 }
 const discLabel = (d) => (d.type === 'pct' ? `${+d.value}% off` : `${money(d.value)} off`);
 // Tickets in the sale are counted with − and + beside the show, so their line in the sale has none.
+// Everything sold here is sold at the door, whatever the ticket was called when it was rung up (Lief, Dec 29 2026).
+const atDoor = (n) => String(n || '').replace(/\bonline (tickets?)\b/gi, 'Door $1');
 const isTicket = (l) => S.catalog?.items?.find((i) => i.product_id === l.product_id)?.kind === 'ticket';
 // Cash or charge with nothing in the sale, on a show: a little note, and the ticket − + light up.
 const nudgeOk = () => !!document.getElementById('fPlus') || (S.cat === 'tickets' && !(S.catalog?.events || []).find((e) => e.id === S.eventId && e.past));
@@ -795,7 +797,7 @@ function saleRows() {
   const rows = S.sales;
   if (rows == null) return `<p class="sub">${S.salesOff ? "Can't reach the sales right now." : 'Looking…'}</p>`;
   if (!rows.length) return '<p class="sub">No sales yet.</p>';
-  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square || r.web ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.items)}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small>${r.web && S.refundAsk === r.order_id ? (({ n, in: i }) => `<small class="refsay">${n} ${n === '1 ticket' ? 'comes' : 'come'} off the list.${i ? ` <b>${i}</b>` : ''}</small>`)(webSays(r)) : ''}</div>
+  return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square || r.web ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.web ? r.items : atDoor(r.items))}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small>${r.web && S.refundAsk === r.order_id ? (({ n, in: i }) => `<small class="refsay">${n} ${n === '1 ticket' ? 'comes' : 'come'} off the list.${i ? ` <b>${i}</b>` : ''}</small>`)(webSays(r)) : ''}</div>
     ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.web && !r.can ? '<span class="tag">No card on file</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.web ? r.back : r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // Tap the card to open it over the whole page and read down the list.
@@ -1268,7 +1270,7 @@ function wireCart() {
   on('[data-inc]', (b) => { const l = S.cart[b.dataset.inc]; if (l) l.qty++; render(); });
   on('[data-dec]', (b) => { const l = S.cart[b.dataset.dec]; if (l && --l.qty <= 0) S.cart.splice(b.dataset.dec, 1); render(); });
   on('#clear', () => { S.cart = []; S.customer = null; S.discount = null; S.cartOpen = false; S.oneIn = true; render(); });
-  on('#openCart', () => { S.cart.forEach((l) => { delete l.mark; }); S.cartOpen = true; render(); });
+  on('#openCart', () => { S.cart.forEach((l) => { delete l.mark; }); S.cartOpen = true; render(); keepUp(60000); });
   on('#closeCart', () => { S.cartOpen = false; render(); });
   on('#clearWho', () => { S.customer = null; render(); });
   on('#cash', () => (S.cart.length ? needPerson(() => cashSheet()) : nudgeTickets()));
@@ -1376,7 +1378,7 @@ function wire() {
       const pick = () => { o.classList.add('on'); chips().forEach((x) => x.classList.remove('on')); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = 'Pay'; };
       o.addEventListener('focus', pick); o.addEventListener('pointerdown', pick); o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); document.querySelector('.paydrawer [data-pgo]')?.click(); } });
       o.addEventListener('input', () => { if (/\n/.test(o.value)) o.value = o.value.replace(/\s*\n\s*/g, ' '); S.payHow = o.value.trim().replace(/\s+/g, ' ').toLowerCase() || 'cash'; pick(); fit(); });
-      o.addEventListener('blur', () => { if (o.value.trim()) return; o.classList.remove('on'); S.payHow = 'cash'; chips().forEach((x) => x.classList.toggle('on', x.dataset.phow === 'cash')); }); } }
+      o.addEventListener('blur', () => { if (o.value.trim() || document.querySelector('[data-phow].on')) return; o.classList.remove('on'); S.payHow = 'cash'; chips().forEach((x) => x.classList.toggle('on', x.dataset.phow === 'cash')); }); } }
   // The drawer only says how and marks it paid; the amount is set from the $ circle on the row. Square can't be
   // paid at the door, so picking it puts the payout on the to send list instead.
   on('[data-pgo]', async () => {
@@ -1924,7 +1926,7 @@ function sqSheet() {
   const row = (l, n, c) => `<div class="mline"><span>${l}</span><span>${n == null ? '' : n + ' · '}${money(c)}</span></div>`;
   const body = () => { const q = S.money?.square; if (!q) return ''; const st = S.sq || q;
     return `<h2>Square</h2><p class="sub${st.on && st.due && !st.ok ? ' sqbad' : ''}">${esc(sqSays({ ...q, ...st }))}</p>${row('Card sales', q.card.n, q.card.c)}${row('Cash taken on Square', q.cash.n, q.cash.c)}${q.tips ? row('Tips, in the card sales', null, q.tips) : ''}${q.back ? row('Refunded', null, q.back) : ''}<div class="mline count"><span>People in from Square</span><span>${q.people}</span></div>
-    <div class="sqitems">${q.items.map((x, i) => `<div class="row"><div class="n"><b>${esc(x.name)}${x.sub ? ' · ' + esc(x.sub) : ''}</b><small>${x.qty} × ${money(x.each)}</small></div><button class="btn o sm" data-sqk="${i}">${x.person ? 'A person each' : 'Only money'}</button></div>`).join('') || '<p class="sub">No sales on Square yet.</p>'}</div>
+    <div class="sqitems">${q.items.map((x, i) => `<div class="row"><div class="n"><b>${esc(atDoor(x.name))}${x.sub ? ' · ' + esc(atDoor(x.sub)) : ''}</b><small>${x.qty} × ${money(x.each)}</small></div><button class="btn o sm" data-sqk="${i}">${x.person ? 'A person each' : 'Only money'}</button></div>`).join('') || '<p class="sub">No sales on Square yet.</p>'}</div>
     <div class="acts"><button class="btn main" data-x>Done</button></div>`; };
   const v = sheet(body()); v.querySelector('.sheet').classList.add('sqsheet'); const box = v.querySelector('.sheet');
   box.onclick = async (e) => {
@@ -2577,7 +2579,7 @@ const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split(
 const untouched = () => S.cart.length === 1 && !!S.cart[0].auto && S.cart[0].qty === 1 && !S.customer && !S.discount;
 const midSale = () => S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
 async function freshCheck(asked) {
-  if (NATIVE ? S.cart.length : midSale()) return;
+  if (midSale()) return;
   try {
     // In a browser, what counts is what this very page would load if it was opened now, so the page itself is asked, live and test alike.
     if (!NATIVE) {
@@ -2586,7 +2588,7 @@ async function freshCheck(asked) {
       return;
     }
     const j = await (await fetch(S.server + '/requiem/version.json', { cache: 'no-store' })).json();
-    if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !S.cart.length) reloadApp();
+    if (window.__remote && j?.v > window.__remote && !(j.shell > 1) && !midSale()) { await reloadApp(); return true; }
   } catch {}
 }
 // Number pad. Any field that takes a number (an amount, a count, a phone number) is marked data-num and never brings
@@ -2687,8 +2689,8 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-  freshCheck();
   if (hiddenAt && Date.now() - hiddenAt > (S.lockSecs || 30) * 1000) lock();
+  keepUp(); // behind the lock this waits for the PIN
   if (!S.server.includes('requiem-test')) autoConnect(false);
 });
 
@@ -2782,10 +2784,31 @@ setInterval(async () => {
   if (!turnAt || Date.now() < turnAt || turning || locked || !S.token || (S.cart.length && !untouched()) || document.querySelector('.veil,.paysc') || Date.now() - lastTouch < 1000) return;
   turning = true; try { await loadCatalog(); } catch {} turning = false;
 }, 2000);
+let catAt = 0; // when the shows and prices were last read
+function keepSale(had) {
+  let moved = 0; const own = untouched();
+  for (const l of S.cart) {
+    if (l.price_cents != null) continue; // a sliding scale amount somebody chose
+    const old = had.find((i) => i.product_id === l.product_id), it = S.catalog.items.find((i) => i.product_id === l.product_id) || (old?.category === 'tickets' ? S.catalog.items.find((i) => i.category === 'tickets' && i.occurrence_id === old.occurrence_id && !i.max_cents) : null);
+    if (!it || it.max_cents) continue; if (it.price_cents !== l.unit) moved = it.price_cents;
+    if (S.flyerFor === l.product_id) S.flyerFor = it.product_id;
+    Object.assign(l, { key: lineKey(it, null), product_id: it.product_id, name: it.name.replace((it.event || '') + ' · ', ''), unit: it.price_cents, taxable: it.taxable });
+  }
+  for (let i = S.cart.length - 1; i > 0; i--) { const at = S.cart.findIndex((l) => l.key === S.cart[i].key); if (at < i) { S.cart[at].qty += S.cart[i].qty; S.cart.splice(i, 1); } }
+  if (moved && !own) toast(`The price is ${money(moved)} now`, true);
+}
+// An app left open looks for a newer version and newer prices when it comes back to the front, after the PIN and on the way to review.
+async function keepUp(age = 20000) {
+  if (!calm() || document.querySelector('.custscreen,.paysc')) return; if (await freshCheck()) return;
+  if (Date.now() - catAt > age && calm() && !document.querySelector('.custscreen,.paysc')) { try { await loadCatalog(); } catch {} }
+}
 async function loadCatalog() {
-  S.catalog = await Promise.race([api('catalog'), new Promise((_, no) => setTimeout(() => no(new Error(noAnswer())), 20000))]); S.noList = '';
+  const got = await Promise.race([api('catalog'), new Promise((_, no) => setTimeout(() => no(new Error(noAnswer())), 20000))]), had = S.catalog?.items || [];
+  for (const i of got.items || []) if (i.category === 'tickets') i.name = atDoor(i.name);
+  S.catalog = got; S.noList = ''; catAt = Date.now();
   turnAt = Math.min(...(S.catalog.events || []).map((e) => Date.parse(e.starts_at)).filter((t) => t > Date.now())) + 2000; // the next show to start (never, when there's none)
-  // The price at the door changes when the show starts: the ticket waiting in an untouched sale changes with it.
+  // A sale that is open keeps up too: an old price changes to the new one, a ticket no longer sold here to the one that is.
+  keepSale(had);
   if (untouched() && !S.catalog.items.some((i) => i.product_id === S.cart[0].product_id)) { S.cart = []; S.oneIn = false; S.flyerFor = null; }
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
   S.catalog.events = [...(S.catalog.events || []), ...(S.catalog.past || []).map((e) => ({ ...e, kind: 'event', past: true })), ...(S.catalog.past_classes || []).map((e) => ({ ...e, past: true }))];
@@ -2871,7 +2894,7 @@ let lastTouch = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 setInterval(() => { if (calm() && S.tab === 'list' && !quickN && !over()) loadGuests(true, true).catch(() => {}); }, 15000);
-setInterval(async () => { if (!calm() || (S.cart.length && !untouched()) || Date.now() - lastTouch < 8000) return; await freshCheck(); try { await loadCatalog(); } catch {} }, 300000);
+setInterval(() => { if (Date.now() - lastTouch > 8000) keepUp(0); }, 300000);
 async function loadTab(once) {
   const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money|flyer)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
   if (once && past && had.has(page)) { if (S.refundAsk) { S.refundAsk = null; render(); } return; }
