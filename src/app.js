@@ -90,7 +90,7 @@ const I = {
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
   money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or outvoice, and Pay again' }, { s: '[data-psq]', t: 'Outvoice sends the artist a bill to pay them by' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
-  list: [{ s: '#gq', t: 'Type a name, then add it to the list' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
+  list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
@@ -181,6 +181,7 @@ const simDev = (() => { try { let d = localStorage.getItem('simdev'); if (!d) { 
 let lastTab = '';
 function render() {
   if (penOn) { penLate = true; return; }
+  if (S.tab !== 'list') { S.addTo = ''; S.addPlus = false; }
   if (S.delMode && (S.tab !== 'list' || S.glView === 'in' || S.glView === 'sales')) S.delMode = S.delAsk = null;
   window.__up = true; // tells the start page these screens started fine (see index.html)
   if (!S.token) return renderLogin();
@@ -614,14 +615,14 @@ const VIEWS = {
     const crewRows = list.filter((x) => x.grp === 'permanent' || x.grp === 'crew').sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
     // Each column's title carries how many are in out of how many are on it (plus ones counted).
     const cnt = (a) => { const all = a.reduce((n, g) => n + 1 + (g.plus || 0), 0), here = a.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0); return `<small class="glcnt">${all ? here + ' / ' + all : 0}</small>`; };
-    // Search and add sit in their own bar pinned to the bottom of the page: type a name, then add, or +1 to add them with a plus one.
-    const bar = `<div class="glbar"><input class="search" id="gq" type="search" placeholder="Type a name to add" value="${esc(S.guestQ)}"><button class="btn main" id="addGuest" data-qa="0">Add</button><button class="btn main" data-qa="1">+1</button>${canBook() ? '<button class="btn" data-qa="0" data-qg="friends">friend</button><button class="btn" data-qa="0" data-qg="crew">crew</button>' : ''}</div>`;
+    // The bar at the bottom adds names: guests, friends and crew say which list the next name goes on, +1 gives it a plus one.
+    const bar = `<div class="glbar${canBook() ? ' four' : ''}"><input class="search" id="gq" type="search" enterkeyhint="go" autocomplete="off" placeholder="${addHint()}" value="${esc(S.guestQ)}">${ADDTO().map((g) => `<button class="btn${addTo() === g ? ' main' : ''}" data-qg="${g}">${g}</button>`).join('')}<button class="btn${S.addPlus ? ' main' : ''}" id="addPlus">+1</button></div>`;
     return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${doorLine()}${paid.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[doorLine(), ...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${[doorLine(), ...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">no one is dancing...yet...</p>'}</div></div>${bar}</div></div>`
       // Three stacks: tickets on their own, guests, and friends with crew under them. Narrow screens put the last two under each other.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `${c.tickets ? `<div class="glc a">${c.tickets}</div>` : ''}<div class="glc b">${c.guests}</div><div class="glc c">${c.friends}${c.crew}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
@@ -974,7 +975,7 @@ function inkHand(W, seed, pal, [A, B, E, C], buf) {
   // How the end is worn once it stops, by how fast it was going (spd), where that is (x) and how long the line is (D).
   const aim = (spd, x, D, ink) => { const was = dist; dist = D; const f = now0(), R = inkRnd((seed * 1373 + n * 7919 + 7) % 1e9), own = ink ? 4 + Math.min(19, spd * 13) : 3 + Math.min(8, spd * 6), reach = inkEdge(x, W) ? Math.min(20, own + 9) : own; dist = was; let v = reach * (.3 + R() * .4); return f.map((o) => { v = Math.max(0, Math.min(reach, v + (R() - .5) * reach * 1.1)); return o * .6 + v; }); };
   function draw(c, lens, live, tip) {
-    const [a, b, e0, q, raw] = m.ends(), e = tip || e0; if (raw.length < 2) return; const [d0, d1] = dirs(), grow = Math.min(1, dist / 60); s0 = sl0.map((v) => v * grow), K = live ? c : E; inkTip(c, a[0], a[1], 15.6, 3.2, -d0, cs, s0, 4); c.fillStyle = pal.COL; c.fill(); m.heap(K, mouth(a[0], a[1], -d0, cs, s0), a[1], -d0, .07, s1, 4);
+    const [a, b, e0, q, raw] = m.ends(), e = tip || e0; if (raw.length < 2) return; const [d0, d1] = dirs(), grow = Math.min(1, dist / 60), s0 = sl0.map((v) => v * grow), K = live ? c : E; inkTip(c, a[0], a[1], 15.6, 3.2, -d0, cs, s0, 4); c.fillStyle = pal.COL; c.fill(); m.heap(K, mouth(a[0], a[1], -d0, cs, s0), a[1], -d0, .07, s1, 4);
     if (live) { c.beginPath(); c.moveTo(b[0] + 3.2, b[1] - 15.6); c.lineTo(e[0] + 3.2, e[1] - 15.6); c.lineTo(e[0] - 3.2, e[1] + 15.6); c.lineTo(b[0] - 3.2, b[1] + 15.6); c.closePath(); if (m.inking) { c.fillStyle = pal.COL; c.fill(); } c.lineWidth = 1.3; c.strokeStyle = pal.COL; c.stroke();
       for (const [p, d, far] of m.corners()) { inkTip(c, p[0], p[1], 15.6, 3.2, d, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); m.heap(c, mouth(p[0], p[1], d, ct, lens), p[1], d, m.full(p), s1 + 9, m.inking ? Math.abs(far) : 3); } }
     inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); if (live) m.pending(c); m.heap(K, mouth(e[0], e[1], d1, ct, lens), e[1], d1, m.full(raw[raw.length - 1]), s1 + 5, m.inking ? m.run : 3);
@@ -1304,14 +1305,10 @@ function wire() {
   if (document.getElementById('wsig')) wireWaiver();
   // guest list
   const gq = document.getElementById('gq'); if (gq) gq.oninput = () => { S.guestQ = gq.value; }; // the bar only adds names; typing doesn't filter the lists
-  // Add: the typed name goes on Guests (add), or on Guests with a plus one (+1). Lief also gets friend and crew circles
-  // that put the typed name on Friends or on tonight's crew. With nothing typed, add opens the full form.
-  on('[data-qa]', async (b) => {
-    const name = S.guestQ.trim(); if (!S.eventId) return toast('Pick a night at the top first', true);
-    if (!name) return b.id === 'addGuest' ? addGuestSheet() : toast('Type a name first', true);
-    try { const j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp: b.dataset.qg || 'guests', plus: +b.dataset.qa }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; render(); toast(name + ' is on the list'); }
-    catch (e) { toast(e.message, true); }
-  });
+  // Guests, friends, crew: with a name typed the tap adds it there; with none it chooses where the next one goes. Held, it opens the full form.
+  document.querySelectorAll('[data-qg]').forEach((b) => { let t = 0, held = false; b.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; tap(); addGuestSheet(b.dataset.qg); }, 500); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t);
+    b.onclick = () => { if (held) return held = false; tap(); S.addTo = b.dataset.qg; const f = addMarks(); if (S.guestQ.trim()) addName(); else f?.focus(); }; });
+  on('#addPlus', () => { S.addPlus = !S.addPlus; addMarks()?.focus(); });
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
   on('[data-ds]', () => doorSheet(quick));
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
@@ -2167,14 +2164,35 @@ function pastShowPicker() {
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
 }
-function addGuestSheet() {
+// Which list a typed name goes on. Only Lief can add to friends and crew.
+const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
+const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()];
+// Shows the choice without redrawing the bar, so the keyboard stays up.
+const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
+let adding = false;
+async function addName() {
+  const f = document.getElementById('gq'), name = S.guestQ.trim(), grp = addTo(); if (!name || adding) return f?.focus(); if (!S.eventId) return toast('Pick a night at the top first', true);
+  adding = true;
+  try {
+    const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }); if (j.error) throw new Error(j.error);
+    S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
+    if (S.glView !== 'list') S.glView = null; if (S.fold?.['gl' + grp]) delete S.fold['gl' + grp];
+    listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(name + ' is on the list');
+  } catch (e) { toast(e.message, true); } finally { adding = false; }
+}
+// Draws the lists again but leaves the bar with the field alone, so somebody typing keeps the keyboard.
+function listAgain() {
+  const pg = document.querySelector('.glpage'), t = document.createElement('div'); if (!pg) return render(); t.innerHTML = VIEWS.list();
+  const old = [...pg.children].filter((c) => !c.classList.contains('glbar')); [...t.querySelector('.glpage').children].filter((c) => !c.classList.contains('glbar')).reverse().forEach((c) => pg.prepend(c)); old.forEach((c) => c.remove()); wire(); inkFit();
+}
+function addGuestSheet(grp) {
   if (!S.eventId) return toast('Pick an event at the top first', true);
   sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option>${canBook() ? `<option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" data-num="int" inputmode="none" maxlength="2" value="0"><label>Phone (optional)</label><input id="gph" data-num="tel" inputmode="none">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
     v.querySelector('[data-x]').onclick = close;
-    const gg = v.querySelector('#gg'); gg.onchange = () => { v.querySelector('#gpw').style.display = gg.value === 'tickets' ? '' : 'none'; };
+    const gg = v.querySelector('#gg'); if (grp) gg.value = grp; v.querySelector('#gn').value = S.guestQ.trim(); gg.onchange = () => { v.querySelector('#gpw').style.display = gg.value === 'tickets' ? '' : 'none'; };
     v.querySelector('[data-ok]').onclick = async () => {
       try { if (gg.value === 'permanent') {
           const nm = v.querySelector('#gn').value.trim(), pl = +v.querySelector('#gpl').value || 0; if (!nm) throw new Error('Add a name.');
@@ -2366,7 +2384,7 @@ document.addEventListener('keydown', (e) => {
   const go = veil ? veil.querySelector('.acts [data-ok], .acts .btn.main')
     : document.querySelector('.paysc') ? document.querySelector('#confirmPay')
     : document.querySelector('.paydrawer') ? document.querySelector('.paydrawer [data-pgo]')
-    : t?.id === 'gq' ? document.getElementById('addGuest') : null;
+    : t?.id === 'gq' ? document.querySelector('[data-qg].main') : null;
   if (go && !go.disabled) { e.preventDefault(); go.click(); }
 });
 // Anything that opens in place (the pay drawer, a refund question, "unpay?", a ticket sales list) closes when you
