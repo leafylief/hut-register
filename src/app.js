@@ -607,7 +607,7 @@ const VIEWS = {
   list() {
     const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
-      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: viaOf(b), plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
+      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: viaOf(b), plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, sale: b.sale, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
@@ -622,14 +622,14 @@ const VIEWS = {
     return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
-        <div class="rowgrid">${paid.filter((p) => (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || `<p style="color:var(--muted)">No tickets sold yet.</p>`}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${doorLine()}${paid.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b').map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${[...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), doorLine(), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">No one in yet.</p>'}</div></div>${bar}</div></div>`
       // Three stacks: tickets on their own, guests, and friends with crew under them. Narrow screens put the last two under each other.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `${c.tickets ? `<div class="glc a">${c.tickets}</div>` : ''}<div class="glc b">${c.guests}</div><div class="glc c">${c.friends}${c.crew}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
-        const rows = k === 'crew' ? crewRows : of.map((x) => (k === 'tickets' ? paidRow(x) : guestRow(x))).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames${k === 'tickets' && of.length > 12 ? ' many' : ''}">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
+        const rows = k === 'crew' ? crewRows : k === 'tickets' ? doorLine() + of.filter((x) => !x.sale).map(paidRow).join('') : of.map((x) => guestRow(x)).join('');
+        return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames${k === 'tickets' && of.filter((x) => !x.sale).length > 12 ? ' many' : ''}">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   scan() {
@@ -1092,6 +1092,30 @@ function inkPen(el, x, y) {
     },
   };
 }
+// Door sales without a name share one line at the top of the tickets. Tapping it opens the sales themselves.
+const dsOf = () => S.bookings.filter((b) => b.sale && (S.glView !== 'sales' || !S.viaF || payLabel(viaOf(b)) === S.viaF));
+const dsSay = (of) => { const n = of.filter((b) => b.checked_in_at).length; return [`${n} in`, of.length > n ? `${of.length - n} not in` : '']; };
+const doorLine = () => { const of = dsOf(); if (!of.length || (S.glView === 'in' && !of.some((b) => b.checked_in_at))) return ''; const [a1, b1] = dsSay(of); return `<button class="row dsline" data-ds><b>Door sales</b><span class="dsn">${a1}</span><small class="dso">${b1}</small></button>`; };
+let dsDraw = null; // the open list of door sales, so it follows the counts
+const dsSync = () => { const l = document.querySelector('.dsline'); if (l) { const [a1, b1] = dsSay(dsOf()); if (l.children[1].textContent !== a1) l.children[1].textContent = a1; if (l.children[2].textContent !== b1) l.children[2].textContent = b1; } dsDraw?.(); };
+// Every door sale, newest first. Change opens one sale, and then − and + take its people out and back in one at a time.
+function doorSheet(quick) {
+  let open = null, last = ''; const v = sheet(`<div class="dshead"><h2>Door sales</h2><p class="sub"></p></div><div class="dslist"></div><div class="acts"><button class="btn main" data-x>Done</button></div>`, (w, close) => { w.querySelector('[data-x]').onclick = close; });
+  v.querySelector('.sheet').classList.add('dssheet'); const box = v.querySelector('.dslist');
+  dsDraw = () => {
+    if (!v.isConnected) return void (dsDraw = null);
+    const by = new Map(); for (const b of S.bookings) if (b.sale) by.set(b.sale, [...(by.get(b.sale) || []), b]);
+    const h = [...by].sort((x, z) => String(z[1][0].created_at).localeCompare(String(x[1][0].created_at))).map(([id, of]) => { const n = of.filter((b) => b.checked_in_at).length, all = of.length;
+      return `<div class="row dsrow"><div class="n"><b>${esc(when(of[0].created_at, { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</b><small><span class="via v-${esc(viaOf(of[0]))}">${payLabel(viaOf(of[0]))}</span> ${money(of.reduce((c, b) => c + (b.amount_cents || 0), 0))} · ${all} ticket${all > 1 ? 's' : ''}</small></div>${open === id ? `<span class="dsedit"><button class="btn o" data-dsm="${id}" aria-label="One out" ${n ? '' : 'disabled'}>−</button><b>${n} of ${all} in</b><button class="btn o" data-dsp="${id}" aria-label="One in" ${n < all ? '' : 'disabled'}>+</button></span>` : `<span class="dsin">${n === all ? n : n + ' of ' + all} in</span><button class="btn o sm" data-dse="${id}">Change</button>`}</div>`; }).join('') || '<p class="sub">No door sales yet.</p>';
+    const [a1, b1] = dsSay(S.bookings.filter((b) => b.sale)); v.querySelector('.sub').textContent = b1 ? a1 + ', ' + b1 : a1; if (h !== last) { last = h; const y0 = box.scrollTop; box.innerHTML = h; box.scrollTop = y0; }
+  };
+  let at = 0;
+  box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.dse) { open = d.dse; at = Date.now(); tap(); return dsDraw(); } const id = d.dsm || d.dsp; if (!id || Date.now() - at < 450) return; tap(); // a double press on Change doesn't reach the −
+    const of = S.bookings.filter((x) => x.sale === id), x = d.dsm ? of.filter((o) => o.checked_in_at).pop() : of.find((o) => !o.checked_in_at); if (!x) return;
+    quick(x, () => {}, () => { x.checked_in_at = d.dsm ? null : new Date().toISOString(); }, () => api(d.dsm ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `One door sale is ${d.dsm ? 'out' : 'in'}`); };
+  dsDraw();
+}
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
@@ -1274,6 +1298,7 @@ function wire() {
     catch (e) { toast(e.message, true); }
   });
   on('[data-glv]', (b) => { S.glView = S.glView === b.dataset.glv ? null : b.dataset.glv; render(); });
+  on('[data-ds]', () => doorSheet(quick));
   on('[data-viaf]', (b) => { S.viaF = b.dataset.viaf || ''; render(); });
   // Check ins show at once and can be tapped through quickly: a tap only repaints that one name (no redraw of the
   // page), the save follows, and the counts catch up a moment after the last tap. A save that fails puts it back and says why.
@@ -2480,6 +2505,7 @@ function tapCounts() {
   const pg = document.querySelector('.glpage'), all = pg ? [...S.guests, ...S.bookings.map((b) => ({ grp: 'tickets', checked_in_at: b.checked_in_at }))] : [];
   if (pg) put(pg.querySelector('[data-glv="in"] b'), here(all));
   if (pg) for (const k of ['tickets', 'guests', 'friends', 'crew']) { const of = all.filter((g) => (k === 'crew' ? g.grp === 'permanent' || g.grp === 'crew' : g.grp === k)); if (of.length) put(pg.querySelector(`.gl-${k} .glcnt`), here(of) + ' / ' + of.reduce((n, g) => n + 1 + (g.plus || 0), 0)); }
+  dsSync();
   const ci = document.querySelectorAll('.cistats b'), bk = S.ci?.bookings || []; if (ci.length === 3 && S.ci.loaded === S.ci.occ) [bk.length, here(bk), bk.length - here(bk)].forEach((v, i) => put(ci[i], v));
 }
 function softList() {
@@ -2492,6 +2518,8 @@ function softList() {
     if (a.length !== b.length || a.some((x, i) => id(x) !== id(b[i]))) return Date.now() - lastTouch > 2500 ? render() : undefined;
     a.forEach((x, i) => { b[i].classList.toggle('isin', x.classList.contains('isin')); if (x.ariaPressed) b[i].ariaPressed = x.ariaPressed; const m = x.querySelector('.mk'), n = b[i].querySelector('.mk'); if (m) n.dataset.ink = m.dataset.ink; });
   }
+  if (!t.querySelector('.dsline') !== !pg.querySelector('.dsline')) return Date.now() - lastTouch > 2500 ? render() : undefined;
+  dsSync();
   for (const sel of ['.stat b', '.glcnt']) { const a = [...t.querySelectorAll(sel)], b = [...pg.querySelectorAll(sel)]; if (a.length === b.length) a.forEach((x, i) => { b[i].textContent = x.textContent; }); }
   inkFit(pg);
 }
