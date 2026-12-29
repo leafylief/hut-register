@@ -2117,31 +2117,39 @@ function permissionHelp(e) {
 }
 
 // ---------- loading ----------
-// The test register only: the show it opens on gets a half finished night of made up people, sales, pay and crew,
-// once per show, so every section has something in it and something left to do. Names are invented.
+// The test register only: the show it opens on gets a packed, half finished night of made up people, sales, pay and
+// crew, once per show, so every section is full and has something left to do. Names are invented.
 let practiced = '';
+const FAKE_FIRST = 'Juniper Otis Wren Felix Marigold Silas Priya Bodhi Clementine Hugo Sable Theo Ines Rowan Dot Lucian Odette'.split(' ');
+const FAKE_LAST = 'Vale Marlowe Castellan Okonjo Finch Thorne Lark Quill Rue Bellweather Marsh Calloway Pike'.split(' ');
 async function practiceNight(id) {
   if (!TEST || practiced === id) return;
   practiced = id;
-  const list = async () => (await api('door/guests', { occurrence_id: id })).guests || [], add = (name, grp, plus, paid_via) => api('door/guestadd', { occurrence_id: id, name, grp, plus, paid_via }).catch(() => {});
-  if ((await list()).filter((g) => g.grp === 'tickets').length >= 8) return;
-  for (const [n, plus, via] of [['Juniper Vale', 1, 'cash'], ['Otis Marlowe', 0, 'online'], ['Wren Castellan', 0, 'online'], ['Felix Okonjo', 1, 'online'], ['Marigold Finch', 0, 'cash'], ['Silas Thorne', 0, 'online'], ['Priya Lark', 2, 'online'], ['Bodhi Quill', 0, 'cash'], ['Clementine Rue', 0, 'online'], ['Hugo Bellweather', 1, 'cash']]) await add(n, 'tickets', plus, via);
-  for (const [n, plus] of [['Sable Whitlock', 1], ['Theo Marsh', 0], ['Ines Calloway', 1], ['Rowan Pike', 0], ['Dot Everly', 0]]) await add(n, 'guests', plus);
-  // About half of them have come through the door.
-  const all = await list(), inside = [...all.filter((g) => g.grp === 'tickets').slice(0, 6), ...all.filter((g) => g.grp === 'guests').slice(0, 2), ...all.filter((g) => !['tickets', 'guests'].includes(g.grp)).slice(0, 5)];
-  for (const g of inside) await api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }).catch(() => {});
+  const load = async () => (await api('door/guests', { occurrence_id: id })).guests || [], kind = (all, g) => all.filter((x) => x.grp === g);
+  // Several at a time, so a couple hundred people take seconds.
+  const each = async (list, fn) => { const q = [...list]; await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) await fn(q.shift()).catch(() => {}); })); };
+  let all = await load(); const short = 204 - kind(all, 'tickets').length;
+  if (short <= 0) return;
+  toast('Filling in a practice night. Give it half a minute.');
+  const used = new Set(all.map((g) => g.name.toLowerCase())), names = FAKE_LAST.flatMap((l, i) => FAKE_FIRST.map((f, j) => `${f} ${FAKE_LAST[(i + j) % FAKE_LAST.length]}`)).filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase()));
+  await each(names.slice(0, short).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: ['cash', 'online', 'door', 'cash', 'online'][i % 5] })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
+  await each(names.slice(short, short + 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
+  // Most of them have come through the door.
+  all = await load();
+  const part = (g, share) => kind(all, g).filter((x, i) => !x.checked_in_at && i % 10 < share * 10);
+  await each([...part('tickets', 0.8), ...part('guests', 0.7), ...part('friends', 0.6), ...part('permanent', 0.7), ...part('crew', 0.7)], (g) => api('door/guestin', { guest_id: g.id, plus_in: Math.min(g.plus || 0, 1) }));
   const sh = await api('show/' + id), had = (sh.roles || []).filter((r) => r.people && !/^(door|security)$/i.test(r.role));
   await api('show/' + id, { roles: [...had.map((r) => `${r.role}: ${r.people}`), 'Door: Nina', 'Security: Mitch Gustin'].join('\n') });
-  for (const [kind, cents, note] of [['start', 20000, ''], ['in', 24000, 'door cash so far'], ['out', 3500, 'ice and cups']]) await api('drawer/' + id, { kind, cents, note });
+  for (const [k, cents, note] of [['start', 30000, ''], ['in', 204000, 'door cash'], ['in', 68500, 'bar cash'], ['out', 8500, 'ice and cups']]) await api('drawer/' + id, { kind: k, cents, note });
   // The first artist is paid, the next person has an amount waiting, everyone else is still blank.
   let m = await api('money/' + id);
   for (const x of m.suggest.filter((y) => !y.open).slice(0, 2)) m = await api('payout/' + id, { name: x.name, role: x.role });
   const rows = [...m.payouts].sort((a, b) => /^artist/i.test(b.role || '') - /^artist/i.test(a.role || ''));
-  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 15000 }); await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Nina' }); }
-  if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 7500 });
-  // A few bar sales for the transactions list.
+  if (rows[0]) { await api('payout/' + rows[0].id, { amount_cents: 60000 }); if (!rows[0].paid_at) await api('payout/' + rows[0].id, { paid: true, method: 'cash', by: 'Nina' }); }
+  if (rows[1]) await api('payout/' + rows[1].id, { amount_cents: 30000 });
+  // Bar sales for the transactions list.
   const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');
-  for (const [i, qty] of [[1, 2], [6, 1], [3, 1]]) if (bar[i]) await api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: bar[i].product_id, qty }] }).catch(() => {});
+  await each(Array.from({ length: 14 }, (_, i) => ({ product_id: bar[i % bar.length]?.product_id, qty: 1 + (i % 3) })).filter((l) => l.product_id), (l) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [l] }));
   if (S.eventId === id) { S.guests = []; S.show = null; S.money = null; loadTab(); }
 }
 async function loadCatalog() {
