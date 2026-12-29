@@ -101,7 +101,7 @@ const TIPS = {
 };
 // Pull to refresh works on every working screen (not the customer facing etiquette), so those tooltips end with it.
 // It's about the whole page, so it sits as a line across the top (where you pull from) instead of beside one thing.
-const PULL = { t: 'Pull down from the top to refresh and get the newest version', foot: 1 };
+const PULL = { t: 'Pull down to refresh and get the newest version', foot: 1 };
 const tipsNow = () => [...((S.tab === 'sell' && S.cat !== 'tickets' ? TIPS.drinks : TIPS[S.tab]) || []), ...(S.tab === 'vibe' ? [] : [PULL])].filter((x) => (canBook() ? !x.n : !x.l));
 // What of a thing can be seen right now: its box, cut to every scrolling panel it sits in. Nothing when it is scrolled away or covered.
 function tipSeen(el) {
@@ -129,6 +129,7 @@ function placeTips() {
   const taken = items.map(({ r }) => ({ l: r.left - 4, r: r.right + 4, t: r.top - 4, b: r.bottom + 4 }));
   // The refresh line sits across the top; nothing else may land on it.
   const ft = layer.querySelector('.tipfoot')?.getBoundingClientRect(); if (ft) taken.push({ l: ft.left - 6, r: ft.right + 6, t: ft.top - 6, b: ft.bottom + 6 });
+  for (const e of document.querySelectorAll('.mini-cart')) { const q = e.getBoundingClientRect(); taken.push({ l: q.left, r: q.right, t: q.top, b: q.bottom }); }
   const hits = (a) => taken.some((p) => a.l < p.r && a.r > p.l && a.t < p.b && a.b > p.t);
   const top0 = 64, bot0 = innerHeight - 64, G = 10;
   for (const { x, el, r } of items) {
