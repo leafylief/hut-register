@@ -834,9 +834,9 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 html.dark .mk.live{color:#fff}.line .n small{position:relative;z-index:1;margin-top:6px}.line .n .mk{margin:3px 0 0 8px;font-weight:600}.row.tapin{touch-action:pan-y;-webkit-touch-callout:none}
 html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.t-red{--mk:#cf4242}html.t-orange{--mk:#c2582f}html.t-gray{--mk:#6b6b6b}html:not(.dark){--mk:var(--sea)}
 .glrow .gname.isin,.row.tapin.isin{background:none}html.dark .isin .mk{color:#fff}html:not(.dark) .isin .mk{color:var(--ink)}.glrow .gname.isin b,.row.tapin.isin b{color:var(--ink)}.glrow .gname.isin small,.row.tapin.isin small{color:var(--muted)}.glrow .gname .n b,.row.tapin .n b{overflow:visible}.glrow .gname,.row.tapin{padding-left:10px}
-/* Short wide screens (a laptop browser, a small tablet on its side): the guest list counts are one slim line, so the
-   names get the room */
-@media (min-width:701px) and (max-height:760px){.glpage .stat{gap:10px;margin:0 0 10px;flex-wrap:nowrap}.glpage .stat .salesbtn{flex:1 1 0;width:auto!important;height:40px!important;min-height:0;aspect-ratio:auto;border-radius:0;flex-direction:row;gap:8px;padding:0 8px;margin:0;font-size:13px;transform:none}.glpage .stat .salesbtn b{font-size:20px}.page.glpage{padding-top:10px}.glbar{padding-top:7px;padding-bottom:7px}.glbar .search{padding-top:10px;padding-bottom:10px}.glbar .btn{width:50px;height:50px}.glbar.four .btn{font-size:12px}}
+/* Short wide screens (a laptop browser, a small tablet on its side): the guest list's add bar is slimmer. The counts
+   above the names stay circles */
+@media (min-width:701px) and (max-height:760px){.page.glpage{padding-top:10px}.glbar{padding-top:7px;padding-bottom:7px}.glbar .search{padding-top:10px;padding-bottom:10px}.glbar .btn{width:50px;height:50px}.glbar.four .btn{font-size:12px}}
 /* Phones held upright: one block for everything 700px and under, last so it wins. A phone on its side reads the next
    block instead, however narrow it is, and the iPad reads neither. */
 @media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){
