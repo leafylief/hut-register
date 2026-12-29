@@ -859,4 +859,6 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .grid.narrow:not(.tcol){display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:4px 14px 8px}.grid.narrow:not(.tcol) .tile{flex:none;width:88px;height:117px;min-height:0;font-size:12px}
 .fpanel.noflyer>.dates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.fpanel.noflyer>.dates:has(>.optchip){grid-template-columns:repeat(4,minmax(0,1fr))}.fpanel.noflyer>.dates .optchip,.fpanel.noflyer>.dates .datechip{width:100%;height:auto;aspect-ratio:1;padding:3px}.fpanel.noflyer>.dates .optchip b{font-size:14px}.fpanel.noflyer>.dates .optchip small{font-size:10px;white-space:normal;max-width:58px;text-wrap:balance}.grid.narrow:not(.tcol) .tile *{font-size:11px;letter-spacing:-.2px}
 .calwrap{grid-template-columns:minmax(0,1fr)!important}.calm{min-width:0}.calg{gap:4px}.cald{min-width:0}.calc span,.calc small{display:none}.calc b{font-size:10.5px}
+/* Payouts: the name gets the room, the amount and pay circles a little smaller */
+.row.pay .n{min-width:0}.row.pay .n b{font-size:14px}.row.pay .n small{font-size:11px;letter-spacing:-.2px}.row.pay .pamt,.row.pay .toggle{width:52px;height:52px;min-width:0;font-size:11.5px;padding:2px}
 }

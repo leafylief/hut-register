@@ -2164,7 +2164,7 @@ async function loadCatalog() {
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   // The test register opens on the last show that happened, so there is always a finished night to work with.
-  if (TEST && !handPicked && S.catalog.past?.[0]) { S.eventId = S.catalog.past[0].id; practiceNight(S.eventId).catch(() => {}); }
+  if (TEST && !handPicked && S.catalog.past?.[0]) { S.eventId = S.catalog.past[0].id; practiceNight(S.eventId).then(loadGuests).then(() => render()).catch(() => {}); }
   render();
 }
 // After a run of check ins the list is read again to catch up. Redrawing the page then would land under a finger
