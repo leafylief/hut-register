@@ -873,112 +873,194 @@ function ticketTotals() {
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
 const payLabel = (v) => PAY[v] || (v ? v[0].toUpperCase() + v.slice(1) : 'Cash');
 // ---------- the highlighter behind a checked in name ----------
-// A flat, slightly slanted marker tip dragged along a line, worn at both ends. There are forty ready made strokes, picked by
-// who the person is, so someone keeps the same one through a refresh. A finger or a mouse dragged across a name draws its own.
-// A line is split into passes where it turns around. Every pass counts the same: over bare paper it inks, over ink it rubs
-// out and leaves thin lines behind (even odd fill over whole passes), so the last pass decides however often it goes back and forth.
-const inkRnd = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// The marker Lief approved on Dec 29, drawn on canvas. It works in its own units, 2 to a pixel for a 17 pixel name, 100 tall with the
+// middle of the name at 50 and the start of the name at 52, so a drawing lands in the same spot on every screen. Every pass flips
+// what is under it: bare paper takes ink, ink comes off and leaves its edges and thin upright lines. Slow or held spots leave darker lines.
+// All chance comes from the seed kept with the drawing, so the same points always give the same picture, here and on every other device.
+// Ink stops 30 to 46 short of either end of the canvas, never twice in the same spot, so a worn tip always has room and passes never line up into a wall.
+const IH = 100, IO = 52, IE = 30, inkEdge = (x, W) => x < IE + 17 || x > W - IE - 17;
 const inkHash = (s) => { let h = 7; for (const c of String(s)) h = (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
-const inkN = (v) => v.toFixed(1);
-const inkPoly = (p) => 'M' + p.map((c) => inkN(c[0]) + ' ' + inkN(c[1])).join('L') + 'Z';
-// A worn end, from its top to its bottom: the tip's height split into 8 to 12 uneven slats, each stopping at its own length.
-function inkFray(r, x, y, h, sl, dir, max) {
-  const n = 8 + Math.floor(r() * 5), cut = [-1], out = []; for (let i = 1; i < n; i++) cut.push(-1 + 2 * (i + (r() - 0.5) * 0.7) / n); cut.push(1);
-  let len = max * (0.3 + r() * 0.4);
-  for (let i = 0; i < n; i++) {
-    len = Math.max(0, Math.min(max, len + (r() - 0.5) * max * 0.95));
-    out.push([x + dir * len - sl * cut[i], y + h * cut[i] + 0.1], [x + dir * (len + (r() - 0.5) * 1.4) - sl * cut[i + 1], y + h * cut[i + 1]]);
+const inkRnd = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function inkCuts(r) { const n = 9 + Math.floor(r() * 5), c = [-1]; for (let i = 1; i < n; i++) c.push(-1 + 2 * (i + (r() - .5) * .7) / n); c.push(1); return c; }
+function inkTip(c, x, y, h, sl, dir, cut, lens, back) { c.beginPath(); c.moveTo(x - dir * back + sl, y - h); for (let i = 0; i < lens.length; i++) { c.lineTo(x + dir * lens[i] - sl * cut[i], y + h * cut[i] + .2); c.lineTo(x + dir * (lens[i] + ((i * 7) % 5 - 2) * .45) - sl * cut[i + 1], y + h * cut[i + 1]); } c.lineTo(x - dir * back - sl, y + h); c.closePath(); }
+// The look's own marker color, and the darker shade of it that slow spots leave.
+let inkWas = '', inkPal = null;
+function inkPalette() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--mk').trim() || '#4a83e0'; if (v === inkWas) return inkPal; inkWas = v;
+  const t = document.createElement('canvas').getContext('2d'); t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, b] = t.getImageData(0, 0, 1, 1).data;
+  const dark = r === 74 && g === 131 && b === 224 ? [33, 78, 172] : [r * .47, g * .6, b * .72].map((n) => Math.round(n + (Math.min(r, g, b) - n) * .08));
+  return inkPal = { id: v, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})` };
+}
+function Ink(W, H, ln, ex, seed, pal, buf) {
+  const { COL, rgba, deep } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const N = W * H, w = buf ? buf.w.subarray(0, N).fill(0) : new Uint8Array(N), on = buf ? buf.on.subarray(0, N).fill(0) : new Uint16Array(N), was = buf ? buf.was.subarray(0, N).fill(0) : new Uint8Array(N), HH = 15.6, SL = 3.2, lat = []; for (let i = 0; i < 4096; i++) lat.push(rnd());
+  const nz = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, U = u * u * (3 - 2 * u), V = v * v * (3 - 2 * v), L = (i, j) => lat[(i & 127) + (j & 31) * 128]; return (L(a, b) * (1 - U) + L(a + 1, b) * U) * (1 - V) + (L(a, b + 1) * (1 - U) + L(a + 1, b + 1) * U) * V; };
+  let raw = [], q = [], dir = 0, ext = 0, ey = 0, id = 0, sx = 0, js = [], inking = true, te = 0, be = 0, ew = .8, eo = 0, k = 0;
+  const worn = (max) => { const o = [], n = 8 + (rnd() * 5 | 0); let v = max * (.3 + rnd() * .4), r = 0; for (let i = 0; i < n; i++) { v = Math.max(0, Math.min(max, v + (rnd() - .5) * max * .95)); const e = i === n - 1 ? 40 : (i + 1 + (rnd() - .5) * .7) / n * 33, g = (rnd() - .5) * 2; for (; r < e; r++) o[r] = v + g * (r - e) / 6; } return o; };
+  function tip(x, yy, d) { const j = worn(inkEdge(x, W) ? 21 : 14); for (let r = 0; r < 32; r++) { const y = Math.round(yy - HH + r); if (y < 0 || y >= H) continue; const s0 = x + SL * (H / 2 - y) / HH; for (let c = -3; c <= j[r]; c++) { const X = Math.round(s0 + d * c); if (X >= 0 && X < W) w[y * W + X] = 1; } } }
+  const pass = (d, x) => { sx = x; js = worn(12); dir = d; id++; te = rnd() * 300; be = rnd() * 300; k = rnd() * 3 - 1.2; ew = .74 + rnd() * .14; eo = (rnd() - .5) * 4; };
+  const top = (x) => HH + (nz(x / 70 + te, 3) - .5) * .7 + k * .1, bot = (x) => HH + (nz(x / 60 + be, 12) - .5) * .7 - k * .1;
+  function box(c, a, b, m) { c.beginPath(); c.moveTo(a[0] + SL, a[1] - HH - m); c.lineTo(b[0] + SL, b[1] - HH - m); c.lineTo(b[0] - SL, b[1] + HH + m); c.lineTo(a[0] - SL, a[1] + HH + m); c.closePath(); }
+  function cut(c, a, b, m) { box(c, a, b, m); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; }
+  function up1(c, yt, yb) { if (rnd() < .06) return; const j = (rnd() - .5) * 1.6, l1 = SL + (rnd() - .5) * 1.5, l2 = SL + (rnd() - .5) * 1.5, a = .55 + rnd() * .5, b = .55 + rnd() * .5, f = rnd(), x1 = c[0] + j + l1, y1 = c[1] - yt, x2 = c[0] + j - l2, y2 = c[1] + yb, g = ln.createLinearGradient(x1, y1, x2, y2), k1 = .76 + rnd() * .24; g.addColorStop(0, rgba(f < .13 ? .12 : k1)); g.addColorStop(.35 + rnd() * .3, rgba(k1)); g.addColorStop(1, rgba(f > .87 ? .12 : k1 * .95)); ln.beginPath(); ln.moveTo(x1 - a, y1); ln.lineTo(x1 + a, y1); ln.lineTo(x2 + b, y2); ln.lineTo(x2 - b, y2); ln.closePath(); ln.fillStyle = g; ln.fill(); }
+  function rim(a, b) { for (const [e, o] of [[-1, te], [1, be]]) { const f = (x) => e < 0 ? -top(x) : bot(x), v = .25 + .75 * Math.min(1, Math.max(0, (nz(b[0] / 26 + o, 29) - .25) * 2.2)); ln.beginPath(); ln.moveTo(a[0] - e * SL, a[1] + f(a[0])); ln.lineTo(b[0] - e * SL, b[1] + f(b[0])); ln.lineWidth = 1.3; ln.strokeStyle = rgba(v); ln.stroke(); } }
+  function seg(a, b) {
+    if (Math.abs(b[0] - a[0]) < .01) return; const d = b[0] > a[0] ? 1 : -1;
+    if (!dir) { pass(d, a[0] - d * 20); ext = b[0]; ey = b[1]; } else if ((b[0] - ext) * dir > 0) { ext = b[0]; ey = b[1]; } else if ((ext - b[0]) * dir > 8) { tip(ext, ey, dir); pass(-dir, ext); ext = b[0]; ey = b[1]; }
+    const l = d > 0 ? a : b, r = d > 0 ? b : a; let all = 0, rub = 0;
+    for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - HH - 4)); y <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + HH + 4)); y++) { const sh = SL * (H / 2 - y) / HH, x0 = Math.max(0, Math.ceil(l[0] + sh)), x1 = Math.min(W, Math.ceil(r[0] + sh)); for (let x = x0; x < x1; x++) { const t = (x - sh - l[0]) / (r[0] - l[0]), yc = l[1] + (r[1] - l[1]) * t; if (y < yc - top(x) || y > yc + bot(x)) continue; const i = y * W + x; all++; if (on[i] === id) continue; on[i] = id; if (w[i] && (x - sh - sx) * dir < js[Math.max(0, Math.min(31, y - yc + HH | 0))]) continue; if (!w[i]) { w[i] = 1; continue; } rub++; if (y < yc + eo - HH * ew + (nz(x / 50 + te, 40) - .5) * 4 || y > yc + eo + HH * ew + (nz(x / 44 + be, 44) - .5) * 4) continue; w[i] = 0; was[i] = 1; } }
+    inking = rub < all * .12; cut(ln, a, b, 1); cut(ex, a, b, 4); if (inking) { box(ln, a, b, 0); ln.fillStyle = COL; ln.fill(); ln.lineWidth = .8; ln.strokeStyle = COL; ln.stroke(); return true; }
+    rim(a, b); const yt = top(b[0]), yb = bot(b[0]); up1(b, yt, yb); if (Math.abs(b[0] - a[0]) > 13) up1([a[0] + (b[0] - a[0]) * (.35 + rnd() * .3), (a[1] + b[1]) / 2], yt, yb); if (rnd() < .25) up1([b[0] - d * (3 + rnd() * 4), b[1]], yt, yb); return false;
   }
-  return out;
+  function pool(c, p, wd, o, f) { const l = SL + f * .9, h = HH + .4; c.beginPath(); c.moveTo(p[0] + l - wd, p[1] - h); c.lineTo(p[0] + l + wd * .8, p[1] - h); c.lineTo(p[0] - l + wd, p[1] + h); c.lineTo(p[0] - l - wd * .7, p[1] + h); c.closePath(); c.fillStyle = deep(o); c.fill(); }
+  function mark(c, i) { const r = raw[i], p = q[i] || r; if (r.h) { pool(c, p, 4 + r.h * 3.5, .24 + r.h * .12, -r.f); pool(c, p, 2.2 + r.h * 2.4, .36 + r.h * .2, r.f); pool(c, [p[0] - 1.5, p[1]], 1 + r.h, .35, -r.f); } else if (r.sl) { pool(c, p, 2 + r.sl * 2.6, .14 + r.sl * .12, -r.f); pool(c, p, .9 + r.sl * 1.2, .42 + r.sl * .33, r.f); } }
+  const avg = (i) => { let x = 0, y = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(raw.length - 1, i + 2); j++) { x += raw[j][0]; y += raw[j][1]; c++; } return [x / c, y / c]; };
+  const push = (z) => { const n = q.length, clean = seg(q[n - 1], z); q.push(z); if (clean) mark(ex, n - 1); };
+  // The faint film a rubbed out spot keeps.
+  const film = (i) => 8 + nz(i % W / 40, (i / W | 0) / 22) * 16;
+  return {
+    film, w, was, nz, down(p) { raw = [p.slice()]; raw[0].f = 0; q = [p]; dir = 0; },
+    // dt is how long the finger took from the last point, in milliseconds. A tap's own stroke has none, so it is never slow.
+    move(p, dt) { const l = raw[raw.length - 1], D = Math.hypot(p[0] - l[0], p[1] - l[1]); if (D < 5) return false; const v = D / Math.max(1, dt || 0); const r = p.slice(); r.f = rnd() * 2 - 1; if (dt !== undefined && v < .55 && rnd() < .62) r.sl = Math.min(1, (.55 - v) * 2.8) * (.55 + rnd() * .45); raw.push(r); while (q.length - 1 < raw.length - 3) push(avg(q.length)); return true; },
+    hold(h) { const r = raw[raw.length - 1]; return r.h = Math.max(r.h || 0, h); },
+    flush() { const e = raw[raw.length - 1]; while (q.length < raw.length) push(q.length === raw.length - 1 ? e : avg(q.length)); },
+    stop(d, shape, r) { const e = raw[raw.length - 1], k2 = e.h || 0, c = ex; c.save(); shape(c); c.clip(); for (const [o, b, al] of [[11, 8, .24], [6, 6, .26], [1, 4, .28]]) { const x = e[0] - d * (o + k2 * 3); c.beginPath(); c.moveTo(x + SL - d * b * r() * .6, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] - HH - 1); c.lineTo(x + d * 70, e[1] + HH + 1); c.lineTo(x - SL - d * b * r() * .6, e[1] + HH + 1); c.quadraticCurveTo(x - d * b * (.4 + r()), e[1], x + SL - d * b * r() * .6, e[1] - HH - 1); c.closePath(); c.fillStyle = deep(al + k2 * .08); c.fill(); } c.restore(); },
+    get inking() { return inking; }, pending(c) { if (inking) for (let i = Math.max(1, q.length - 1); i < raw.length; i++) mark(c, i); }, ends() { return [raw[0], q[q.length - 1], raw[raw.length - 1], q, raw]; },
+  };
 }
-// One pass, its points going left to right: the whole shape, the same shape in strips, and the thin lines a rubbed out pass leaves.
-function inkPass(p, h, sl, left, right) {
-  const a = p[0], b = p[p.length - 1], strips = [], lines = [];
-  for (let i = 1; i < p.length; i++) { const [u, v] = p[i - 1], [x, y] = p[i]; strips.push([[u + sl, v - h], [x + sl, y - h], [x - sl, y + h], [u - sl, v + h]]); if ((i * 7919) % 5 > 1) lines.push(`M${inkN(x + sl)} ${inkN(y - h)}L${inkN(x - sl)} ${inkN(y + h)}`); }
-  return { d: inkPoly([...p.map(([x, y]) => [x + sl, y - h]), ...inkFray(inkRnd(right[0]), b[0], b[1], h, sl, 1, right[1]), ...[...p].reverse().map(([x, y]) => [x - sl, y + h]), ...inkFray(inkRnd(left[0]), a[0], a[1], h, sl, -1, left[1]).reverse()]), strips, lines: lines.join('') };
-}
-// Ready made stroke k behind a name w wide, drawn as far as u (0 to 1) of the way across, from the left or, with back, from the right.
-function inkReady(k, w, u, back) {
-  const r = inkRnd(k * 131 + 7), h = 7 + r() * 1.8, sl = 0.5 + r() * 2.2, t = (r() - 0.5) * 5, bow = (r() - 0.5) * 2.4, x0 = -7 - r() * 4, x1 = w + 5 + r() * 4, y0 = (r() - 0.5) * 2, ma = 3 + r() * 4, mb = 6 + r() * 8;
-  const at = (x) => { const v = (x - x0) / (x1 - x0); return y0 + t * (v - 0.5) + bow * 4 * v * (1 - v); }, lo = back ? x1 - (x1 - x0) * u : x0, hi = back ? x1 : x0 + (x1 - x0) * u;
-  return [inkPass(Array.from({ length: 21 }, (_, i) => { const x = lo + (hi - lo) * i / 20; return [x, at(x)]; }), h, sl, [k * 17 + 3, ma], [k * 29 + 5, mb])];
-}
-// A line someone drew, f times as wide as it was drawn. It turns where it has gone back at least 8 pixels. The seed is picked when the finger goes down, so the tip keeps its shape as it moves.
-function inkOwn(q, seed, f = 1) {
-  const runs = []; let from = 0, far = 0, dir = 0;
-  for (let i = 1; i < q.length; i++) {
-    const go = q[i][0] - q[far][0];
-    if (!dir) { if (Math.abs(q[i][0] - q[0][0]) > 2) { dir = Math.sign(q[i][0] - q[0][0]); far = i; } } else if (go * dir >= 0) far = i; else if (go * dir < -8) { runs.push([from, far, dir]); from = far; far = i; dir = -dir; }
+// One name's drawing in the making: A holds the flat ink, B the lines, E the dark spots and C the tip that still moves.
+function inkHand(W, seed, pal, [A, B, E, C], buf) {
+  const m = Ink(W, IH, B, E, seed, pal, buf), im = A.createImageData(W, IH), px = new Uint32Array(im.data.buffer), [r, g, b] = pal.rgb, base = (b << 16 | g << 8 | r) >>> 0;
+  let n = -1, s1 = 0, cs = [], ct = [], sl0 = [], sq = 0, dist = 0;
+  const paint = () => { const { w, was } = m; for (let i = 0; i < px.length; i++) px[i] = w[i] ? base + 4278190080 : was[i] ? base + (m.film(i) | 0) * 16777216 : 0; A.putImageData(im, 0, 0); };
+  const dirs = () => { const [a, , e, , raw] = m.ends(), f = raw[Math.min(raw.length - 1, 3)], z = raw[Math.max(0, raw.length - 3)]; return [f[0] >= a[0] ? 1 : -1, e[0] >= z[0] ? 1 : -1]; };
+  const now0 = () => ct.slice(1).map((_, i) => .6 + m.nz(i * .83 + sq, dist / 34 + sq) * 5.2);
+  function draw(c, lens, live) {
+    const [a, b, e, q, raw] = m.ends(); if (raw.length < 2) return; const [d0, d1] = dirs(), grow = Math.min(1, dist / 60); inkTip(c, a[0], a[1], 15.6, 3.2, -d0, cs, sl0.map((v) => v * grow), 4); c.fillStyle = pal.COL; c.fill();
+    if (live) { c.beginPath(); c.moveTo(b[0] + 3.2, b[1] - 15.6); c.lineTo(e[0] + 3.2, e[1] - 15.6); c.lineTo(e[0] - 3.2, e[1] + 15.6); c.lineTo(b[0] - 3.2, b[1] + 15.6); c.closePath(); if (m.inking || q.length < 4) { c.fillStyle = pal.COL; c.fill(); } c.lineWidth = 1.3; c.strokeStyle = pal.COL; c.stroke(); }
+    inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, lens, 4); c.fillStyle = pal.COL; c.fill(); if (live) m.pending(c);
   }
-  runs.push([from, q.length - 1, dir || 1]);
-  return runs.map(([a, b, d], n) => {
-    let edge = q[a][0]; const p = q.slice(a, b + 1).map(([x, y]) => { edge = d > 0 ? Math.max(edge, x) : Math.min(edge, x); return [edge * f, y]; });
-    const start = [seed + n * 2, n ? 4 : 5], stop = [seed + 999 + n * 2, n < runs.length - 1 ? 4 : 12];
-    return d > 0 ? inkPass(p, 7.8, 1.6, start, stop) : inkPass(p.reverse(), 7.8, 1.6, stop, start);
-  });
+  return {
+    m, paint, get dist() { return dist; }, set dist(v) { dist = v; },
+    down(p) { n++; s1 = (seed * 977 + n * 104729 + 1) % 1e9; const R = inkRnd(s1); cs = inkCuts(R); ct = inkCuts(R); sq = R() * 90; dist = 0; let v = 4; sl0 = cs.slice(1).map(() => v = Math.max(0, Math.min(10, v + (R() - .5) * 9))); m.down(p); },
+    live() { C.clearRect(0, 0, W, IH); draw(C, now0(), true); paint(); },
+    // The line is over: the end wears in, by how fast it was going. Gives back a function that draws the end that far in (0 to 1); at 1 it is part of the drawing.
+    done(spd) {
+      m.flush(); if (m.ends()[4].length < 2) return () => {}; const from = now0(), R = inkRnd((seed * 1373 + n * 7919 + 7) % 1e9), edge = inkEdge(m.ends()[2][0], W), own = m.inking ? 4 + Math.min(19, spd * 13) : 3 + Math.min(8, spd * 6), reach = edge ? Math.min(20, own + 9) : own; let v = reach * (.3 + R() * .4); const to = from.map((x) => { v = Math.max(0, Math.min(reach, v + (R() - .5) * reach * 1.1)); return x * .6 + v; }), rate = to.map(() => .6 + R() * .7), sr = R() * 1e6 | 0, d1 = dirs()[1];
+      return (u) => { C.clearRect(0, 0, W, IH); if (u < 1) return draw(C, from.map((x, i) => { const k = Math.min(1, u / rate[i] * 1.1); return x + (to[i] - x) * (1 - (1 - k) * (1 - k)); }), false); draw(B, to, false); const e = m.ends()[2]; m.stop(d1, (c) => inkTip(c, e[0], e[1], 15.6, 3.2, d1, ct, to, m.inking ? 26 : 4), inkRnd(sr)); };
+    },
+  };
 }
-// Rubbing out never takes the whole line: these uneven streaks (about a third of it) keep their ink, so it always reads as in.
-function inkKeeps(k) { const rows = [0, 1, 2, 3, 4].map((n) => { const r = inkRnd(k * 7 + n * 101 + 11), cut = []; let x = -14 - r() * 14; while (x < 900) cut.push([x, x += 7 + r() * 17]), x += 12 + r() * 24; return cut; }); return (v, n) => { for (const [a, b] of rows[n]) if (v < b) return v >= a; return false; }; }
-function inkDraw(passes, k) {
-  if (passes.length < 2) return passes.length ? `<path d="${passes[0].d}"/>` : '';
-  const keep = inkKeeps(k); let kept = '';
-  for (const p of passes) for (const [a, b, c, d] of p.strips) for (let n = 0; n < 5; n++) if (keep((a[0] + c[0]) / 2, n)) { const at = (u, v, t) => [u[0] + (v[0] - u[0]) * t / 5, u[1] + (v[1] - u[1]) * t / 5]; kept += inkPoly([at(a, d, n), at(b, c, n), at(b, c, n + 1), at(a, d, n + 1)]); }
-  return `<path fill-rule="evenodd" d="${passes.map((p) => p.d).join('')}"/><path d="${kept}"/><path class="hat" d="${passes.map((p) => p.lines).join('')}"/>`;
+// Kept with the check in as lines with | between them. tW,seed,w is the stroke a tap draws across a name w wide; nW,seed,speed,length;x,y;dx,dy,ms;dx,dy,ms,held... is
+// one somebody drew. W is how wide the drawing can be. Lines saved before this marker (r, and width,seed;x,y...) still load.
+const inkW = (w) => Math.max(160, Math.min(900, Math.round(w)));
+const inkTapPts = (seed, w, W) => { const R = inkRnd(seed * 31 + 5), rev = R() < .5, l = IO - 8, e = Math.min(W - IE - 3, l + w + 28), x0 = rev ? e : l, x1 = rev ? l : e, y0 = 48 + R() * 5, dy = (R() - .5) * 9, bow = (R() - .5) * 5, N = Math.max(16, Math.round((w + 28) / 14)); return Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return [Math.round(x0 + (x1 - x0) * u), Math.round(y0 + dy * (u - .5) + bow * 4 * u * (1 - u))]; }); };
+function inkRead(str, k, nw) {
+  const tap = { seed: k % 1e6, w: nw, W: inkW(nw + 200), pts: inkTapPts(k % 1e6, nw, inkW(nw + 200)), spd: .8 };
+  const out = String(str || '').split('|').map((one) => {
+    if (one === 'r') return tap; const p = one.replace(/^[tn]/, '').split(';').map((c) => c.split(',').map(Number));
+    if (one[0] === 't') { const [W, seed, w] = p[0]; return { W, seed, w, pts: inkTapPts(seed, w, W), spd: .8 }; }
+    if (one[0] === 'n') { const [W, seed, spd, dist] = p[0]; let [x, y] = p[1]; return { W, seed, spd: spd / 100, dist, pts: [[x, y], ...p.slice(2).map(([dx, dy, dt, h]) => [x += dx, y += dy, dt, h && h / 20])] }; }
+    if (!/^\d+,\d+(;-?\d+,-?\d+)+$/.test(one)) return null; const W = inkW(p[0][0] / 5 + 200), pts = p.slice(1).map(([x, y]) => [Math.max(IE, Math.min(W - IE, Math.round(x / 5 + IO))), Math.max(17, Math.min(83, Math.round(y / 5 + 50)))]); return pts.length > 1 ? { W, seed: p[0][1], pts, spd: .8 } : null;
+  }).filter(Boolean);
+  return out.length ? out : [tap];
 }
-// Kept as "width of the name,seed;x,y;x,y...", several with | between them (r is the ready made one), in tenths of a pixel from the start and middle of the name, so it lands in the same spot on every screen.
-const inkRead = (s) => String(s || '').split('|').map((one) => { if (one === 'r') return { ready: 1 }; if (!/^\d{1,5},\d{1,6}(;-?\d{1,5},-?\d{1,4})+$/.test(one)) return null; const [[w, seed], ...q] = one.split(';').map((p) => p.split(',').map(Number)); return q.length > 1 ? { w: w / 10 || 1, seed, q: q.map(([x, y]) => [x / 10, y / 10]) } : null; }).filter(Boolean);
-// A very long drawing gets its points thinned, turns kept, until it is short enough to store. No line is ever dropped.
-const inkCap = (s) => { while (s.length > 4000) { const t = s.split('|').map((one) => { const p = one.split(';'); if (p.length < 6) return one; const x = p.map((c) => +c.split(',')[0]); return p.filter((c, i) => i < 2 || i > p.length - 2 || i % 2 || (x[i] - x[i - 1]) * (x[i + 1] - x[i]) <= 0).join(';'); }).join('|'); if (t.length > s.length * 0.95) return t; s = t; } return s; };
-const inkAdd = (x, s) => [...(inkOf(x) || (x.checked_in_at ? 'r' : '')).split('|').filter(Boolean), ...s.split('|').filter((o) => o !== 'r')].join('|');
-// The path the tip took: a point every 3 pixels, smoothed a touch, then every other one, in tenths of a pixel. Fast turns keep their full reach.
-function inkPath(raw) {
-  const s = [raw[0]]; let [px, py] = raw[0];
-  for (const [x, y] of raw) for (let d = Math.hypot(x - px, y - py); d >= 3; d = Math.hypot(x - px, y - py)) { px += (x - px) * 3 / d; py += (y - py) * 3 / d; s.push([px, py]); }
-  s.push(raw[raw.length - 1]);
-  return s.map((v, i) => { const a = s.slice(Math.max(0, i - 1), i + 2); return [0, 1].map((n) => Math.round(a.reduce((t, u) => t + u[n], 0) / a.length * 10) / 10); }).filter((v, i) => i % 2 === 0 || i === s.length - 1);
+function inkPlay(hand, one) { const [a, ...r] = one.pts; hand.down(a.slice(0, 2)); let D = 0, l = a; for (const p of r) { D += Math.hypot(p[0] - l[0], p[1] - l[1]); l = p; if (hand.m.move([p[0], p[1]], p[2]) && p[3]) hand.m.hold(p[3]); } hand.dist = one.dist ?? Math.round(D); hand.done(one.spd)(1); }
+const inkCanvas = (W) => { const c = document.createElement('canvas'); c.width = W; c.height = IH; return c.getContext('2d'); };
+let inkDesk = null; // one set of canvases and buffers that every finished drawing is made on
+function inkFlat(strokes, pal) {
+  const W = strokes[0].W; inkDesk ||= { c: [0, 1, 2, 3].map(() => inkCanvas(900)), buf: { w: new Uint8Array(9e4), on: new Uint16Array(9e4), was: new Uint8Array(9e4) } };
+  for (const c of inkDesk.c) c.clearRect(0, 0, 900, IH); const hand = inkHand(W, strokes[0].seed, pal, inkDesk.c, inkDesk.buf); strokes.forEach((s) => inkPlay(hand, s)); hand.paint(); return inkPress(inkDesk.c, strokes, W);
 }
-// Drawn lines are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
+// The layers pressed into one small canvas, cut to the drawing.
+function inkPress(cs, strokes, W) {
+  const xs = strokes.flatMap((s) => s.pts.map((p) => p[0])), x0 = Math.max(0, Math.min(...xs) - 34), x1 = Math.min(W, Math.max(...xs) + 34), c = inkCanvas(Math.max(1, x1 - x0)); for (const l of cs.slice(0, 3)) c.drawImage(l.canvas, -x0, 0); c.canvas.className = 'ink'; c.canvas.x0 = x0; c.canvas.setAttribute('aria-hidden', 'true'); return c.canvas;
+}
+// Drawings are remembered on this tablet too, so one shows again here even if it couldn't be saved with the check in.
 let INK = {}; try { INK = JSON.parse(localStorage.getItem(PK('ink')) || '{}'); } catch {}
 const inkKeep = (id, s) => { if (!s && !INK[id]) return; delete INK[id]; if (s) INK[id] = s; for (let most = 400; most > 10; most /= 2) { const k = Object.keys(INK); for (const x of k.slice(0, Math.max(0, k.length - most))) delete INK[x]; try { localStorage.setItem(PK('ink'), JSON.stringify(INK)); return; } catch {} } };
 const inkOf = (x) => ('stroke' in x ? x.stroke : INK[x.id]) || '';
-const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 40}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>`;
-const inkSet = (m, html) => { m.querySelector('.ink:not(.pen)')?.remove(); if (html) m.insertAdjacentHTML('afterbegin', `<svg class="ink" aria-hidden="true">${html}</svg>`); };
-const inkLines = (own, k, w) => (own.length ? own : [{ ready: 1 }]).flatMap((o) => (o.ready ? inkReady(k, w, 1) : inkOwn(o.q, o.seed, w / o.w)));
-// The strokes go in after the page is drawn, because they are cut to the width of each name: all the widths are read first, then all the strokes are written.
+const swipe = (nm, x) => `<span class="mk" data-k="${inkHash(x.id || nm) % 1e6}" data-ink="${x.checked_in_at ? esc(inkOf(x)) : ''}"><span class="mt">${esc(nm)}</span></span>`;
+// Where a drawing sits: sized by the name's own letters.
+const inkZ = (t) => (parseFloat(getComputedStyle(t).fontSize) || 17) / 17;
+const inkSit = (c, z) => { c.style.cssText = `left:${(c.x0 - IO) / 2 * z}px;margin-top:${-25 * z}px;width:${c.width / 2 * z}px;height:${50 * z}px`; };
+const inkDone = new Map(); // finished drawings by name and line, newest last, so a redraw of the page puts them straight back
+function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z); m.prepend(c); } }
+const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (inkDone.size > 160) { const [k, o] = inkDone.entries().next().value; if (!o.isConnected) { inkDone.delete(k); o.width = 0; } else { inkDone.delete(k); inkDone.set(k, o); } } };
+const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
+function inkShow(m, w) {
+  const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
+  let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z);
+}
+// Only names on the screen, or about to be, are drawn: a list of hundreds costs no more than the ones in view.
+let inkQ = new Set(), inkGo = 0, inkEyes = null;
+const inkSlice = () => { inkGo = 0; const t0 = performance.now(); for (const m of inkQ) { inkQ.delete(m); if (m.isConnected && m.inkSeen && m.closest('.isin')) { const w = m.lastElementChild.offsetWidth; if (w) inkShow(m, w); } if (performance.now() - t0 > 7) break; } if (inkQ.size) inkGo = requestAnimationFrame(inkSlice); };
+const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice); };
+function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
+// After the page is drawn, or its marks have changed: drawings already made go straight back in, the rest follow as they come into view.
 function inkFit(root = document, again) {
-  const all = [...root.querySelectorAll('.isin .mk')].filter((m) => again || m.dataset.was !== m.dataset.k + m.dataset.ink), w = all.map((m) => m.lastElementChild.offsetWidth);
-  all.forEach((m, i) => { if (!w[i]) return; m.dataset.was = m.dataset.k + m.dataset.ink; inkSet(m, inkDraw(inkLines(inkRead(m.dataset.ink), +m.dataset.k, w[i]), +m.dataset.k)); });
+  if (root === document) inkWatch(root); const pal = inkPalette().id;
+  for (const m of root.querySelectorAll('.mk')) {
+    if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
+    if (again) delete m.dataset.was; const c = !again && !inkOld(m.dataset.ink) && inkDone.get(m.dataset.k + '|' + pal + '||' + m.dataset.ink);
+    if (c?.width && !m.querySelector('.ink:not(.pen)')) inkShow(m, 1); else if (root !== document && m.inkSeen || m.inkSeen && again) inkWant(m);
+  }
 }
 addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
-// One name was just checked in or out here. A tap sees the ready made stroke run across from one side or the other, worn tip first.
+const inkSeed = () => Math.floor(Math.random() * 1e6);
+// The stroke a tap draws, from one side or the other.
+const inkTap = (el) => { const m = el.querySelector('.mk'), t = m?.lastElementChild; if (!t?.offsetWidth) return ''; const z = inkZ(t), b = el.getBoundingClientRect(), n = t.getBoundingClientRect(); return `t${inkW((b.right - n.left) / z * 2 + IO)},${inkSeed()},${Math.round(t.offsetWidth / z * 2)}`; };
+const inkStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The layers a line is drawn on while it is being made.
+function inkLayers(m, W, z) { const box = document.createElement('span'); box.className = 'ink pen'; box.setAttribute('aria-hidden', 'true'); const cs = [0, 1, 2, 3].map(() => inkCanvas(W)); for (const c of cs) { c.canvas.x0 = 0; inkSit(c.canvas, z); box.append(c.canvas); } m.querySelectorAll('.pen').forEach((p) => p.remove()); m.lastElementChild.before(box); return { box, cs }; }
+// The end of a line wears in over a moment, then the finished drawing takes its place.
+function inkSettle(m, L, strokes, W, z, end, key) {
+  const run = m.inkRun = (m.inkRun || 0) + 1, t0 = performance.now(); const over = () => { end(1); inkStore(key, inkPress(L.cs, strokes, W)); L.box.remove(); if (m.inkRun !== run || !m.isConnected) return; m.classList.remove('live'); if (m.closest('.isin')) { m.dataset.was = key; inkSet(m, inkDone.get(key), z); } };
+  if (inkStill()) return over(); const step = (now) => { if (!m.isConnected || m.inkRun !== run) return over(); const u = Math.max(0, (now - t0) / 150); if (u >= 1) return over(); end(u); requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+// One name was just checked in or out here. A tap sees its stroke run across from one side or the other.
 function inkPut(el, x) {
   const on = !!x.checked_in_at, was = el.classList.contains('isin'), m = el.querySelector('.mk'); el.classList.toggle('isin', on); el.setAttribute('aria-pressed', on); if (!m) return;
-  const s = on ? inkOf(x) : ''; m.dataset.ink = s; const run = m.inkRun = (m.inkRun || 0) + 1;
-  if (!on) { delete m.dataset.was; return inkSet(m, ''); }
-  if (was || s || matchMedia('(prefers-reduced-motion: reduce)').matches) return inkFit(el);
-  const w = m.lastElementChild.offsetWidth, k = +m.dataset.k, back = Math.random() < 0.5, t0 = performance.now(); m.dataset.was = m.dataset.k;
-  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(0.03, (now - t0) / 230)); inkSet(m, inkDraw(inkReady(k, w, 1 - (1 - u) * (1 - u), back), k)); if (u < 1) requestAnimationFrame(step); };
+  const s = on ? inkOf(x) : '', same = m.dataset.ink === s; m.dataset.ink = s; if (same && on && m.classList.contains('live')) return;
+  const run = m.inkRun = (m.inkRun || 0) + 1; m.classList.remove('live'); m.querySelectorAll('.pen').forEach((p) => p.remove()); m.inkSeen = true;
+  if (!on) { delete m.dataset.was; return inkSet(m); }
+  if (was || !/^t[\d,]+$/.test(s) || inkStill()) return inkShow(m, m.lastElementChild.offsetWidth);
+  const z = inkZ(m.lastElementChild), pal = inkPalette(), one = inkRead(s)[0], L = inkLayers(m, one.W, z), hand = inkHand(one.W, one.seed, pal, L.cs), pts = one.pts, t0 = performance.now(); let i = 1, D = 0; m.classList.add('live'); hand.down(pts[0]);
+  const step = (now) => { if (m.inkRun !== run || !m.isConnected) return; const u = Math.min(1, Math.max(.02, (now - t0) / 230)), v = 1 - (1 - u) * (1 - u); for (; i < pts.length && i <= Math.ceil(v * (pts.length - 1)); i++) { D += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); hand.m.move(pts[i]); } hand.dist = Math.round(D); hand.live(); if (u < 1) requestAnimationFrame(step); else inkSettle(m, L, [one], one.W, z, hand.done(one.spd), m.dataset.k + '|' + pal.id + '||' + s); };
   requestAnimationFrame(step);
 }
 // While someone is drawing nothing redraws the page under them; a redraw that came up waits for the line to end.
 let penOn = false, penLate = false;
-// Follows one finger or the mouse once it turns out to be drawing. The line stays on the button it started on, so the +1 circles are never marked.
+// Follows one finger or the mouse once it turns out to be drawing, over whatever is already on the name.
 function inkPen(el, x, y) {
-  const m = el.querySelector('.mk'), n = m.lastElementChild.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, seed = Math.floor(Math.random() * 9e4), k = +m.dataset.k, raw = []; let last = x, went = 0, tall = 0, frame = 0, q = [];
-  const add = (px, py) => { went += Math.abs(px - last); last = px; tall = Math.max(tall, Math.abs(py - y)); const p = [Math.max(b.left + 4, Math.min(b.right - 8, px)) - n.left, Math.max(-12, Math.min(12, py - mid))], l = raw[raw.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1) raw.push(p); };
-  const under = el.classList.contains('isin') ? inkLines(inkRead(m.dataset.ink), k, n.width) : [];
-  m.lastElementChild.insertAdjacentHTML('beforebegin', '<svg class="ink pen" aria-hidden="true"></svg>'); const line = m.querySelector('.pen');
-  const paint = () => { frame = 0; q = inkPath(raw); if (q.length > 1) line.innerHTML = inkDraw([...under, ...inkOwn(q, seed)], k); };
-  add(x, y); m.classList.add('live'); penOn = true;
+  const m = el.querySelector('.mk'), t = m.lastElementChild, n = t.getBoundingClientRect(), b = el.getBoundingClientRect(), mid = n.top + n.height / 2, z = inkZ(t), nw = Math.round(n.width / z * 2), pal = inkPalette(), inn = el.classList.contains('isin');
+  let old = inn ? m.dataset.ink : ''; if (inn && inkOld(old)) old = (old || 'r').split('|').map((o) => o === 'r' ? `t${inkW((b.right - n.left) / z * 2 + IO)},${+m.dataset.k % 1e6},${nw}` : o).join('|'); while (old.length > 5000 && old.includes('|')) old = old.slice(old.indexOf('|') + 1);
+  const under = old ? inkRead(old, +m.dataset.k, nw) : [], W = under[0]?.W || inkW((b.right - n.left) / z * 2 + IO), seed = under[0]?.seed ?? inkSeed();
+  m.inkRun = (m.inkRun || 0) + 1; const L = inkLayers(m, W, z), hand = inkHand(W, seed, pal, L.cs); under.forEach((s) => inkPlay(hand, s));
+  // Where the ink has to stop at each end, and at the top and bottom of the row: a little different on every pass, and never a straight line.
+  const R = inkRnd(seed * 17 + under.length * 991 + 3), T = Math.max(17, 50 - (mid - b.top + 5) / z * 2 + 17), F = Math.min(83, 50 + (b.bottom - mid + 5) / z * 2 - 17); let lim, far = 0, way = 0;
+  const roll = () => { lim = { l: IE + R() * 16, r: W - IE - R() * 16, h: 2 + R() * 4, f: R() * 6.3, c: 13 + R() * 20 }; }; roll();
+  const at = (px, py) => {
+    const u = (px - n.left) / z * 2 + IO, v = (py - mid) / z * 2 + 50; if (way && (far - u) * way > 16) { way = -way; far = u; roll(); } else if (!way) { if (far && Math.abs(u - far) > 8) way = Math.sign(u - far); else far ||= u; } else if ((u - far) * way > 0) far = u;
+    const X = Math.max(lim.l, Math.min(lim.r, u)), wob = lim.h * (1 + Math.sin(X / lim.c + lim.f)) / 1.4; return [Math.round(X), Math.round(Math.max(T + wob, Math.min(F - wob, v)))];
+  };
+  let lx = x, went = 0, tall = 0, frame = 0, spd = 0, dist = 0, a = at(x, y), last = a, prev = [a, performance.now()], when = prev[1]; const pts = [a];
+  const paint = () => { frame = 0; hand.dist = dist; hand.live(); }, ask = () => { frame ||= requestAnimationFrame(paint); };
+  hand.down(a.slice()); m.classList.add('live'); penOn = true;
+  const held = setInterval(() => { const d = performance.now() - when; if (d > 140 && d < 900 && pts.length > 1) { spd = 0; const h = Math.round(Math.min(1, d / 700) * 20); pts[pts.length - 1][3] = hand.m.hold(h / 20) * 20; ask(); } }, 60);
   return {
-    to(px, py) { add(px, py); if (!frame) frame = requestAnimationFrame(paint); },
-    // Gives back the line to keep, 'tap' when the finger only wobbled, or nothing when it was not a line (keep is false when the page took the finger away, and then only a plainly sideways line counts).
-    // A line that misses the name goes with the ready made stroke, so the name is always marked.
+    to(px, py) {
+      went += Math.abs(px - lx); lx = px; tall = Math.max(tall, Math.abs(py - y)); const v = at(px, py), now = performance.now(), D = Math.hypot(v[0] - prev[0][0], v[1] - prev[0][1]); if (!D) return; dist += D; if (now > prev[1]) { spd = spd * .6 + D / (now - prev[1]) * .4; prev = [v, now]; }
+      const dt = Math.max(1, Math.min(999, Math.round(now - when))); if (pts.length < 700 && hand.m.move(v, dt)) { when = now; pts.push([v[0], v[1], dt]); last = v; } ask();
+    },
+    // Gives back everything on the name now, 'tap' when the finger only wobbled, or nothing when it was not a line (keep is false when the page took the finger away, and then only a plainly sideways line counts).
     end(keep) {
-      cancelAnimationFrame(frame); q = inkPath(raw); m.classList.remove('live'); line.remove(); penOn = false; if (penLate) { penLate = false; setTimeout(render, 0); }
-      const xs = q.map((p) => p[0]), a = Math.min(...xs), c = Math.max(...xs);
-      if (tall > went * (keep ? 1.5 : 0.6) || (!keep && went < 40)) return ''; if (went < 20) return tall < 14 ? 'tap' : '';
-      return inkCap((Math.min(c, n.width) - Math.max(a, 0) < Math.min(30, n.width * 0.4) ? 'r|' : '') + [Math.round(n.width * 10) + ',' + seed, ...q.map(([u, v]) => Math.round(u * 10) + ',' + Math.round(v * 10))].join(';'));
+      clearInterval(held); cancelAnimationFrame(frame); penOn = false; if (penLate) { penLate = false; setTimeout(render, 0); }
+      const off = (r) => { L.box.remove(); m.classList.remove('live'); return r; };
+      if (tall > went * (keep ? 1.5 : .6) || (!keep && went < 40)) return off(''); if (went < 20 || pts.length < 2) return off(tall < 14 ? 'tap' : '');
+      spd = Math.min(9, Math.round(spd * 100) / 100); dist = hand.dist = Math.round(dist); const one = { W, seed, spd, dist, pts }; let [ax, ay] = a;
+      const s = (old ? old + '|' : '') + `n${W},${seed},${Math.round(spd * 100)},${dist};${ax},${ay}` + pts.slice(1).map(([px, py, dt, h]) => { const o = `;${px - ax},${py - ay},${dt}${h ? ',' + Math.round(h) : ''}`; ax = px; ay = py; return o; }).join('');
+      m.dataset.ink = s; hand.paint(); const end = hand.done(spd); hand.paint(); inkSettle(m, L, [...under, one], W, z, end, m.dataset.k + '|' + pal.id + '||' + s); return s;
     },
   };
 }
@@ -1196,7 +1278,7 @@ function wire() {
     // A mouse draws from the first few pixels. A finger has to set off more sideways than up or down, because up and down scrolls the list (the browser takes those over and cancels).
     el.onpointermove = (e) => { if (!e.isPrimary) return; const dx = e.clientX - x, dy = e.clientY - y;
       if (!pen && may && draw.ok(el) && (e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 3 : Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * (Math.abs(dx) > 9 ? 0.8 : 1.2))) { down = may = false; clearTimeout(timer); pen = inkPen(el, x, y); try { el.setPointerCapture(e.pointerId); } catch {} }
-      if (pen) { lastTouch = Date.now(); const all = e.getCoalescedEvents?.() || []; for (const c of [...all, e]) pen.to(c.clientX, c.clientY); return; }
+      if (pen) { lastTouch = Date.now(); pen.to(e.clientX, e.clientY); return; }
       if (down && Math.hypot(dx, dy) > 14) { down = false; clearTimeout(timer); } };
     el.onpointercancel = (e) => { down = may = false; clearTimeout(timer); lift(false, e); };
     // A finger starts out held by the words inside the row. When the row takes it over, the words losing it is not the line ending.
@@ -1233,10 +1315,10 @@ function wire() {
   const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { if (j?.error) { toast(j.error, true); loadGuests(true); } }, (e) => { toast(e.message, true); loadGuests(true); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
-  const mark = (x, s) => { s = inkCap(s); x.stroke = s; inkKeep(x.id, s); };
+  const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
   // Another line over someone who is already in only adds to the drawing. It is sent along only where the server keeps lines,
   // after anything still on its way for that name, and the list isn't loaded again until it has landed.
-  const over = (x, s, paint, path, body, again) => { mark(x, inkAdd(x, s)); paint(x); if (!S.inkSync) return;
+  const over = (x, s, paint, path, body, again) => { mark(x, s); paint(x); if (!S.inkSync) return;
     const send = () => api(path, { ...body, stroke: x.stroke }); quickN++; quickGen++; clearTimeout(quickT);
     quickQ[x.id] = (quickQ[x.id] || Promise.resolve()).then(send, send).catch(() => {}).then(() => { if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200); }); };
   const guestIn = (g, s) => {
@@ -1247,15 +1329,16 @@ function wire() {
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
     if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${first(g.name)} is out`);
-    guestIn(g, '');
+    guestIn(g, inkTap(b));
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
   // Draw a line across a name to check them in with it, or to add to the line of someone who is in.
   { ok: (b) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g; }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
+    const s = out ? '' : inkTap(b);
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
   { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${first(x.name)} is in`); } });
   const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
-  const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at;
+  const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at; if (out) s = ''; else s ||= inkTap(b);
     quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
   fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }, ciLoad); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
@@ -2230,7 +2313,9 @@ document.addEventListener('pointermove', (e) => { if (delFrom && Math.hypot(e.cl
 document.addEventListener('contextmenu', (e) => { if (e.target instanceof Element && e.target.closest('.glcols .hrow')) e.preventDefault(); });
 document.addEventListener('click', (e) => { if (holdSkip) { holdSkip = false; e.stopPropagation(); e.preventDefault(); } else if (S.delMode && e.target instanceof Element && e.target.closest('.delmode .hrow')) { e.stopPropagation(); tap(); delOff(); } }, true);
 document.addEventListener('pointerdown', (e) => {
-  if (!(S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],[data-gask],.delmode .hrow,#tipsBtn'))) return;
+  // A press anywhere outside the list being deleted from ends its delete mode, and does nothing else.
+  const away = S.delMode && e.target instanceof Element && !e.target.closest('.delmode'); if (away) { clearTimeout(delIdle); S.delMode = null; holdSkip = true; }
+  if (!(away || S.delAsk || S.payDel || S.tipsOpen) || (e.target instanceof Element && e.target.closest('[data-gdel],[data-pdel],[data-gask],.delmode .hrow,#tipsBtn'))) return;
   // The redraw waits for the finger to lift, so the press can't land on whatever is drawn in its place.
   e.stopPropagation(); e.preventDefault(); S.delAsk = null; S.payDel = null; if (S.tipsOpen) S.tipsOpen = false; delSwallow = Date.now() + 800; swallowDraw = setTimeout(render, 800);
 }, true);
