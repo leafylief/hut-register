@@ -47,6 +47,8 @@ function toast(msg, bad = false) {
 }
 
 // Who is in or out: the same little message, over the bar below the lists so no name is ever under it, and taps go through it.
+// First names only. A ticket someone bought for a friend is kept as "Buyer +1", and a sale with no name keeps its label.
+const first = (n) => { n = String(n || 'Walk up').trim(); if (/^(door sale|walk up)$/i.test(n)) return n; const f = n.split(/\s+/)[0], p = n.match(/\s(\+\d+)$/); return p ? `${f}'s ${p[1]}` : f; };
 function inOut(msg) {
   toast(msg); const t = document.querySelector('.toast'), bar = document.querySelector('.glbar')?.getBoundingClientRect(); t.classList.add('said');
   if (bar?.height) t.style.bottom = Math.max(4, innerHeight - bar.bottom + (bar.height - t.offsetHeight) / 2) + 'px';
@@ -1204,27 +1206,27 @@ function wire() {
   const over = (x, s, paint, path, body) => { mark(x, inkAdd(x, s)); paint(x); if (S.inkSync) api(path, { ...body, stroke: x.stroke }).catch(() => {}); };
   const guestIn = (g, s) => {
     if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
-    quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${g.name} is in`);
+    quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, () => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }), `${first(g.name)} is in`);
   };
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
   fast('[data-gin],[data-gundo]', (b) => {
     const g = G(b.dataset.gin || b.dataset.gundo); if (!g) return;
-    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${g.name} is out`);
+    if (g.checked_in_at) return quick(g, paintG, () => { g.checked_in_at = null; mark(g, ''); }, () => api('door/guestin', { guest_id: g.id, undo: true }), `${first(g.name)} is out`);
     guestIn(g, '');
   }, (b) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) setPlus(g, (g.plus || 0) + 1); },
   // Draw a line across a name to check them in with it. Lief's swipe to the left stays the one that brings up delete.
   { ok: (b, dx) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g && (dx > 0 || !canBook()); }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `${x.name || 'Walk up'} is ${out ? 'out' : 'in'}`); }, null,
-  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${x.name || 'Walk up'} is in`); } });
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, ''); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id }), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
+  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, () => api('door/checkin', { booking_id: x.id, stroke: s }), `${first(x.name)} is in`); } });
   const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
   const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at;
-    quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${x.name || 'Walk up'} is ${out ? 'out' : 'in'}`, ciLoad); };
+    quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, () => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
   fast('[data-cib]', (b) => cib(b, ''), null, { ok: () => true, done: (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (x?.checked_in_at) over(x, s, (y) => inkPut(b, y), 'door/checkin', { booking_id: x.id }); else cib(b, s); } });
   // A +1 circle flips only itself. What is saved is how many are lit.
   fast('[data-gplus]', (b) => { const g = G(b.dataset.gplus); if (!g) return; const lit = new Set(plusLit(g)), i = +b.dataset.pi;
     if (lit.has(i)) lit.delete(i); else lit.add(i);
-    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }), `${g.name}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
+    const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, () => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
   (b) => { const g = G(b.dataset.gplus); if (g) setPlus(g, (g.plus || 0) - 1); });
   // check in
   const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
