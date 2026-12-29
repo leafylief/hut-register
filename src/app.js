@@ -141,7 +141,7 @@ const tabOn = (k) => !EXTRA.some(([x]) => x === k) || (S.extraTabs || []).includ
 const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes'], ['checkin', 'Check in'], ['snacks', 'Snacks'], ['merch', 'Merch']];
 
 // ---------- render ----------
-let simOk;
+let simOk = TEST || undefined; // the test register always has its pretend reader, never the QR code
 async function readBattery() {
   if (!NATIVE || !S.reader || S.reader.sim) return;
   try { const { reader } = await StripeTerminal.getConnectedReader(); if (S.reader && reader?.batteryLevel > 0 && reader.batteryLevel !== S.reader.battery) { S.reader.battery = reader.batteryLevel; if (S.tab === 'gear' && !document.querySelector('.veil') && Date.now() - lastTouch > 700) render(); } } catch {}
@@ -1506,7 +1506,7 @@ async function payScreen() {
   const drinkLines = S.cart.filter((l) => (S.catalog?.items || []).find((i) => i.product_id === l.product_id)?.category === 'drinks');
   const pctBase = drinkLines.length ? drinkLines.reduce((n, l) => n + l.unit * l.qty + (l.taxable ? Math.round((l.unit * l.qty * bp) / 1e6) : 0), 0) : base;
   let tipKey = '';
-  let tip = 0, mode = S.tipMode === 'pct' ? 'pct' : 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0, busy = false;
+  let tip = 0, mode = S.tipMode === 'pct' ? 'pct' : 'usd', order = null, status = '', canTap = false, gone = false, failed = false, armed = false, run = 0, busy = false, yay = 0;
   const el = document.createElement('div'); el.className = 'custscreen paysc';
   const cancelOrder = async () => {
     if (NATIVE && S.reader && order) await StripeTerminal.cancelCollectPaymentMethod().catch(() => {});
@@ -1528,9 +1528,9 @@ async function payScreen() {
         <div class="ctipline"><button data-tnone class="${tip ? '' : 'on'}">No tip</button>${amounts.map((a) => `<button data-tq="${a.c}" data-tk="${a.k}" class="${mode === 'pct' ? 'two' : ''}${tipKey === a.k ? ' on' : ''}">${a.l}${mode === 'pct' ? `<small>${money(a.c)}</small>` : ''}</button>`).join('')}${fill}</div>
         <button id="confirmPay">Confirm</button>
         <div class="csmalls">${back}<button class="csmall" data-ck>Type card</button></div>`
-      : `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
+      : `${NATIVE ? `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>` : ''}${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
-        ${!NATIVE && simOk ? `<button class="btn main simtap" id="simTap" ${canTap ? '' : 'disabled'}>Tap card</button>` : ''}
+        ${!NATIVE && simOk ? `<button class="fakerd${yay ? ' yay' : ''}" id="simTap" ${canTap ? '' : 'disabled'}><i><u></u><u></u><u></u><u></u></i><b>${yay ? 'yay!' : money(total)}</b><span>${yay ? 'charged ' + money(yay) : canTap ? 'tap your pretend card' : 'one sec'}</span></button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
         ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
         <div class="csmalls">${back}<button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
@@ -1577,7 +1577,10 @@ async function payScreen() {
   const st = (m) => { status = m; const x = el.querySelector('#st'); if (x) x.textContent = m; };
   const finish = async () => {
     for (let i = 0; i < 15; i++) {
-      try { await api('complete', { order_id: order.order_id }); const t = order.total_cents; order = null; el.remove(); return done(t, 'card'); }
+      try { await api('complete', { order_id: order.order_id }); const t = order.total_cents; order = null;
+        // The pretend reader celebrates for a moment before the thank you screen.
+        if (!NATIVE) { yay = t; status = 'pretend money, nobody was harmed'; draw(); await new Promise((ok) => setTimeout(ok, 2200)); }
+        el.remove(); return done(t, 'card'); }
       catch (e) {
         if (e.status !== 409) throw e;
         // The card was read but turned down: say so right away instead of waiting.
@@ -1602,7 +1605,7 @@ async function payScreen() {
       if (order.done) { order = null; el.remove(); return done(0, 'card'); }
       // Closed or sent back to the tip row while the order was being made: drop it before the reader wakes.
       if (gone || mine !== run) return cancelOrder();
-      if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap the card or phone on the reader'); }
+      if (!NATIVE) { await api('sim/start', { order_id: order.order_id, device: simDev }); canTap = true; draw(); return st('Tap the reader'); }
       st('Tap the card or phone on the reader');
       await StripeTerminal.collectPaymentMethod({ paymentIntent: order.client_secret });
       // The card is read. From here until Stripe answers, back and change tip do nothing, so a charge can't be orphaned.

@@ -825,6 +825,13 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .slidelbl{margin:0 0 8px;font-size:20px;font-weight:600;color:var(--tx);text-transform:lowercase}.sliderow{display:flex;align-items:flex-start;gap:14px}.slidecol{flex:1;min-width:0}.sliderow .fcust{flex:none}.sliderow #famtCustom{margin:0;width:42px;height:42px;font-size:20px}.sliderow #famtCustom small{font-size:10px}.sliderow .fcust>span{font-size:11px}.slidebox .slideends span{font-size:17px;font-weight:400;color:var(--tx)}
 .nudgeveil{position:fixed;left:var(--x);top:var(--y);width:var(--w);height:var(--h);border-radius:44px;box-shadow:0 0 0 200vmax rgba(0,0,0,.62);z-index:89;pointer-events:none}
 #webRefresh.on{background:#6fa8ff;color:#0b1430;border-color:#6fa8ff;transition:none}
+/* The pretend card reader on the test register: tap it and it says yay */
+.fakerd{width:240px;height:240px;border-radius:50%;border:6px solid #1f49b6;outline:6px solid #c9a0ff;outline-offset:5px;background:var(--panel);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:22px auto 18px;padding:16px;box-sizing:border-box;font:inherit}
+.fakerd b{font-size:42px;font-weight:600;color:var(--tx);line-height:1}.fakerd span{font-size:15px;color:var(--muted);max-width:150px;text-align:center}
+.fakerd i{display:flex;gap:9px;margin-bottom:6px}.fakerd u{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.fakerd:not(:disabled) u:first-child,.fakerd.yay u{background:#5fd3a6}.fakerd:not(:disabled):not(.yay){animation:rdpulse 1.6s ease-in-out infinite}
+.fakerd.yay{border-color:#5fd3a6;outline-color:#8fe3bb;animation:rdyay .5s ease-out}.fakerd.yay b{color:#5fd3a6;font-size:52px}.fakerd.yay span{font-size:18px;color:var(--ink)}
+@keyframes rdpulse{50%{outline-offset:12px}}@keyframes rdyay{0%{transform:scale(.8)}60%{transform:scale(1.1)}}
 /* Phones: one block for everything 760px and under, last so it wins. The iPad never reads it. */
 @media (max-width:760px){
 .top{gap:10px}.top .tipsbtn{margin-left:0!important}
