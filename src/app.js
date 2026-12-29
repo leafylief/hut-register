@@ -858,7 +858,7 @@ function wireSales() {
   if (box) box.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return; tap();
     if (b.dataset.sqoff) { const id = b.dataset.sqoff; if (S.refundAsk !== id) { S.refundAsk = id; box.innerHTML = saleRows(); return; } b.disabled = true; S.refundAsk = null; try { await api('square/unmanual', { order_id: id }); } catch (err) { toast(err.message, true); } await loadSales(); await loadGuests(true).catch(() => {}); const sh = S.eventId, m = await api('money/' + sh).catch(() => null); if (m && S.eventId === sh && S.tab === 'money') { S.money = m; render(); } return; }
-    if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); }
+    if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); box.querySelector('.refrow:has(.refq)')?.scrollIntoView?.({ block: 'nearest' }); }
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
       // A PIN again before any money goes back: the person's own, or the master.
