@@ -685,6 +685,7 @@ html .page.money .payouts .toggle.paybtn.open{color:var(--on)}
 /* Pay drawer: the picked method looks like its neighbors, marked by its ring and text color instead of a fill */
 .paydrawer .pdhow .pchip.on{background:transparent;color:var(--tx);border:2px solid var(--green)}
 /* Paid in, with a blank to fill in: as tall as the circles beside it, and only as wide as the word needs */
+.paydrawer{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}.paydrawer .pdhow,.paydrawer .pdacts{display:contents}.row.pay .pamt .lng{font-size:9.5px;letter-spacing:-.3px}
 .paydrawer .pdhow .pblank{width:auto;max-width:100%;border-radius:35px;padding:0 16px;gap:6px;cursor:text;box-sizing:border-box;white-space:nowrap}.paydrawer .pblank span{opacity:1}
 /* The amount on a payout row is a plain tappable number */
 .row.pay .pamt{background:none;border:1px solid var(--line);border-radius:50%;width:58px;height:58px;padding:0;margin-right:10px;flex:none;color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.row.pay .pamt.unset{font-size:20px;color:var(--tx)}
@@ -981,3 +982,7 @@ button.tsl.sqline{width:100%;cursor:pointer;position:relative}button.tsl.sqline:
 .pinsay .btn{width:auto!important;min-width:0;height:auto;min-height:44px;padding:10px 24px!important;display:inline-grid;place-items:center;text-align:center;border-radius:0}
 @media (max-height:760px) and (orientation:portrait){.sheet:has(>.pinsay)>img{height:44px!important}.sheet:has(>.pinsay)>h2{display:none}}
 @media (max-height:600px) and (orientation:portrait){.sheet:has(>.pinsay)>img,.sheet:has(>.keys~.pcirc)>img{display:none}.sheet:has(>.pinsay)>.pinsay~p,.sheet>.keys~.pcirc~p{display:none}}
+/* A payout that has been paid: the same highlighter over the name as someone who is in, and the row itself stays plain */
+.row.pay .n b,.row.pay .n{overflow:visible}.row.pay.paid{background:none;padding-left:2px;padding-right:2px}html.dark .row.pay .isin .mk{color:#fff}.row.pay .n small{position:relative;z-index:1}
+/* The review bar: the highlighter over the count, in the look's darker ink so it shows on the bar */
+.mini-cart .mk{padding:0 2px;margin-right:4px}html .mini-cart .isin .mk{color:#fff}

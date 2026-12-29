@@ -626,13 +626,16 @@ function addClassDate(pid) {
 }
 function color(s) { const c = ['#1f5f4f', '#8f5371', '#2d6f8f', '#7a5a2f', '#4a5d8f', '#6d3f5c', '#2f7d62', '#9a4a3a']; let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return c[h % c.length]; }
 
+// The count on the review bar is highlighted with a stroke of its own: a new one when the bar shows up or its count changes.
+let barInk = null;
+const barMark = (n) => (barInk?.n === n ? barInk : barInk = { n, k: 'b' + inkSeed() }).k;
 const VIEWS = {
   buy() { return VIEWS.sell(); },
   drinks() { return VIEWS.sell(); },
   cin() { return `<div class="reg">${checkinStage()}</div>`; },
   cal() { return calView(); },
   sell() {
-    const t = cartTotals();
+    const t = cartTotals(); if (!S.cart.length || S.cartOpen) barInk = null;
     const items = itemsFor(S.cat);
     return `<div class="reg"><div class="left">
       ${S.tab === 'buy' || S.tab === 'drinks' ? '' : `<div class="cats">${CATS.filter(([k]) => !catOff(k)).filter(([k]) => k === 'tickets' || k === 'drinks' || k === 'snacks' || k === 'classes' || k === 'checkin' || (S.catalog?.items || []).some((i) => i.category === k)).map(([k, l]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
@@ -647,7 +650,7 @@ const VIEWS = {
             <div class="tot">${t.off ? `<div><span>${esc([t.intro ? `Free class${t.intro === 1 ? '' : 'es'} (first 3)` : '', S.discount?.name].filter(Boolean).join(' + '))}</span><span>−${money(t.off)}</span></div>` : ''}<div><span>GRT</span><span>${money(t.tax)}</span></div><div class="big"><span>Total</span><span>${money(t.total)}</span></div></div>
         <div class="pay"><button class="btn o redclear" id="clear" ${S.cart.length ? '' : 'disabled'}>Clear</button><button class="btn o${S.cart.length ? '' : ' dim'}" id="cash" ${S.cart.length || nudgeOk() ? '' : 'disabled'}>Cash${S.cart.length ? `<small style="display:block;font-size:12px;opacity:.75">${money(t.off ? Math.floor(t.sub / 100) * 100 : t.sub)}</small>` : ''}</button><button class="btn main${S.cart.length || qrMode() ? '' : ' dim'}" id="charge" ${qrMode() || S.cart.length || nudgeOk() ? '' : 'disabled'}>${qrMode() ? 'QR' : S.cart.length ? 'Charge ' + money(t.total) : 'Charge'}</button></div>
       </aside></div>
-      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart">${t.count} item${t.count === 1 ? '' : 's'} · Review ${money(t.total)}</button>` : ''}`;
+      ${S.cart.length && !S.cartOpen ? `<button class="btn main mini-cart" id="openCart"><span class="isin">${swipe(`${t.count} item${t.count === 1 ? '' : 's'}`, { id: barMark(t.count), checked_in_at: 1, stroke: '' })}</span> · Review ${money(t.total)}</button>` : ''}`;
   },
 
   list() {
@@ -726,7 +729,7 @@ const VIEWS = {
       </div>
       ${ticketTotals()}</div><div class="mcol"><div class="card payouts${shut('payouts')}"><h2 data-fold="payouts">Payouts${sum1(m.owed + m.paid ? money(m.owed + m.paid) + ' total · ' + money(m.owed) + ' to pay' : 0)}</h2>
         ${payRows(m)}
-        ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : money(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
+        ${djsToPay(m).length > 1 ? `<div class="row pay"><div class="n"><b>All artists</b></div><button class="pamt${allAmt(m) == null ? ' unset' : ''}" id="setDjs">${allPct(m) != null ? `${+allPct(m)}%` : allAmt(m) == null ? '$' : inCirc(allAmt(m))}</button><button class="toggle paybtn${S.payOpen === 'all' ? ' open' : ''}" id="payDjs">Pay</button></div>${S.payOpen === 'all' ? payDrawer() : ''}` : ''}
         <button class="row pay addrow" id="addPay"><div class="n"><b>New person</b></div><span class="pamt unset">+</span></button></div>${salesCard()}</div></div></div>`;
   },
 
@@ -870,12 +873,22 @@ const txSum = () => { if (!S.sales) return ''; const r = S.sales.filter((x) => x
 // A payout change shows on the row at once and saves behind it. Saves go out one at a time in the order they were
 // tapped, and the list from the server is taken once the last one is back. A row still being added has no id yet,
 // so it can't be tapped until then.
+// A name that has just been marked paid gets its stroke drawn across, like someone checked in. It is only a mark: the shape comes
+// from the name and the moment it was paid, so it is the same everywhere until it's unpaid.
+const payMark = (p) => p.name + p.paid_at;
+let payHold = 0; // the server's list waits for a stroke that is still running
+function payDraw(p) {
+  const k = inkHash(payMark(p)) % 1e6, m = document.querySelector(`.row.pay.paid .mk[data-k="${k}"]`), el = m?.closest('.n'), t = m?.lastElementChild; if (!t?.offsetWidth) return;
+  const nw = Math.round(t.offsetWidth / inkZ(t) * 2), s = `t${inkW(nw + 200)},${k},${nw}`, pal = inkPalette().id;
+  inkLast[k + '|' + pal + '|'] = k + '|' + pal + '||' + s; el.classList.remove('isin'); inkPut(el, { checked_in_at: 1, stroke: s }); el.removeAttribute('aria-pressed'); payHold = performance.now() + 450;
+}
+const payWait = (j) => new Promise((r) => setTimeout(() => r(j), Math.max(0, payHold - performance.now())));
 let payQ = Promise.resolve(), payN = 0, payWas = null; // payWas: the list as it stood before the saves still on their way
 function paySave(path, body, paint) {
-  if (!payN) payWas = structuredClone(S.money); const show = S.eventId; paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
-  m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); payN++;
+  if (!payN) payWas = structuredClone(S.money); const show = S.eventId, had = new Set(S.money.payouts.filter((p) => p.paid_at).map(payMark)); paint(); const m = S.money, un = m.payouts.filter((p) => !p.paid_at), sum = (l) => l.reduce((a, p) => a + (p.amount_cents || 0), 0);
+  m.owed = sum(un); m.paid = sum(m.payouts) - m.owed; render(); m.payouts.filter((p) => p.paid_at && !had.has(payMark(p))).forEach(payDraw); payN++;
   const back = (j) => { if (--payN || !j || S.eventId !== show) return; S.money = j; if (S.tab === 'money') render(); };
-  payQ = payQ.then(() => api(path, body)).then(back, (e) => { toast(e instanceof TypeError ? 'No connection, so that was not saved' : e.message, true); return api('money/' + show).then(back, () => back(payWas)); });
+  payQ = payQ.then(() => api(path, body)).then(payWait).then(back, (e) => { toast(e instanceof TypeError ? 'No connection, so that was not saved' : e.message, true); return api('money/' + show).then(back, () => back(payWas)); });
 }
 // Changes every artist still to pay on screen right away (line up artists not on the list yet join it), while the
 // change saves behind it.
@@ -909,7 +922,9 @@ const unsetAmt = (p) => !p.amount_cents && !p.amount_set && (!p.paid_at || !['ca
 // A percentage split is worth its percent of the show's ticket money (the server's figure, or the guest list's).
 const splitWorth = (pc) => Math.round((S.money?.split_base ?? ticketCents()) * pc / 100);
 // What a payout's $ circle reads: a split still to pay shows its percent; anything else its dollars.
-const amtLabel = (p) => (p.pct != null && !p.paid_at && p.method !== 'square' ? `${+p.pct}%` : money(p.amount_cents));
+// A thousand dollars or more gets its comma, drops empty cents and goes a size down when it's long, so it fits the circle.
+const inCirc = (c) => { if (Math.abs(c) < 100000) return money(c); const t = '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 }); return t.length > 7 ? `<span class="lng">${t}</span>` : t; };
+const amtLabel = (p) => (p.pct != null && !p.paid_at && p.method !== 'square' ? `${+p.pct}%` : inCirc(p.amount_cents));
 // The payout list in one steady order: artists in line up order, then the door, then every other role, with a
 // person keeping their place whether or not they have an amount or have been paid yet.
 function payRows(m) {
@@ -920,7 +935,7 @@ function payRows(m) {
   const payBtns = (p) => `<button class="pamt${unsetAmt(p) ? ' unset' : ''}" data-pamt="${p.id}">${unsetAmt(p) ? '$' : amtLabel(p)}</button>
           ${p.paid_at ? `<button class="toggle on${S.unpayAsk === p.id ? ' ask' : ''}" data-punpay="${p.id}">${S.unpayAsk === p.id ? 'Unpay?' : 'Paid'}</button>` : p.method === 'square' ? `<button class="toggle sqtodo" data-psq="${p.id}">Outvoice</button>` : `<button class="toggle paybtn${S.payOpen === 'p:' + p.id ? ' open' : ''}" data-pp="${p.id}">Pay</button>`}`;
   const rows = [
-    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n"><b>${esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
+    ...m.payouts.map((p) => ({ r: rank(p.role), k: at(p.name, 1e6 + (p.sort || 0)), h: `<div class="row pay ${p.paid_at ? 'paid' : ''}" data-pdk="${p.id}"><div class="n${p.paid_at ? ' isin' : ''}"><b>${p.paid_at ? swipe(p.name, { id: payMark(p), checked_in_at: 1, stroke: '' }) : esc(p.name)}</b><small>${esc(roleName(p.role || ''))}${!p.paid_at && p.method === 'square' ? ' · outvoice to make' : ''}${p.paid_at ? ` · ${esc(paidIn(p.method))} ${esc(when(p.paid_at, { hour: 'numeric', minute: '2-digit' }))}` : ''}</small></div>
           ${S.payDel === p.id ? del(p.id) : payBtns(p)}</div>${S.payOpen === 'p:' + p.id ? payDrawer() : ''}` })),
     // A role nobody is on yet (open) shows as the role; tapping its name picks who.
     ...m.suggest.map((x, i) => ({ r: rank(x.role), k: at(x.name, -1), h: `<div class="row pay"${x.open ? '' : ` data-pdk="s:${i}"`}><div class="n"${x.open ? ` data-vopen="${i}"` : ''}><b>${esc(roleName(x.open ? x.role : x.name))}</b><small>${x.open ? 'unassigned' : esc(roleName(x.role))}</small></div>${S.payDel === 's:' + i ? del('s:' + i) : `<button class="pamt unset" data-vamt="${i}" aria-label="Set the amount">$</button><button class="toggle paybtn" data-pv="${i}">Pay</button>`}</div>` })),
@@ -956,12 +971,15 @@ const inkRnd = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(
 function inkCuts(r) { const n = 9 + Math.floor(r() * 5), c = [-1]; for (let i = 1; i < n; i++) c.push(-1 + 2 * (i + (r() - .5) * .7) / n); c.push(1); return c; }
 function inkTip(c, x, y, h, sl, dir, cut, lens, back) { c.beginPath(); c.moveTo(x - dir * back + sl, y - h); for (let i = 0; i < lens.length; i++) { c.lineTo(x + dir * lens[i] - sl * cut[i], y + h * cut[i] + .2); c.lineTo(x + dir * (lens[i] + ((i * 7) % 5 - 2) * .45) - sl * cut[i + 1], y + h * cut[i + 1]); } c.lineTo(x - dir * back - sl, y + h); c.closePath(); }
 // The look's own marker color, and the darker shade of it that slow spots leave.
-let inkWas = '', inkPal = null;
-function inkPalette() {
+let inkWas = '', inkPal = null, inkBar = null;
+function inkPalette(m) {
+  if (m?.closest('.mini-cart')) { inkPalette(); return inkBar; }
   const v = getComputedStyle(document.documentElement).getPropertyValue('--mk').trim() || '#4a83e0'; if (v === inkWas) return inkPal; inkWas = v;
   const t = document.createElement('canvas').getContext('2d'); t.fillStyle = v; t.fillRect(0, 0, 1, 1); const [r, g, b] = t.getImageData(0, 0, 1, 1).data;
   const dark = r === 74 && g === 131 && b === 224 ? [33, 78, 172] : [r * .47, g * .6, b * .72].map((n) => Math.round(n + (Math.min(r, g, b) - n) * .08));
-  return inkPal = { id: v, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})`, coat: (k) => `rgb(${[r, g, b].map((n) => Math.round(n * (n / 255) ** k))})` };
+  const pal = (id, [r, g, b], dark) => ({ id, rgb: [r, g, b], COL: `rgb(${r},${g},${b})`, rgba: (o) => `rgba(${r},${g},${b},${o.toFixed(2)})`, deep: (o) => `rgba(${dark},${o.toFixed(2)})`, coat: (k) => `rgb(${[r, g, b].map((n) => Math.round(n * (n / 255) ** k))})` });
+  inkBar = pal(v + ' bar', dark, dark.map((n) => Math.round(n * .5)));
+  return inkPal = pal(v, [r, g, b], dark);
 }
 function Ink(W, H, ln, ex, seed, pal, buf) {
   const { COL, rgba, deep, coat } = pal; let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
@@ -1078,10 +1096,11 @@ const inkSit = (c, z) => { c.style.cssText = `left:${(c.x0 - IO) / 2 * z}px;marg
 const inkDone = new Map(); // finished drawings by name and line, newest last, so a redraw of the page puts them straight back
 function inkSet(m, c, z) { m.querySelector('.ink:not(.pen)')?.remove(); if (c) { inkSit(c, z); m.prepend(c); } }
 const inkStore = (key, c) => { inkDone.delete(key); inkDone.set(key, c); if (inkDone.size > 160) { const [k, o] = inkDone.entries().next().value; if (!o.isConnected) { inkDone.delete(k); o.width = 0; } else { inkDone.delete(k); inkDone.set(k, o); } } };
+const inkLast = {}; // the last drawing of a mark that takes its shape from the name's width, so a redraw of the page finds it again
 const inkOld = (s) => !s || /(^|\|)r(\||$)/.test(s); // needs the width of the name to be drawn
 function inkShow(m, w) {
-  const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
-  let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z);
+  const t = m.lastElementChild, z = inkZ(t), pal = inkPalette(m), nw = Math.round(w / z * 2), key = m.dataset.k + '|' + pal.id + '|' + (inkOld(m.dataset.ink) ? nw : '') + '|' + m.dataset.ink; if (m.dataset.was === key && m.querySelector('.ink:not(.pen)')) return;
+  let c = inkDone.get(key); if (!c || !c.width) c = inkFlat(inkRead(m.dataset.ink, +m.dataset.k, nw), pal); inkStore(key, c); m.dataset.was = key; inkSet(m, c, z); if (inkOld(m.dataset.ink)) inkLast[m.dataset.k + '|' + pal.id + '|' + m.dataset.ink] = key;
 }
 // Only names on the screen, or about to be, are drawn: a list of hundreds costs no more than the ones in view.
 let inkQ = new Set(), inkGo = 0, inkEyes = null;
@@ -1090,11 +1109,11 @@ const inkWant = (m) => { inkQ.add(m); inkGo ||= requestAnimationFrame(inkSlice);
 function inkWatch(root) { const top = root?.querySelector?.('.glpage,.page,.reg') || null; inkEyes?.disconnect(); inkEyes = new IntersectionObserver((es) => { for (const e of es) { const m = e.target; m.inkSeen = e.isIntersecting; if (e.isIntersecting) { if (m.closest('.isin')) inkWant(m); } else if (!m.classList.contains('live')) { m.querySelector('.ink:not(.pen)')?.remove(); delete m.dataset.was; } } }, { root: top?.scrollHeight > top?.clientHeight ? top : null, rootMargin: '300px 0px' }); }
 // After the page is drawn, or its marks have changed: drawings already made go straight back in, the rest follow as they come into view.
 function inkFit(root = document, again) {
-  if (root === document) inkWatch(root); const pal = inkPalette().id;
+  if (root === document) inkWatch(root);
   for (const m of root.querySelectorAll('.mk')) {
-    if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
-    if (again) delete m.dataset.was; const c = !again && !inkOld(m.dataset.ink) && inkDone.get(m.dataset.k + '|' + pal + '||' + m.dataset.ink);
-    if (c?.width && !m.querySelector('.ink:not(.pen)')) inkShow(m, 1); else if (root !== document && m.inkSeen || m.inkSeen && again) inkWant(m);
+    const pal = inkPalette(m).id, own = m.closest('.cart,.mini-cart'); if (own) m.inkSeen = true; else if (root === document) inkEyes.observe(m); if (!m.closest('.isin')) { if (m.dataset.was) { delete m.dataset.was; inkSet(m); } continue; }
+    if (again) delete m.dataset.was; const old = inkOld(m.dataset.ink), key = old ? inkLast[m.dataset.k + '|' + pal + '|' + m.dataset.ink] : m.dataset.k + '|' + pal + '||' + m.dataset.ink, c = !again && inkDone.get(key);
+    if (c?.width && !m.querySelector('.ink:not(.pen)')) { if (old) { m.dataset.was = key; inkSet(m, c, inkZ(m.lastElementChild)); } else inkShow(m, 1); } else if (m.inkSeen && (root !== document || again || own)) inkWant(m);
   }
 }
 addEventListener('resize', () => inkFit(document, true)); document.fonts?.ready.then(() => inkFit(document, true));
@@ -1224,7 +1243,7 @@ function wire() {
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((el) => (el.onclick = (e) => { tap(); fn(el, e); }));
   wireCart();
   on('#listAgain', () => askAgain());
-  on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; S.cartOpen = false; S.salesOpen = false; render(); loadTab(true); });
+  on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; barInk = null; S.cartOpen = false; S.salesOpen = false; render(); loadTab(true); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
   on('#qrGo', () => scanQR());
@@ -1312,7 +1331,7 @@ function wire() {
   on('[data-pp]', (b) => { if (b.dataset.pp) tog('p:' + b.dataset.pp); });
   on('[data-pv]', (b) => document.querySelector(`[data-vamt="${b.dataset.pv}"]`)?.click());
   // A Square payout waits on the Square Bill Pay list; tap it once it's paid there.
-  on('[data-psq]', (b) => paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = new Date().toISOString(); }));
+  on('[data-psq]', (b) => { const at = new Date().toISOString(); paySave('payout/' + b.dataset.psq, { paid: true, method: 'square', by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === b.dataset.psq); if (p) p.paid_at = at; }); });
   on('[data-phow]', (b) => { S.payHow = b.dataset.phow; document.querySelectorAll('[data-phow]').forEach((x) => x.classList.toggle('on', x === b)); const go = document.querySelector('.paydrawer [data-pgo]'); if (go) go.textContent = S.payHow === 'square' ? 'Outvoice' : 'Pay'; const o = document.querySelector('.pother'); if (o) { o.value = ''; o.parentElement.classList.remove('on'); } });
   // Paid in, with a blank to type anything into: tapping it lights it up right away and it grows with what's typed.
   // Left empty it stays picked, and Pay asks for the word instead of marking it paid in cash.
@@ -1329,15 +1348,15 @@ function wire() {
     if (S.payOpen === 'all') {
       // An outvoice with no amount would go out as $0.00, so it needs its amount first. Cash or other can be $0.
       if (S.payHow === 'square' && S.money.payouts.concat(S.money.suggest).some((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents)) { const u = S.money.payouts.concat(S.money.suggest).find((p) => /^(dj|artist)/i.test(p.role || '') && !p.paid_at && !p.amount_cents); return nudge(document.querySelector(`[data-pamt="${u?.id}"]`), 'Set the amount first'); }
-      const how = S.payHow || 'cash'; S.payOpen = null;
-      paySave('payout/' + S.eventId + '/djs', { pay: true, method: how, by: myName() }, () => artistsNow((p) => { p.method = how; if (how !== 'square') p.paid_at = new Date().toISOString(); }));
+      const how = S.payHow || 'cash', at = new Date().toISOString(); S.payOpen = null;
+      paySave('payout/' + S.eventId + '/djs', { pay: true, method: how, by: myName(), at }, () => artistsNow((p) => { p.method = how; if (how !== 'square') p.paid_at = at; }));
       return;
     }
     const pid = S.payOpen.split(':')[1];
     // An outvoice with no amount would go out as $0.00, so it needs its amount first.
     if (S.payHow === 'square' && !(S.money.payouts.find((p) => p.id === pid) || {}).amount_cents) return nudge(document.querySelector(`[data-pamt="${pid}"]`), 'Set the amount first');
-    const how = S.payHow || 'cash'; S.payOpen = null;
-    paySave('payout/' + pid, { paid: true, method: how, by: myName() }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = new Date().toISOString(); });
+    const how = S.payHow || 'cash', at = new Date().toISOString(); S.payOpen = null;
+    paySave('payout/' + pid, { paid: true, method: how, by: myName(), at }, () => { const p = S.money.payouts.find((x) => x.id === pid); if (!p) return; p.method = how; if (how !== 'square') p.paid_at = at; });
   });
   // Paid is easy to tap by accident: the first tap only asks (the button reads "unpay?" for a few seconds), the second undoes it.
   on('[data-punpay]', async (b) => {
@@ -2662,8 +2681,16 @@ async function askAgain(quiet) {
   try { await loadCatalog(); loadTab(); if (!S.info) api('info').then((j) => { S.info = S.info || j; }).catch(() => {}); } catch (e) { S.noList = e.message; if (!locked) render(); } finally { askBusy = false; }
 }
 setInterval(() => { if (S.noList && !S.catalog && document.visibilityState === 'visible') askAgain(true); }, 15000);
+// The moment a show starts its ticket goes from the online price to the door price, so the prices are read again right then:
+// as soon as no sale is being worked on, and not five minutes later.
+let turnAt = 0, turning = false;
+setInterval(async () => {
+  if (!turnAt || Date.now() < turnAt || turning || locked || !S.token || (S.cart.length && !untouched()) || document.querySelector('.veil,.paysc') || Date.now() - lastTouch < 1000) return;
+  turning = true; try { await loadCatalog(); } catch {} turning = false;
+}, 2000);
 async function loadCatalog() {
   S.catalog = await Promise.race([api('catalog'), new Promise((_, no) => setTimeout(() => no(new Error(noAnswer())), 20000))]); S.noList = '';
+  turnAt = Math.min(...(S.catalog.events || []).map((e) => Date.parse(e.starts_at)).filter((t) => t > Date.now())) + 2000; // the next show to start (never, when there's none)
   // The price at the door changes when the show starts: the ticket waiting in an untouched sale changes with it.
   if (untouched() && !S.catalog.items.some((i) => i.product_id === S.cart[0].product_id)) { S.cart = []; S.oneIn = false; S.flyerFor = null; }
   // Past shows ride along so a past night can be picked to look back at its list, line up and cash.
