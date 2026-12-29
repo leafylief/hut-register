@@ -912,3 +912,5 @@ html.dark{--mk:#3f8558}html.t-blue{--mk:#4a83e0}html.t-purple{--mk:#7f57d6}html.
 .fpanel:has(>.flycol):not(.pastp){column-gap:18px;padding-right:10px}
 }
 @media (min-width:1000px) and (max-width:1250px) and (min-height:600px) and (max-aspect-ratio:17/10) and (orientation:landscape){.stage>.grid.narrow.tcol{width:150px}.fpanel:has(>.flycol):not(.pastp){grid-template-columns:fit-content(42%) minmax(0,1fr)}}
+/* A long line stops at the edge of its own name button, so it never runs under the +1 circles */
+.glrow .gname,.row.tapin{clip-path:inset(-6px 0 -6px -16px)}
