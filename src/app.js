@@ -2175,7 +2175,8 @@ document.addEventListener('click', (e) => {
   let ch = false;
   if (S.payOpen && !t.closest('.paydrawer,[data-pv],[data-pp],#payDjs')) { S.payOpen = null; ch = true; }
   if (S.unpayAsk && !t.closest('[data-punpay]')) { S.unpayAsk = null; ch = true; }
-  if (S.refundAsk && !t.closest('#saleRes')) { S.refundAsk = null; ch = true; }
+  // The refund button has already been swapped for the question by now, so go by where the tap landed, not by what is still on the page.
+  if (S.refundAsk && !e.composedPath().some((n) => n.id === 'saleRes')) { S.refundAsk = null; ch = true; }
   if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
   if (S.roleAdd && !t.closest('#roleAdd,.rolein')) { S.roleAdd = false; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
