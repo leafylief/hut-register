@@ -1,9 +1,18 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>frame</title><script src="names.js"></script>
 <script>
 const Q=new URLSearchParams(location.search), REF=Q.get('ref'), ROOT=location.pathname.split('/').slice(0,3).join('/')+'/'+REF+'/www/';
-window.RQ_TEST=1;
+if(Q.get('live')!=='1')window.RQ_TEST=1;
+const FIX=Q.get('fix')?fetch('fixture.json').then(r=>r.json()):null;
+if(FIX){const RD=Date;let off=0;FIX.then(f=>{off=f.now-RD.now()});window.Date=class extends RD{constructor(...a){a.length?super(...a):super(RD.now()+off)}static now(){return RD.now()+off}}}
+const fixed=async(u,o={})=>{const f=await FIX,p=u.replace(/^.*\/api\/pos\//,'').split('?')[0],J=(x,s=200)=>new Response(JSON.stringify(x),{status:s}),b=o.body?JSON.parse(o.body):null;(window.CALLS||=[]).push(p+' '+(o.body||'').slice(0,120));await new Promise(r=>setTimeout(r,40));
+  if(p==='login')return b.pin?J({token:'x',business:'Requiem',name:b.pin==='2222'?'Nina':b.pin==='4444'?'Seth':b.pin==='1111'?'Lief':'',master:b.pin.length===6||b.pin==='1111',pin_on:true,lock_secs:30,prefs:null}):J({error:'Wrong PIN'},401);
+  if(p==='sim/ok')return J({ok:false});if(p.startsWith('money/')){const m=structuredClone(f.money);if(window.SQOFF)m.square=null;return J(m)}
+  if(p.startsWith('square/'))return J(window.SQDOWN?{...f.square,ok:false,last:Date.now()-6e5}:window.SQOFF?{on:false}:f.square);
+  if(p==='order')return J({order_id:'pos_x',done:b.method==='cash',total_cents:2500,client_secret:'x',publishable_key:'pk_test_x'});
+  const k=[p,p.split('/')[0]].find(k=>f[k]);if(k&&!(b&&p!=='door/guests'))return J(f[k]);return J({ok:true,...(p.startsWith('door/guestadd')?{id:'gst_new1'}:{})})};
 const T='https://requiem-test.lief-darling.workers.dev', real=window.fetch.bind(window);
 window.REAL=real;window.fetch=(u,o)=>{u=String(u?.url||u);
+  if(FIX&&/\/api\/pos\//.test(u))return fixed(u,o||{});
   if(u.includes('/requiem/version.json'))return Promise.reject(new Error('no version here'));
   if(u.startsWith(location.origin+'/testapi'))u=T+u.slice((location.origin+'/testapi').length);
   if(Q.get('pin')==='1'&&/\/api\/pos\//.test(u))return Promise.resolve(new Response('{"error":"wrong pin"}',{status:401}));
