@@ -277,18 +277,34 @@ async function signIn(pin) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); let r, j;
   try { r = await fetch(S.server + '/api/pos/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }), signal: stop.signal }); j = await r.json(); } catch {} finally { clearTimeout(t); }
   if (!j || r.status >= 500 || (!r.ok && DOWN.test(j.error))) throw Object.assign(new Error(noAnswer()), { down: true });
-  if (!r.ok) throw new Error(j.error || noAnswer());
+  if (!r.ok) throw Object.assign(new Error(j.error || noAnswer()), { lock: j.lock });
   await signedIn(j);
 }
+// After eight wrong PINs every pad is locked for 15 minutes and shows the lock out screen, which only the master PIN gets past.
+// Each pad asks the server now and then, so the screen comes up on all of them and goes away on all of them by itself.
+let testOut = 0; // the test register's own lock out, shown from Settings
 function pinPad(host, done, said = '') {
-  let pin = '', wrong = false, busy = false, say = said, again = !!said;
+  let pin = '', wrong = false, busy = false, say = said, again = !!said, out = TEST ? testOut : 0, full = false, drawn = '';
+  const mins = () => Math.max(1, Math.ceil((out - Date.now()) / 60000)), look = () => (out ? `${mins()} ${full}` : ''), me = host.pad = {};
+  const lockTo = (l) => { const was = !!out; out = l?.left ? Date.now() + l.left * 1000 : 0; full = !!l?.full; if (was !== !!out) { pin = ''; wrong = false; say = ''; again = false; } };
+  const ask = async () => {
+    if (host.pad !== me || !host.isConnected || !host.querySelector('.login')) return;
+    if (!busy && !document.hidden) {
+      let l = null; if (!TEST) try { const r = await fetch(S.server + '/api/pos/locked', { cache: 'no-store' }); if (r.ok) l = await r.json(); } catch {}
+      if (host.pad !== me || !host.querySelector('.login')) return;
+      if (l && !busy) lockTo(l); else if (out && out <= Date.now()) { testOut = 0; lockTo(null); }
+      if (!busy && look() !== drawn) draw();
+    }
+    setTimeout(ask, out ? 5000 : 30000);
+  };
   const draw = () => {
     host.innerHTML = `<div class="login"><div class="sheet" style="text-align:center">
-      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">Requiem</h2><p style="color:var(--muted);margin:0">${TEST ? FAKE.pin || 'Test version' : 'Enter your PIN'}</p>
+      <img src="${IMG}requiem-mark.svg" alt="" style="height:72px"><h2 style="margin-top:8px">${out ? 'Locked out' : 'Requiem'}</h2><p style="color:var(--muted);margin:0">${out ? (full ? 'Too many tries' : 'Enter the master PIN') : TEST ? FAKE.pin || 'Test version' : 'Enter your PIN'}</p>
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}${say ? `<div class="pinsay" role="alert"><p>${esc(say)}</p>${again ? '<button class="btn main" id="pinAgain">Try again</button>' : ''}</div>` : ''}
-      <p style="font-size:12px;color:var(--muted);margin-top:14px">${esc(S.server.replace('https://', ''))}</p></div></div>`;
+      <p style="font-size:12px;color:var(--muted);margin-top:14px">${out ? `${full ? 'Wait' : TEST ? 'Any 6 numbers here, or wait' : 'Or wait'} ${mins()} minute${mins() === 1 ? '' : 's'}` : esc(S.server.replace('https://', ''))}</p></div></div>`; drawn = look();
+    if (out && full) host.querySelectorAll('.pin,.keys').forEach((x) => x.remove());
     // A wrong PIN shows a red circle; tapping it clears it.
     const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
     const ag = host.querySelector('#pinAgain'); if (ag) ag.onclick = () => { if (TEST && !pin) { tap(); return done(); } if (pin) host.querySelector('[data-k="→"]').click(); else { tap(); say = ''; draw(); } };
@@ -300,18 +316,19 @@ function pinPad(host, done, said = '') {
         if (!pin) return;
         // The test register lets any 4 numbers in (or 6, for the master view), and they stay on this screen. The live site never runs with TEST on,
         // and everything the test register does goes to the test server, where PINs are switched off.
+        if (TEST && out) { if (pin.length === 6) { testOut = 0; testMaster = true; return done(); } wrong = true; pin = ''; return draw(); }
         if (TEST) { if (pin.length === 4 || pin.length === 6) { testMaster = pin.length === 6; return done(); } toast('Any 4 numbers will do', true); pin = ''; return draw(); }
         busy = true; const slow = setTimeout(() => { if (busy) { say = 'Checking…'; again = false; draw(); } }, 1200);
         // A wrong PIN shows as a red circle on the pad until the next key; anything else (locked out, no answer) stays written
         // there. When nothing answered the PIN is kept, so Try again sends the same one.
         try { say = ''; await signIn(pin); return done(); }
-        catch (e) { say = ''; again = !!e.down; if (/^wrong pin$/i.test(e.message)) wrong = true; else say = e.message; if (!again) pin = ''; }
+        catch (e) { say = ''; again = !!e.down; if (e.lock) { const was = out; lockTo(e.lock); wrong = !!was && !full; } else if (/^wrong pin$/i.test(e.message)) wrong = true; else say = e.message; if (!again) pin = ''; }
         finally { busy = false; clearTimeout(slow); }
       } else if (pin.length < (TEST ? 6 : 10)) pin += k;
       draw();
     });
   };
-  draw();
+  draw(); ask();
 }
 function renderLogin() { pinPad($app, boot); }
 let testIn = false, testMaster = false; // the test register's PIN screen was passed since the page opened
@@ -319,8 +336,8 @@ const quickQ = {}, quickRow = {}; // the last save sent for each name, and how t
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(true); }
-function lock() {
-  if (locked || !S.token || !S.pinOn) return;
+function lock() { if (!locked && S.token && S.pinOn) cover(); }
+function cover() {
   locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
   const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
   pinPad(c, () => { pinPassed = true; unlock(); });
@@ -742,7 +759,7 @@ const VIEWS = {
         ${S.pinOn ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
         ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
         <p style="color:var(--muted);margin:8px 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
-        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}</div>
+        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}${TEST ? '<button class="btn o" id="seeOut">Lock out screen</button>' : ''}</div>
         ${S.pinOn ? `<div class="grp" style="margin-top:12px">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
@@ -1459,6 +1476,7 @@ function wire() {
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#lockNow', lock);
+  if (TEST) on('#seeOut', () => { testOut = Date.now() + 15 * 60000; cover(); });
   // Add role (Lief only): a box opens under the roles; the new role goes on the line up for every show.
   on('#roleAdd', (b, e) => { e.stopPropagation(); S.roleAdd = !S.roleAdd; render(); if (S.roleAdd) document.getElementById('roleNew')?.focus(); });
   const addRoleNow = async () => {
