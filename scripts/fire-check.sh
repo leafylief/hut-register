@@ -16,4 +16,6 @@ adb exec-out screencap -p > out/after.png
 adb shell pidof com.thehutwarehouse.register >> out/run.txt
 adb logcat -d > out/log.txt
 grep -E "FATAL|AndroidRuntime|GooglePlayServices|Terminal" out/log.txt | head -80 > out/short.txt
+for f in google install run reader short; do echo "== $f"; cat out/$f.txt; done
+for f in open after; do convert out/$f.png -resize 640x -quality 45 out/$f.jpg && echo "== pic $f" && base64 -w 0 out/$f.jpg && echo; done
 exit 0
