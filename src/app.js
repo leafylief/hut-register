@@ -262,9 +262,9 @@ async function ticketQr() {
     <p style="text-align:center;color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">${esc(j.name)} · ${money(j.price_cents)} each plus tax. Once they pay, they show up on the guest list to check in.${rest || S.discount ? ` ${[rest && 'drinks and snacks', S.discount && 'the discount'].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase())} ${rest ? 'are' : 'is'} not in it.` : ''}</p>
     <div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = close; });
 }
-// Set a new master PIN: Lief only, confirmed with her own PIN, then the new one typed twice (6 to 10 digits).
+// Set a new master PIN: Lief only, confirmed with the one it replaces, then the new one typed twice (6 to 10 digits).
 async function newMasterPin() {
-  const mine = await askPin('Your own PIN first'); if (mine == null) return;
+  const mine = await askPin('The master PIN you have now'); if (mine == null) return;
   for (;;) {
     const a = await askPin('New master PIN', '6 to 10 digits'); if (a == null) return;
     if (!/^\d{6,10}$/.test(a)) { toast('The master PIN is 6 to 10 digits', true); continue; }
