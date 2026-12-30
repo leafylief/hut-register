@@ -1440,7 +1440,7 @@ function wire() {
   on('#addSet', () => setSheet(null));
   on('#assignBtn', () => addRoleSheet());
   // Tips in dollars or percent, and the tab the register opens on: each tap moves to the next choice.
-  on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
+  on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipUnit', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
@@ -3037,16 +3037,17 @@ async function loadTab(once) {
 // (on this tablet and on the server) and come back when that person signs in or taps their name.
 function savePrefs() {
   if (!S.flyerBy) return;
-  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tip: S.tipMode, tab: S.openTab };
+  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode, tab: S.openTab };
   saveP('prefs:' + S.flyerBy, JSON.stringify(prefs)); api('prefs', { name: S.flyerBy, prefs }).catch(() => {});
 }
 async function usePrefs() {
   let p = null; try { p = S.flyerBy && JSON.parse((await loadP('prefs:' + S.flyerBy)) || 'null'); } catch {}
+  // Tips are in dollars unless this person picked percent since Dec 30 (saved as tips; the older tip choice is ignored).
+  S.tipMode = p?.tips === 'pct' ? 'pct' : 'usd'; saveP('tipUnit', S.tipMode);
   if (!p) return;
   if (p.theme) { S.theme = p.theme; saveP('theme2', S.theme); applyTheme(); }
   if (Array.isArray(p.extraTabs)) { S.extraTabs = p.extraTabs; saveP('extraTabs', JSON.stringify(S.extraTabs)); }
   if (p.mode && p.mode !== S.mode) { S.mode = p.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; }
-  if (p.tip) { S.tipMode = p.tip; saveP('tipMode', p.tip); }
   if (p.tab) { S.openTab = p.tab; saveP('openTab', p.tab); }
 }
 // Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
@@ -3098,7 +3099,7 @@ async function boot() {
   }
   // The start page reads this to know which site to load the newest screens from.
   if (!TEST) try { localStorage.setItem('rq_base', S.server); } catch {}
-  S.tipMode = (await loadP('tipMode')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
+  S.tipMode = (await loadP('tipUnit')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
   openOnTab();
   // The test register opens on the PIN screen too, and any 4 numbers go through.
   if (TEST && !testIn && !(Number(await loadP('openUntil')) > Date.now())) { clearTimeout(slow); return pinPad($app, () => { testIn = true; boot(); }); }
