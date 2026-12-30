@@ -321,7 +321,7 @@ function pinPad(host, done, said = '') {
       <div class="pin">${Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('')}</div>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '→'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div>
       ${wrong ? '<button class="pcirc bad" id="wrongPin">Wrong PIN</button>' : ''}${say ? `<div class="pinsay" role="alert"><p>${esc(say)}</p>${again ? '<button class="btn main" id="pinAgain">Try again</button>' : ''}</div>` : ''}
-      <p style="font-size:calc(12px*var(--tz,1));color:var(--muted);margin-top:calc(14px*var(--tz,1))">${out ? `${full ? 'Wait' : TEST ? 'Any 6 numbers here, or wait' : 'Or wait'} ${mins()} minute${mins() === 1 ? '' : 's'}` : esc(S.server.replace('https://', ''))}</p></div></div>`; drawn = look();
+      <p style="font-size:calc(12px*var(--tz,1));color:var(--muted);margin-top:calc(14px*var(--tz,1))">${out ? `${full || TEST ? 'Wait' : 'Or wait'} ${mins()} minute${mins() === 1 ? '' : 's'}` : esc(S.server.replace('https://', ''))}</p></div></div>`; drawn = look();
     if (out && full) host.querySelectorAll('.pin,.keys').forEach((x) => x.remove());
     // A wrong PIN shows a red circle; tapping it clears it.
     const wp = host.querySelector('#wrongPin'); if (wp) wp.onclick = () => { tap(); wrong = false; draw(); };
@@ -349,6 +349,7 @@ function pinPad(host, done, said = '') {
   draw(); ask();
 }
 function renderLogin() { pinPad($app, boot); }
+let testBusy = false; // clearing or refilling the test register's data right now
 let testIn = false, testMaster = false; // the test register's PIN screen was passed since the page opened
 const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
@@ -792,7 +793,7 @@ const VIEWS = {
         ${S.pinOn ? '' : `<div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${names.map((nm) => `<button class="chip${S.flyerBy === nm ? ' on' : ''}" data-door="${esc(nm)}"${lookOf(nm)}>${esc(firstOf(nm))}</button>`).join('') || '<span style="color:var(--muted)">Add staff in Line up first.</span>'}</div>`}
         ${S.pinOn && S.flyerBy ? `<div class="whoc"><span class="chip on"${lookOf(S.flyerBy)}>${esc(firstOf(S.flyerBy))}</span></div>` : ''}
         <p style="color:var(--muted);margin:calc(8px*var(--tz,1)) 0 0">${S.flyerBy ? `Signed in. All cash counts and payouts are marked as <b style="color:var(--ink)">${esc(firstOf(S.flyerBy))}</b>.` : S.pinOn ? 'Signed in with the master PIN.' : 'Tap your name.'}</p>
-        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}${TEST ? '<button class="btn o" id="seeOut">Lock out screen</button>' : ''}</div>
+        <div class="gbtns">${S.pinOn ? '<button class="btn o" id="lockNow">Switch person</button>' : ''}<button class="btn o" id="doorAdd">Assign</button>${S.pinOn ? '<button class="btn o" id="pinSheet">PINs</button>' : ''}${TEST ? `<button class="btn o" id="seeOut">Lock out screen</button><button class="btn ${S.testAsk === 'clear' ? 'bad' : 'o'}" data-tdata="clear">${S.testAsk === 'clear' ? 'Clear it?' : 'Clear all data'}</button><button class="btn ${S.testAsk === 'restore' ? 'bad' : 'o'}" data-tdata="restore">${S.testAsk === 'restore' ? 'Restore?' : 'Restore test data'}</button>` : ''}</div>
         ${S.pinOn ? `<div class="grp" style="margin-top:calc(12px*var(--tz,1))">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
@@ -1471,7 +1472,13 @@ function wire() {
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
-    ${/^lief\b/i.test(myName()) ? '<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p>' : ''}`, (v, close) => {
+    ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}`, (v, close) => {
+    v.querySelectorAll('[data-pl]').forEach((b) => b.onclick = async () => {
+      tap(); let j; try { j = await api('pin/link', { name: b.dataset.pl }); } catch (e) { return toast(e.message, true); }
+      close(); const q = qrcode(0, 'M'); q.addData(j.url); q.make();
+      sheet(`<h2 style="text-align:center">${esc(firstOf(j.name))}'s PIN link</h2><div class="qrbox">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div><p style="text-align:center;color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">They pick their own 4 numbers. It works once, for 7 days.</p>
+        <div class="acts"><button class="btn o" data-x>Done</button><button class="btn main" data-ok>Copy link</button></div>`, (w, shut) => { w.querySelector('[data-x]').onclick = shut; w.querySelector('[data-ok]').onclick = async () => { tap(); try { await navigator.clipboard.writeText(j.url); toast('Link copied'); } catch { toast('This tablet would not copy it. Scan the code instead.', true); } }; });
+    });
     v.querySelectorAll('[data-an]').forEach((b) => b.onclick = async () => {
       tap(); close();
       const master = await askPin('Master PIN'); if (master == null) return;
@@ -1666,6 +1673,18 @@ function wire() {
   on('#simReader', () => connectReader(true));
   on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
   on('#lockNow', lock);
+  // The test register's data: the first tap asks, the second does it. Cleared stays cleared, on every device, until it is restored.
+  if (TEST) on('[data-tdata]', async (b) => {
+    const k = b.dataset.tdata; if (testBusy) return;
+    if (S.testAsk !== k) { S.testAsk = k; return render(); }
+    S.testAsk = null; testBusy = true; toast(k === 'clear' ? 'Clearing…' : 'Starting over…'); render();
+    try {
+      await api('test/data', { restore: k === 'restore' });
+      S.guests = []; S.bookings = []; S.show = S.money = S.sales = S.customer = S.discount = null; S.cart = []; seen = new Set(); listHad = null; practiced.clear(); handPicked = true; INK = {}; try { localStorage.removeItem(PK('ink')); } catch {}
+      await loadCatalog(); if (k === 'restore') { await practiceNight(S.eventId); toast('The practice night is back'); } else toast('Everything is cleared');
+      loadTab();
+    } catch (e) { toast(e.message, true); } finally { testBusy = false; }
+  });
   if (TEST) on('#seeOut', () => { testOut = Date.now() + 15 * 60000; cover(); });
   // Add role (Lief only): a box opens under the roles; the new role goes on the line up for every show.
   on('#roleAdd', (b, e) => { e.stopPropagation(); S.roleAdd = !S.roleAdd; render(); if (S.roleAdd) document.getElementById('roleNew')?.focus(); });
@@ -2835,6 +2854,7 @@ document.addEventListener('click', (e) => {
   // The refund button has already been swapped for the question by now, so go by where the tap landed, not by what is still on the page.
   if (S.refundAsk && !e.composedPath().some((n) => n.id === 'saleRes')) { S.refundAsk = null; ch = true; }
   if (S.roleAsk && !t.closest('[data-rmrole]')) { S.roleAsk = null; ch = true; }
+  if (S.testAsk && !t.closest('[data-tdata]')) { S.testAsk = null; ch = true; }
   if (S.roleAdd && !t.closest('#roleAdd,.rolein')) { S.roleAdd = false; ch = true; }
   if (ch && !document.querySelector('.veil')) render();
 });
@@ -2885,7 +2905,7 @@ const practiced = new Set();
 // The made up people live on the test register's own page, not in here, so the live app never carries them.
 const FAKE = (TEST && window.RQ_NAMES) || { big: [], tix: [], crew: [], rip: [], pin: '' };
 async function practiceNight(id) {
-  if (!TEST || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
+  if (!TEST || !id || S.catalog?.blank || practiced.has(id) || [...(S.catalog?.events || []), ...(S.catalog?.past || [])].find((e) => e.id === id)?.class_key) return;
   practiced.add(id);
   const kind = (all, g) => all.filter((x) => x.grp === g);
   // Several at a time, so a couple hundred people take seconds.
@@ -2898,7 +2918,7 @@ async function practiceNight(id) {
   const used = new Set(all.map((g) => g.name.toLowerCase())), fresh = (l) => l.filter((n) => !used.has(n.toLowerCase()) && used.add(n.toLowerCase())), names = fresh(FAKE.tix), listed = fresh(FAKE.big);
   // Cash at the door is rung up as real sales on the test server, so those come out the way live lists them: no name, already in.
   // A show that is over has no tickets left to ring up, so its list is all people who paid ahead.
-  const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? 10 : 0;
+  const sold = (S.catalog.items || []).filter((i) => i.category === 'tickets' && i.occurrence_id === id && !i.max_cents), door = sold.find((i) => /door/i.test(i.name)) || sold[0], cash = door ? 40 : 0;
   await each(Array.from({ length: cash }, () => 1), (qty) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [{ product_id: door.product_id, qty }] }));
   await each(names.slice(0, short - cash).map((name, i) => ({ name, grp: 'tickets', plus: 0, paid_via: i % 9 === 4 ? 'venmo' : 'online' })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
   await each(listed.slice(0, 12).map((name, i) => ({ name, grp: 'guests', plus: i % 3 ? 0 : 1 })), (g) => api('door/guestadd', { occurrence_id: id, ...g }));
@@ -2918,6 +2938,12 @@ async function practiceNight(id) {
   // Bar sales for the transactions list.
   const bar = (S.catalog.items || []).filter((i) => i.category === 'drinks');
   await each(Array.from({ length: 14 }, (_, i) => ({ product_id: bar[i % bar.length]?.product_id, qty: 1 + (i % 3) })).filter((l) => l.product_id), (l) => api('order', { method: 'cash', ctx: 'show:' + id, lines: [l] }));
+  // A few card sales with a tip, through the pretend reader, one after another as a real one would.
+  for (const tip of bar.length ? [100, 200, 500, 200, 100, 300] : []) try {
+    const o = await api('order', { method: 'card', ctx: 'show:' + id, tip_cents: tip, lines: [{ product_id: bar[tip / 100 % bar.length].product_id, qty: 2 }] });
+    await api('sim/start', { order_id: o.order_id, device: simDev }); await api('sim/tap', { device: simDev });
+    for (let i = 0; i < 6; i++) try { await api('complete', { order_id: o.order_id }); break; } catch { await new Promise((ok) => setTimeout(ok, 700)); }
+  } catch { break; }
   if (S.eventId === id) { S.guests = []; S.show = null; S.money = null; loadTab(); }
 }
 // Signed in, but the shows never came: the page says so, has a Try again, and tries by itself every 15 seconds.
