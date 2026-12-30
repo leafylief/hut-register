@@ -1655,8 +1655,8 @@ function wire() {
   (b) => { const g = G(b.dataset.gplus); if (!g) return; if (g.grp !== 'guests' && g.grp !== 'tickets' && !canBook()) return toast('Only Lief can take a plus one off friends or crew'); setPlus(g, (g.plus || 0) - 1); });
   // settings
   on('#allowLoc', allowLoc);
-  on('#findReader', () => { if (NATIVE) return connectReader(false); simOff = false; render(); toast('Reader connected'); });
-  on('#simReader', () => connectReader(true));
+  on('#findReader', () => { if (NATIVE) return autoConnect(true); simOff = false; render(); toast('Reader connected'); });
+  on('#simReader', () => autoConnect(true, true));
   // Lets go of the reader so another tablet can have it. This one forgets it too, or it would grab the reader back by itself; Find reader
   // (or Connect on the charge screen) brings it back. It asks the reader library even when none shows, in case one is still held.
   on('#dropReader', async () => {
@@ -2671,30 +2671,63 @@ async function setupTerminal(simulated = false) {
   await StripeTerminal.addListener(TerminalEventsEnum.BatteryLevel, (b) => { if (S.reader && b && b.level != null) { S.reader.battery = b.level; S.reader.charging = !!b.charging; if (S.tab === 'gear') render(); } });
   await StripeTerminal.addListener(TerminalEventsEnum.RequestDisplayMessage, (m) => { const el = document.getElementById('st'); if (el && m?.messageType) el.textContent = String(m.messageType).replace(/([A-Z])/g, ' $1').toLowerCase(); });
   // Test mode follows the server: a test key means simulated readers are available.
-  await StripeTerminal.initialize({ isTest: !!simulated });
+  // Android starts the reader library once per opening of the app. Starting it again after the screens refresh cuts the reader off
+  // from its sign in, so a note that lasts as long as the app is open says it's done.
+  const mark = (simulated ? 'sim ' : 'real ') + S.server; let had = ''; try { had = sessionStorage.getItem('rq_term') || ''; } catch {}
+  if (DROID && had && had !== mark) throw new Error('Close Requiem all the way and open it again, then connect the reader.');
+  if (!DROID || !had) await StripeTerminal.initialize({ isTest: !!simulated });
+  try { sessionStorage.setItem('rq_term', mark); } catch {}
   terminalReady = true; terminalSim = !!simulated; terminalServer = S.server;
 }
-// Reconnect the last M2 by itself: when the app opens, when it comes back to the front, and from the pay screen.
-let autoBusy = false;
-async function autoConnect(loud = false) {
+// The one way a reader gets connected: by itself (the last M2, when the app opens or comes back to the front), from the pay screen,
+// and from Find reader. Only one search runs at a time. A tap ends a search the app started on its own and starts a fresh one.
+let autoBusy = false, stopLook = null;
+// Android searches until it is told to stop, so every search ends after 20 seconds here. Ending one makes the library answer
+// "canceled by the user", which only means nothing was found. A search cut short by a newer tap answers null and says nothing.
+async function lookReaders(locationId, simulated) {
+  await StripeTerminal.cancelDiscoverReaders().catch(() => {});
+  let t, over = false;
+  const halt = new Promise((ok) => { stopLook = (cut) => { over = true; ok(cut ? null : []); }; t = setTimeout(stopLook, 20000, false); });
+  const found = StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId, bluetoothScanWaitTime: simulated ? 0 : 6000 })
+    .then((r) => r?.readers || [], (e) => { if (over || /cancel/i.test(e?.message || '')) return []; throw e; });
+  try { return await Promise.race([found, halt]); } finally { clearTimeout(t); stopLook = null; }
+}
+const readerOf = (r) => ({ label: r.simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: !!r.simulated });
+// What Settings and the charge screen say always follows what this tablet really holds: asked when Settings opens and every 15 seconds.
+async function syncReader() {
+  if (!NATIVE || !terminalReady || autoBusy || document.querySelector('.paysc')) return;
+  let r; try { r = (await StripeTerminal.getConnectedReader()).reader || null; } catch { return; }
+  if (autoBusy || !!r === !!S.reader) return;
+  S.reader = r && readerOf(r); if (r) saveP('lastReader', r.serialNumber || ''); if (S.tab === 'gear' && !locked && !document.querySelector('.veil')) render();
+}
+setInterval(syncReader, 15000);
+async function autoConnect(loud = false, simulated = false) {
   if (!NATIVE || S.reader || !S.token) return;
-  // A search already running (the background retry, or Find a reader): a tap waits for it instead of giving up.
-  if (autoBusy) { if (!loud) return; for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250)); if (S.reader || autoBusy) return; }
+  if (autoBusy) {
+    if (!loud) return; stopLook?.(true);
+    for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250));
+    if (S.reader) return; if (autoBusy) return toast('Still connecting the reader. Give it a minute.');
+  }
   const serial = await loadP('lastReader');
   if (!serial && !loud) return;
   autoBusy = true;
   try {
-    await setupTerminal(false);
-    const loc = (await api('location')).location;
-    await StripeTerminal.cancelDiscoverReaders().catch(() => {});
-    const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: 6000 });
-    const r = (readers || []).find((x) => !x.simulated && (!serial || x.serialNumber === serial)) || (loud ? (readers || []).find((x) => !x.simulated) : null);
-    if (!r) return;
-    await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
-    S.reader = { label: r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: false };
+    await setupTerminal(simulated);
+    // After the screens refresh the tablet still holds its reader, so that one is taken up again instead of searched for.
+    let r = (await StripeTerminal.getConnectedReader().catch(() => null))?.reader;
+    if (!r) {
+      const loc = (await api('location')).location;
+      if (loud) toast(simulated ? 'Starting the test reader…' : 'Looking for readers. Turn the reader on.');
+      const seen = await lookReaders(loc, simulated); if (!seen) return;
+      const all = seen.filter((x) => !!x.simulated === simulated);
+      r = all.find((x) => x.serialNumber === serial) || (loud ? all[0] : null);
+      if (!r) return loud && toast('No reader found. Press its button so the lights come on. If another tablet has it, disconnect it there first.', true);
+      await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
+    }
+    S.reader = readerOf(r);
     await saveP('lastReader', r.serialNumber || '');
     render(); toast('Reader connected'); readBattery();
-  } catch (e) { if (loud) toast(e.message || 'Could not connect the reader', true); }
+  } catch (e) { if (loud && !permissionHelp(e)) toast(e.message || 'Could not connect the reader', true); }
   finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
 }
 // Coming back after the tablet slept, or sat behind another app longer than the lock time, asks for a PIN again.
@@ -2846,26 +2879,6 @@ document.addEventListener('visibilitychange', () => {
   if (!S.server.includes('requiem-test')) autoConnect(false);
 });
 
-async function connectReader(simulated) {
-  for (let i = 0; i < 40 && autoBusy; i++) await new Promise((ok) => setTimeout(ok, 250));
-  autoBusy = true;
-  try {
-    if (simulated && !S.server.includes('requiem-test')) return toast('The test reader only works on the test site.', true);
-    await setupTerminal(simulated);
-    const loc = (await api('location')).location;
-    toast(simulated ? 'Starting the test reader…' : 'Looking for readers. Turn the reader on.');
-    await StripeTerminal.cancelDiscoverReaders().catch(() => {});
-    const { readers } = await StripeTerminal.discoverReaders({ type: TerminalConnectTypes.Bluetooth, locationId: loc, bluetoothScanWaitTime: simulated ? 0 : 6000 });
-    if (!readers?.length) return toast('No reader found. Is it on and charged?', true);
-    const r = readers.find((x) => !!x.simulated === !!simulated) || readers[0];
-    if (!!r.simulated !== !!simulated) return toast(simulated ? 'No test reader found.' : 'Only a pretend reader showed up. Close Requiem all the way, open it again and find the reader.', true);
-    await StripeTerminal.connectReader({ reader: r, autoReconnectOnUnexpectedDisconnect: true });
-    S.reader = { label: simulated ? 'Test reader' : r.label || r.deviceType || r.serialNumber || 'Reader', serial: r.serialNumber, battery: r.batteryLevel, sw: r.deviceSoftwareVersion || '', sim: !!simulated };
-    await saveP('lastReader', r.serialNumber || '');
-    render(); toast('Reader connected'); readBattery();
-  } catch (e) { if (!permissionHelp(e)) toast(e.message || 'Could not connect the reader', true); }
-  finally { if (!S.reader) await StripeTerminal.cancelDiscoverReaders().catch(() => {}); autoBusy = false; }
-}
 // The iPad asks for location and Bluetooth once each. After a "don't allow" it never asks again, so when the
 // reader search fails over one of them this sheet explains and opens Requiem's own page in the iPad's Settings.
 function permissionHelp(e) {
@@ -3074,7 +3087,7 @@ async function loadTab(once) {
   const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
   if (once && past && had.has(page)) { if (S.refundAsk) { S.refundAsk = null; render(); } return; }
   try {
-    if (S.tab === 'gear') { readBattery(); readLoc(); }
+    if (S.tab === 'gear') { syncReader().then(readBattery); readLoc(); }
     if (S.tab === 'list') await loadGuests();
     if (S.tab === 'sell' && (S.catalog?.events || []).some((e) => e.id === S.eventId && e.past)) { await loadGuests(); render(); }
     if (S.tab === 'cin') ciLoad();

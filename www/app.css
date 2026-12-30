@@ -190,7 +190,7 @@ html.t-lgray{--bg:#ececec;--panel:#f4f4f4;--ink:#1f1f1f;--green:#444;--dark:#222
 
 .showcols{display:flex;gap:18px}.showcols .page{flex:1;min-width:0}
 @media (max-width:700px) and (orientation:portrait),(max-width:700px) and (min-height:501px){.showcols{flex-direction:column;padding:0}}
-.netdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:8px}.netdot.on{background:var(--ok)}.netdot.off{background:var(--bad)}
+.netdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-right:8px}.netdot.on{background:#2f9e5b}html.dark .netdot.on{background:#4fd08a}.netdot.off{background:var(--bad)}
 .row.staff .tel{font-weight:600;color:var(--tx)}
 
 .salesbtn{cursor:pointer;color:var(--ink);text-align:inherit;font:inherit;border:1px solid var(--green)!important}html .stat .card.salesbtn.on{background:var(--green);color:var(--on)}html .stat .card.salesbtn.on b{color:var(--on)}
