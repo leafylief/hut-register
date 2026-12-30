@@ -196,6 +196,23 @@ const CATS = [['tickets', 'Tickets'], ['drinks', 'Drinks'], ['classes', 'Classes
 
 // ---------- render ----------
 let simOk = TEST || undefined; // the test register always has its pretend reader, never the QR code
+let simOff = false; // the pretend reader after Disconnect reader, until it is found again
+const noReader = () => (NATIVE ? !S.reader : simOff);
+// Android tablets (the Amazon Fire too) only let an app look for a card reader while location is allowed. Settings shows a
+// button for it until it is; after a second "deny" the tablet stops asking, so then the sheet says where the switch is.
+const DROID = NATIVE && /Android/.test(navigator.userAgent);
+async function readLoc(ask) {
+  if (!DROID) return;
+  try { const was = S.loc, p = await StripeTerminal[ask ? 'requestPermissions' : 'checkPermissions']({ permissions: ['location'] }); S.loc = p?.location || ''; if (ask || was !== S.loc) { if (S.tab === 'gear' && !locked) render(); } } catch (e) { if (ask) toast(e.message || 'The tablet did not answer', true); }
+}
+async function allowLoc() {
+  await readLoc(true);
+  if (S.loc === 'granted') toast('Location is allowed'); else if (S.loc === 'denied') locSheet();
+}
+function locSheet(why = '') {
+  sheet(`<h2>Location is off</h2><p style="color:var(--muted)">The card reader needs it. In the tablet's own Settings, search for location and turn it on, then search for Requiem, open Permissions and allow Location.</p>
+    ${why ? `<p style="color:var(--muted);font-size:calc(13px*var(--tz,1))">${esc(why)}</p>` : ''}<div class="acts"><button class="btn main" data-x>Done</button></div>`, (v, close) => { v.querySelector('[data-x]').onclick = () => { close(); readLoc(); }; });
+}
 async function readBattery() {
   if (!NATIVE || !S.reader || S.reader.sim) return;
   try { const { reader } = await StripeTerminal.getConnectedReader(); if (S.reader && reader?.batteryLevel > 0 && reader.batteryLevel !== S.reader.battery) { S.reader.battery = reader.batteryLevel; if (S.tab === 'gear' && !document.querySelector('.veil') && Date.now() - lastTouch > 700) render(); } } catch {}
@@ -220,7 +237,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : S.catalog ? '<span>Pick a night</span>' : '<span></span>'}</button>`}
-      ${NATIVE ? '' : '<button id="webRefresh" class="tipsbtn" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${S.tab === 'gear' ? '<button id="reloadApp" class="tipsbtn hdrref">refresh app</button>' : NATIVE ? '' : '<button id="webRefresh" class="tipsbtn hdrref" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${S.noList && !S.catalog ? noListCard() : !S.catalog && !/^(gear|vibe|waiver)$/.test(S.tab) ? '<div class="nolist"><p>One moment…</p></div>' : VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -770,9 +787,9 @@ const VIEWS = {
         ${S.pinOn ? `<div class="grp" style="margin-top:calc(12px*var(--tz,1))">Ask for a PIN after</div><div class="prow lockrow">${[[30, '30 sec'], [120, '2 min'], [600, '10 min'], [3600, '1 hour'], [10800, '3 hours']].map(([n, l]) => `<button class="chip${S.lockSecs === n ? ' on' : ''}" data-ls="${n}">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="card gconn"><div class="grp">Connections</div>
         <p><span class="netdot ${n.ok ? 'on' : n.ok === false ? 'off' : ''}"></span>${n.ok ? `Online · the register answers in ${n.ms} ms${n.type ? ` · ${esc(n.type)}` : ''}` : n.ok === false ? 'Offline. Check the wifi on the iPad.' : 'Checking…'}</p>
-        <p>${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE ? 'No reader connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
+        <p>${NATIVE || simOk ? `<span class="netdot ${noReader() ? 'off' : 'on'}"></span>` : ''}${S.reader ? `<b>${esc(S.reader.label)}</b> · battery <b>${S.reader.battery > 0 ? Math.round(Math.min(1, S.reader.battery) * 100) + '%' : 'not reported yet'}</b>${S.reader.charging ? ' · charging' : ''}` : NATIVE || simOff ? 'No reader connected.' : simOk ? '<b>Pretend reader</b> connected.' : 'Card readers connect from the installed app on the iPad or Android tablet.'}</p>
         ${S.sq?.on ? `<p><span class="netdot ${sqLate() ? 'off' : 'on'}"></span>${esc(sqSays(S.sq))}</p>` : ''}
-        <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button><button class="btn o sm" id="reloadApp">Refresh app</button>${NATIVE ? `<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}${S.reader ? '<button class="btn bad" id="dropReader">Disconnect</button>' : ''}` : ''}</div>
+        <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `${DROID && S.loc && S.loc !== 'granted' ? '<button class="btn o" id="allowLoc">Allow location</button>' : ''}<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}` : simOff ? '<button class="btn o" id="findReader">Find reader</button>' : ''}${NATIVE || simOk ? `<button class="btn ${noReader() ? 'o' : 'bad'}" id="dropReader">Disconnect reader</button>` : ''}</div>
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
@@ -1397,7 +1414,7 @@ function wire() {
   // puts the PIN pad up and whoever types their PIN is the one signed in.
   on('[data-door]', async (b) => { const nm = b.dataset.door; S.flyerBy = S.flyerBy === nm ? '' : nm; saveP('flyerBy', S.flyerBy); await usePrefs(); render(); });
   on('#pingNow', () => checkNet());
-  on('#reloadApp', reloadApp);
+  on('#reloadApp', (b) => { b.classList.add('on'); reloadApp(); }); // next to tooltips, on Settings only
   on('[data-class]', (b) => { S.classFor = b.dataset.class; S.classOpt = 'one'; render(); });
   on('[data-copt]', (b) => { S.classOpt = b.dataset.copt; render(); });
   on('[data-cpack]', (b) => { const it = S.catalog.items.find((i) => i.product_id === b.dataset.cpack); if (it) addItem(it.product_id); });
@@ -1637,9 +1654,17 @@ function wire() {
     const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, (ms) => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }, 0, ms), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
   (b) => { const g = G(b.dataset.gplus); if (!g) return; if (g.grp !== 'guests' && g.grp !== 'tickets' && !canBook()) return toast('Only Lief can take a plus one off friends or crew'); setPlus(g, (g.plus || 0) - 1); });
   // settings
-  on('#findReader', () => connectReader(false));
+  on('#allowLoc', allowLoc);
+  on('#findReader', () => { if (NATIVE) return connectReader(false); simOff = false; render(); toast('Reader connected'); });
   on('#simReader', () => connectReader(true));
-  on('#dropReader', async () => { await StripeTerminal.disconnectReader().catch(() => {}); S.reader = null; render(); });
+  // Lets go of the reader so another tablet can have it. This one forgets it too, or it would grab the reader back by itself; Find reader
+  // (or Connect on the charge screen) brings it back. It asks the reader library even when none shows, in case one is still held.
+  on('#dropReader', async () => {
+    if (!NATIVE) { if (simOff) return toast('No reader is connected'); simOff = true; render(); return toast('Reader disconnected'); }
+    const had = S.reader; await saveP('lastReader', '');
+    try { await StripeTerminal.disconnectReader(); } catch (e) { if (had) return toast(e.message || 'The reader did not let go. Try again.', true); }
+    S.reader = null; render(); toast(had ? 'Reader disconnected' : 'No reader is connected');
+  });
   on('#lockNow', lock);
   // The test register's data: the first tap asks, the second does it. Cleared stays cleared, on every device, until it is restored.
   if (TEST) on('[data-tdata]', async (b) => {
@@ -2224,9 +2249,9 @@ async function payScreen() {
         <div class="csmalls">${back}<button class="csmall" data-ck>Type card</button></div>`
       : `${NATIVE ? `<div class="readerpulse"><div></div></div><div class="ctotal">${money(total)}</div>` : ''}${tip ? `<p class="csub">includes ${money(tip)} tip</p>` : ''}
         <div class="cstatus" id="st">${esc(status)}</div>
-        ${!NATIVE && simOk ? `<button class="fakerd${yay ? ' yay' : ''}" id="simTap" ${canTap ? '' : 'disabled'}><i><u></u><u></u><u></u><u></u></i><b>${yay ? 'yay!' : money(total)}</b><span>${yay ? 'charged ' + money(yay) : canTap ? 'tap your pretend card' : 'one sec'}</span></button>` : ''}
+        ${!NATIVE && simOk && !simOff ? `<button class="fakerd${yay ? ' yay' : ''}" id="simTap" ${canTap ? '' : 'disabled'}><i><u></u><u></u><u></u><u></u></i><b>${yay ? 'yay!' : money(total)}</b><span>${yay ? 'charged ' + money(yay) : canTap ? 'tap your pretend card' : 'one sec'}</span></button>` : ''}
         ${NATIVE && failed ? `<button class="btn main simtap" id="retryCard">Try again</button>` : ''}
-        ${NATIVE && !S.reader ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
+        ${noReader() ? `<button class="btn main simtap" id="connRd">Connect the card reader</button>` : ''}
         <div class="csmalls">${back}<button class="csmall" data-retip>Change tip</button><button class="csmall" data-ck>Type card</button></div>`;
     el.innerHTML = `<div class="cstaff"><span></span>${TEST || S.server.includes('requiem-test') || S.reader?.sim ? '<span class="testflag">test, no real money</span>' : ''}</div>
       <div class="cpaywrap${list.length ? ' two' : ''}">${list.length ? `<div class="cetq2"><h2>Dance floor etiquette</h2><ul class="etq">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${S.info?.etiquette_footer ? `<p class="etqfoot">${esc(S.info.etiquette_footer)}</p>` : ''}</div>` : ''}
@@ -2246,9 +2271,9 @@ async function payScreen() {
       if (busy) return; run++; busy = true; st('Checking the last try…'); const r = await cancelOrder(); busy = false;
       if (r === null) return unsure(); if (!r) begin();
     });
-    el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true);
+    el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); if (NATIVE) await autoConnect(true); else simOff = false;
       // The reader may have dropped right after the last card was read, so that try is looked up before a new one starts.
-      if (S.reader) { if (busy) return; busy = true; const r = await cancelOrder(); busy = false; if (r === null) return unsure(); if (!r) begin(); } else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
+      if (!noReader()) { if (busy) return; busy = true; const r = await cancelOrder(); busy = false; if (r === null) return unsure(); if (!r) begin(); } else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
   };
   // One tap adds a tip (tap it again to take it off).
   const setTip = (c, k) => { tip = c; tipKey = c ? k : ''; draw(); };
@@ -2294,7 +2319,7 @@ async function payScreen() {
     try { await api('sim/tap', { device: simDev }); await finish(); } catch (e) { canTap = true; draw(); st(e.message); }
   }
   async function begin() {
-    if (NATIVE && !S.reader) { status = 'No card reader connected'; draw(); return nudge(document.getElementById('connRd'), 'Connect the card reader first'); }
+    if (noReader()) { status = 'No card reader connected'; draw(); return nudge(document.getElementById('connRd'), 'Connect the card reader first'); }
     if (!(NATIVE ? !!S.reader : simOk)) { const t = tip || 0; await close(); return keyedCharge(t); }
     status = 'Getting the reader ready…'; canTap = false; failed = false; draw();
     const mine = ++run;
@@ -2844,6 +2869,7 @@ async function connectReader(simulated) {
 // The iPad asks for location and Bluetooth once each. After a "don't allow" it never asks again, so when the
 // reader search fails over one of them this sheet explains and opens Requiem's own page in the iPad's Settings.
 function permissionHelp(e) {
+  if (DROID && /location/i.test(e?.message || '')) { readLoc().then(() => locSheet(e.message)); return true; }
   if (!NATIVE || !/iPad|iPhone|Macintosh/.test(navigator.userAgent) || !/location|bluetooth|permission|authoriz/i.test(e?.message || '')) return false;
   sheet(`<h2>The reader needs two switches</h2><p style="color:var(--muted)">Location and Bluetooth both have to be on for Requiem. The iPad only asks once, so after a "don't allow" the switches live in Settings.</p>
     <p style="color:var(--muted);font-size:calc(13px*var(--tz,1))">${esc(e.message || '')}</p>
@@ -3033,6 +3059,12 @@ document.addEventListener('touchend', async () => {
 // finger. Every 5 minutes, when nobody has touched the screen for a bit and no sale is open, it also looks for new
 // shows and prices and for a newer version of the app.
 let lastTouch = 0;
+// A button on Settings lights up under the finger, and for a blink after a quick tap.
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target instanceof Element && e.target.closest('.page.gear button'); if (!b || b.disabled) return;
+  b.classList.add('lit'); const off = () => { removeEventListener('pointerup', off, true); removeEventListener('pointercancel', off, true); setTimeout(() => b.classList.remove('lit'), 180); };
+  addEventListener('pointerup', off, true); addEventListener('pointercancel', off, true);
+}, true);
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 const calm = () => !locked && S.token && document.visibilityState === 'visible' && !document.querySelector('.veil') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 const typing = () => !locked && S.token && document.visibilityState === 'visible' && document.activeElement?.id === 'gq' && !document.querySelector('.veil');
@@ -3042,7 +3074,7 @@ async function loadTab(once) {
   const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
   if (once && past && had.has(page)) { if (S.refundAsk) { S.refundAsk = null; render(); } return; }
   try {
-    if (S.tab === 'gear') readBattery();
+    if (S.tab === 'gear') { readBattery(); readLoc(); }
     if (S.tab === 'list') await loadGuests();
     if (S.tab === 'sell' && (S.catalog?.events || []).some((e) => e.id === S.eventId && e.past)) { await loadGuests(); render(); }
     if (S.tab === 'cin') ciLoad();
