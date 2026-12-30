@@ -1444,7 +1444,13 @@ function wire() {
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
-    ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}`, (v, close) => {
+    ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div><div class="grp">Claude</div><div id="claudeRow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);min-height:calc(40px*var(--tz,1))">Checking…</div>` : ''}`, (v, close) => {
+    // Whether Claude is connected (worker/mcp.js). The first tap on cut off asks, the second does it.
+    const row = v.querySelector('#claudeRow'), show = (c) => {
+      row.innerHTML = c.on ? `<span>Connected. Last used ${esc(new Date(c.used_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><button class="chip big" id="claudeOff">Cut off</button>` : 'Not connected.';
+      const b = row.querySelector('#claudeOff'); if (b) b.onclick = async () => { tap(); if (b.textContent !== 'Cut off?') { b.classList.add('on'); b.textContent = 'Cut off?'; return; } b.disabled = true; try { show(await api('claude', {})); } catch (e) { b.disabled = false; toast(e.message, true); } };
+    };
+    if (row) api('claude').then(show).catch(() => { row.textContent = 'Could not check.'; });
     v.querySelectorAll('[data-pl]').forEach((b) => b.onclick = async () => {
       tap(); let j; try { j = await api('pin/link', { name: b.dataset.pl }); } catch (e) { return toast(e.message, true); }
       close(); const q = qrcode(0, 'M'); q.addData(j.url); q.make();
