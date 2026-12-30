@@ -1,6 +1,6 @@
 // Requiem: the staff register app for The Hut Warehouse.
 // Sell (tickets, drinks, classes) with a Stripe card reader or cash, run the guest list,
-// check people in, see the night's lineup and crew, and tick off flyering spots.
+// check people in, and see the night's lineup, crew and money.
 // Everything talks to the Hut system's /api/pos API, so it's the same people, tickets,
 // tokens and reports as the website and the admin.
 import qrcode from 'qrcode-generator';
@@ -8,7 +8,6 @@ import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { StripeTerminal, TerminalConnectTypes, TerminalEventsEnum } from '@capacitor-community/stripe-terminal';
-import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning';
 
 const NATIVE = Capacitor.isNativePlatform();
 // In a browser the register talks to the site it was opened from; the installed app starts on the test site.
@@ -23,7 +22,7 @@ const $app = document.getElementById('app');
 // ---------- state ----------
 const S = {
   server: DEFAULT_SERVER, token: null, tab: 'sell', cat: 'tickets', catalog: null, eventId: null, bookings: [],
-  cart: [], customer: null, reader: null, readerBusy: false, guests: [], guestQ: '', show: null, spots: [], flyerBy: '',
+  cart: [], customer: null, reader: null, readerBusy: false, guests: [], guestQ: '', show: null, flyerBy: '',
   cartOpen: false, theme: 'dark', discount: null, info: null, flyerFor: null, flyerQty: 1, flyerAmt: null, money: null,
 };
 const money = (c) => (c < 0 ? '−$' : '$') + (Math.abs(c) / 100).toFixed(2);
@@ -33,6 +32,7 @@ const IMG = new URL('img/', import.meta.url).href;
 const short = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const when = (iso, o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }) => (iso ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', ...o }).format(new Date(iso)) : '');
+const lw = (t) => (/\S{9}/.test(t) ? ' data-lw' : ''); // a word too long for its circle gets smaller letters
 const tap = () => NATIVE && Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
 
 // The test register keeps its own copy of every saved setting (sign in, theme, ...), apart from the live one's.
@@ -103,9 +103,7 @@ const I = {
   sell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M15 4v2M15 9v2M15 14v2" stroke-dasharray="0"/></svg>',
   // Three stick figures dancing: two with an arm up, the middle one with both arms up.
   list: '<svg viewBox="0 0 25 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.0" cy="3.6" r="1.5"/><path d="M7.0 5.4 7.0 11.4 M7.0 7.2 4.2 6.2 3.2 3.4 M7.0 7.4 9.8 9 11.4 7 M7.0 11.4 5.0 15.6 5.6 20.4 M7.0 11.4 9.2 15.4 10.4 20"/><circle cx="17.4" cy="3.4" r="1.5"/><path d="M17.4 5.2 17.4 11.4 M17.4 7 14.4 5.4 14.0 2.2 M17.4 7.2 19.8 9.6 21.6 11 M17.4 11.4 16.8 16 17.2 20.6 M17.4 11.4 20.8 14.2 23.6 15.4"/></svg>',
-  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 12h10"/></svg>',
   show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
-  flyer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
   sales: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',
   money: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>',
   vibe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>',
@@ -351,6 +349,7 @@ function pinPad(host, done, said = '') {
 function renderLogin() { pinPad($app, boot); }
 let testBusy = false; // clearing or refilling the test register's data right now
 let testIn = false, testMaster = false; // the test register's PIN screen was passed since the page opened
+const flagSaid = {}; // when the do not admit warning was last shown for a name
 const quickQ = {}, quickRow = {}; // the last save sent for each name, and how the name stood before the saves still on their way
 let quickN = 0, quickT = 0, quickGen = 0; // check ins still being saved, and the timer that reloads the list after the last one
 let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cover since the app opened
@@ -428,7 +427,7 @@ function assignCrew(role) {
   const picked = new Set(r0.people);
   // The door offers only the people who work the door (Thomas and others on the staff list don't); other roles offer the whole staff.
   const names = [...new Set([...r0.people, ...peopleFor(role), ...(/^door/i.test(role) ? [] : offered())].filter(Boolean))];
-  const chip = (n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-an="${esc(n)}">${esc(firstOf(n))}</button>`;
+  const chip = (n) => `<button class="chip big${picked.has(n) ? ' on' : ''}" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`;
   const v = sheet(`<h2>${esc(role)}</h2><div class="prow" id="arP">${names.map(chip).join('')}</div>
     <input id="arO" placeholder="Someone else" enterkeyhint="done" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1));margin-top:calc(8px*var(--tz,1))">
     <div class="acts"><button class="btn main" data-ok>Assign</button></div>`, (v, close) => {
@@ -501,15 +500,6 @@ function setSheet(i) {
     };
   });
 }
-function nameSheet(role, done, cancel) {
-  sheet(`<h2>${esc(role)}</h2><label>Name</label><input id="nmIn" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))" autocomplete="off">
-    <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
-    v.querySelector('[data-x]').onclick = () => { close(); cancel?.(); };
-    v.querySelector('[data-ok]').onclick = () => { const n = v.querySelector('#nmIn').value.trim(); if (!n) return toast('Type a name', true); close(); done(n); };
-    setTimeout(() => v.querySelector('#nmIn').focus(), 50);
-  });
-}
-
 // ---------- sell ----------
 const lineKey = (it, price) => it.product_id + ':' + (price ?? '');
 function cartTotals() {
@@ -712,14 +702,6 @@ const VIEWS = {
         return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames${k === 'tickets' && of.filter((x) => !x.sale).length > 12 ? ' many' : ''}">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
-  scan() {
-    return `<div class="page"><h2>QR scan</h2>
-      <button class="btn main" id="qrGo" style="width:100%;padding:calc(22px*var(--tz,1));font-size:calc(20px*var(--tz,1));margin-bottom:calc(14px*var(--tz,1))">Scan a ticket QR code</button>
-      <p style="color:var(--muted);margin-top:0">Or find someone by name, phone or email.</p>
-      <input class="search" id="who" placeholder="Name, phone or email" autocomplete="off">
-      <div id="scanOut"></div><div class="card" id="whoList" style="display:none"></div></div>`;
-  },
-
   show() {
     const sh = S.show;
     if (!sh) return `<div class="page"><h2>Show</h2><p style="color:var(--muted)">Loading…</p></div>`;
@@ -730,15 +712,6 @@ const VIEWS = {
     </div>
       <div class="lcol"><div class="hrow"><h2>Staff</h2></div>
       <div class="card stafflist">${(S.info?.staff || []).map((p) => `<div class="row staff"><div class="n"><b>${esc(p.name)}</b>${p.role && !/^door$/i.test(p.role) ? `<small>${esc(p.role)}</small>` : ''}</div>${p.phone ? `<span class="tel">${esc(p.phone)}</span>` : '<span style="color:var(--muted)">no number</span>'}</div>`).join('') || '<span style="color:var(--muted)">No staff list yet.</span>'}</div></div></div></div>`;
-  },
-
-  flyer() {
-    const areas = [...new Set(S.spots.map((s) => s.area))];
-    const done = S.spots.filter((s) => s.large || s.small).length;
-    return `<div class="page"><h2>Flyering</h2><p style="color:var(--muted);margin-top:0">${done} of ${S.spots.length} spots done for this show.</p>
-      <input class="search" id="flyBy" placeholder="Your name (so we know who did what)" value="${esc(S.flyerBy)}">
-      ${areas.map((a) => `<div class="card"><div class="grp">${esc(a)}</div>${S.spots.filter((s) => s.area === a).map((s) => `<div class="row"><div class="n"><b>${esc(s.name)}</b>${s.by ? `<small>${esc(s.by)}</small>` : ''}</div>
-        <button class="toggle ${s.large ? 'on' : ''}" data-fly="${s.id}" data-k="large">Large</button><button class="toggle ${s.small ? 'on' : ''}" data-fly="${s.id}" data-k="small">Small</button></div>`).join('')}</div>`).join('')}</div>`;
   },
 
   // Classes mode has no Cash tab, so the same sale finder gets its own tab there.
@@ -803,7 +776,7 @@ const VIEWS = {
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
       <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
-      <div class="card glook">${sizeRow()}<div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:calc(6px*var(--tz,1))">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}"${/\S{9}/.test(r) ? ' data-lw' : ''}>${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
+      <div class="card glook">${sizeRow()}<div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:calc(6px*var(--tz,1))">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}"${lw(r)}>${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
 </div>`;
   },
 };
@@ -995,7 +968,7 @@ function drawerHist(d) {
     return `<div class="row dhrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div><div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
 }
 function histWire() {
-  const dh = document.querySelector('.dhist'); if (!dh) return; let hold = 0, at = 0, sent = false;
+  const dh = document.querySelector('.dhist'); if (!dh) return; let hold = 0, sent = false;
   const open = (e) => { S.histEd = { id: e.id, a: (e.cents / 100).toFixed(2), n: e.note || '', was: { cents: e.cents, note: e.note || '' } }; }, h = S.histEd, q = (s) => dh.querySelector(s);
   dh.ontoggle = () => { S.histOpen = dh.open; if (!dh.open) S.histEd = null; };
   dh.querySelectorAll('[data-hed]').forEach((b) => b.onclick = () => { const e = histOf(b.dataset.hed); if (!e) return; tap(); S.histOpen = true; open(e); render(); const f = document.querySelector('.hform'); f?.scrollIntoView({ block: 'nearest' }); });
@@ -1413,7 +1386,6 @@ function wire() {
   on('[data-tab]', (b) => { S.tipsOpen = false; S.tab = b.dataset.tab; barInk = null; S.cartOpen = false; S.salesOpen = false; render(); loadTab(true); });
   on('#evPick', () => showPicker());
   on('#pastBtn2', () => pastShowPicker());
-  on('#qrGo', () => scanQR());
   on('[data-mode]', (b) => { if (classOnly()) return; S.mode = b.dataset.mode; saveP('mode', S.mode); savePrefs(); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; S.tab = 'gear'; render(); });
   on('[data-xtab]', (b) => { const k = b.dataset.xtab, x = new Set(S.extraTabs || []); x.has(k) ? x.delete(k) : x.add(k); S.extraTabs = [...x]; saveP('extraTabs', JSON.stringify(S.extraTabs)); savePrefs(); render(); });
   // Working the door: with PINs on, switching to another person takes that person's own PIN.
@@ -1471,7 +1443,7 @@ function wire() {
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipMode', S.tipMode); savePrefs(); render(); });
   on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
-  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
+  on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
     ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}">${esc(firstOf(n))}</button>`).join('')}</div>` : ''}`, (v, close) => {
     v.querySelectorAll('[data-pl]').forEach((b) => b.onclick = async () => {
       tap(); let j; try { j = await api('pin/link', { name: b.dataset.pl }); } catch (e) { return toast(e.message, true); }
@@ -1489,13 +1461,6 @@ function wire() {
   }));
   on('[data-assignrole]', (b) => assignCrew(b.dataset.assignrole));
   wireBookFor();
-  document.querySelectorAll('.rsel').forEach((sel) => sel.onchange = async () => {
-    const list = crewRoles(S.show), r = list[+sel.dataset.ri], j = +sel.dataset.pj;
-    if (sel.value === '__custom') return nameSheet(r.role, async (nm) => { r.people[j] = nm; r.people = [...new Set(r.people.filter(Boolean))]; try { await saveRoles(list); } catch (e) { toast(e.message, true); } }, () => render());
-    if (sel.value) r.people[j] = sel.value; else r.people.splice(j, 1);
-    r.people = [...new Set(r.people.filter(Boolean))];
-    try { await saveRoles(list); } catch (e) { toast(e.message, true); }
-  });
   on('[data-dk]', (b) => drawerSheet(b.dataset.dk)); histWire();
   wireSales();
   on('[data-pamt]', (b) => { const p = S.money.payouts.find((x) => x.id === b.dataset.pamt); if (p?.id) amountSheet('Amount to pay', unsetAmt(p) || p.pct != null ? null : p.amount_cents, (c, v, cleared, pc) => !cleared && !v.querySelector('#as').value.trim() ? null : paySave('payout/' + p.id, cleared ? { clear: true } : pc != null ? { pct: pc } : { amount_cents: c }, () => { const q = S.money.payouts.find((x) => x.id === p.id); if (q) { q.pct = pc ?? null; q.amount_cents = pc != null ? splitWorth(pc) : c; q.amount_set = cleared ? 0 : 1; } }), '', true); });
@@ -1636,7 +1601,8 @@ function wire() {
     const send = () => api(path, { ...body, stroke: x.stroke }); quickN++; quickGen++; clearTimeout(quickT);
     quickQ[x.id] = (quickQ[x.id] || Promise.resolve()).then(send, send).catch(() => {}).then(() => { if (!--quickN) quickT = setTimeout(() => (again || loadGuests)(true)?.catch(() => {}), 1200); }); };
   const guestIn = (g, s) => {
-    if (g.flagged && !confirm(`${g.name} is on the do not admit list: ${g.flagged.note}. Check them in anyway?`)) return;
+    // Someone on the do not admit list: the first tap only says so, a second one lets them in.
+    if (g.flagged && !(Date.now() - (flagSaid[g.id] || 0) < 8000)) { flagSaid[g.id] = Date.now(); return toast(`Do not admit ${g.name}: ${g.flagged.note}. Tap again to let them in anyway.`, true); }
     quick(g, paintG, () => { g.checked_in_at = nowIso(); mark(g, s); }, (ms) => api('door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(g.name)} is in`);
   };
   // The name is one switch: in if they were out, out if they were in (the row isn't redrawn between taps, so it reads the list, not the button).
@@ -1660,14 +1626,6 @@ function wire() {
     if (lit.has(i)) lit.delete(i); else lit.add(i);
     const n = lit.size; quick(g, paintG, () => { plusMask[g.id] = lit; g.plus_in = n; }, (ms) => api('door/guestin', { guest_id: g.id, plus_in: n, plus_only: true }, 0, ms), `${first(g.name)}'s +1 is ${lit.has(i) ? 'in' : 'out'}`); },
   (b) => { const g = G(b.dataset.gplus); if (!g) return; if (g.grp !== 'guests' && g.grp !== 'tickets' && !canBook()) return toast('Only Lief can take a plus one off friends or crew'); setPlus(g, (g.plus || 0) - 1); });
-  // check in
-  const who = document.getElementById('who'); if (who) { let t; who.oninput = () => { clearTimeout(t); t = setTimeout(() => search(who.value), 250); }; }
-  // flyering
-  const fb = document.getElementById('flyBy'); if (fb) fb.onchange = () => { S.flyerBy = fb.value; saveP('flyerBy', fb.value); };
-  on('[data-fly]', async (b) => {
-    const s = S.spots.find((x) => x.id === b.dataset.fly); s[b.dataset.k] = s[b.dataset.k] ? 0 : 1; render();
-    try { const j = await api('flyering/' + S.eventId, { spot_id: s.id, large: !!s.large, small: !!s.small, by: S.flyerBy }); S.spots = j.spots; render(); } catch (e) { toast(e.message, true); }
-  });
   // settings
   on('#findReader', () => connectReader(false));
   on('#simReader', () => connectReader(true));
@@ -1914,7 +1872,7 @@ async function personPaySheet(preRole) {
     const draw = () => {
       v.querySelector('#rRow').innerHTML = PAY_ROLES.map((r) => `<button class="chip big${r === role ? ' on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
       const ns = namesFor(role);
-      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}">${esc(firstOf(n))}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
+      v.querySelector('#nRow').innerHTML = ns.map((n) => `<button class="chip big${n === name ? ' on' : ''}" data-n="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('') || `<span style="color:var(--muted)">${role === 'Artists' ? 'No lineup for this night yet.' : 'No staff list yet.'}</span>`;
       v.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { role = b.dataset.r; name = ''; const nr = v.querySelector('#newRole'); nr.value = ''; nr.classList.remove('on'); draw(); });
       v.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { name = b.dataset.n; v.querySelector('#pn').value = ''; draw(); });
     };
@@ -2256,7 +2214,9 @@ async function payScreen() {
       if (busy) return; run++; busy = true; st('Checking the last try…'); const r = await cancelOrder(); busy = false;
       if (r === null) return unsure(); if (!r) begin();
     });
-    el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true); if (S.reader) begin(); else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
+    el.querySelector('#connRd')?.addEventListener('click', async () => { status = 'Looking for the reader. Make sure it is on.'; draw(); await autoConnect(true);
+      // The reader may have dropped right after the last card was read, so that try is looked up before a new one starts.
+      if (S.reader) { if (busy) return; busy = true; const r = await cancelOrder(); busy = false; if (r === null) return unsure(); if (!r) begin(); } else { status = 'No reader found. Press its button so the lights come on, then try again, or type the card.'; draw(); } });
   };
   // One tap adds a tip (tap it again to take it off).
   const setTip = (c, k) => { tip = c; tipKey = c ? k : ''; draw(); };
@@ -2615,41 +2575,6 @@ function addGuestSheet(grp) {
 }
 
 
-// ---------- check in ----------
-function showPerson(j) {
-  const out = document.getElementById('scanOut'); if (!out) return;
-  if (j.error) { out.innerHTML = `<div class="flag">${esc(j.error)}</div>`; return; }
-  const c = j.customer || {};
-  out.innerHTML = `<div class="card">${c.flagged ? `<div class="flag">Do not admit: ${esc(c.flagged.note)} (${esc(c.flagged.until)})</div>` : ''}
-    <h2>${esc(c.name || '(no name)')}</h2><p style="margin:calc(4px*var(--tz,1)) 0;color:var(--muted)">${j.type === 'booking' ? 'Ticket for this event' : `${j.balance ?? 0} tokens`}${j.booking_here ? ' · booked tonight' : ''}</p>
-    <button class="btn main" id="ciGo" style="width:100%;margin-top:calc(8px*var(--tz,1))">Check in</button></div>`;
-  document.getElementById('ciGo').onclick = async () => {
-    if (c.flagged && !confirm(`${c.name} is on the do not admit list. Check in anyway?`)) return;
-    try {
-      const r = await api('door/checkin', j.type === 'booking' ? { booking_id: j.booking.id } : { customer_id: c.id, occurrence_id: S.eventId, idem: 'app:' + Date.now() });
-      if (r.error) throw new Error(r.error);
-      out.innerHTML = `<div class="card" style="text-align:center"><div class="ok-mark">✓</div><h2>${esc(c.name || '')} is in${r.already ? ' (already was)' : ''}</h2>${r.balance != null ? `<p>${r.balance} tokens left</p>` : ''}</div>`;
-    } catch (e) { toast(e.message, true); }
-  };
-}
-async function scanQR() {
-  if (!NATIVE) return toast('The camera scan works in the iPad app. Search the name here instead.');
-  try {
-    const perm = await BarcodeScanner.requestPermissions(); if (perm.camera !== 'granted' && perm.camera !== 'limited') return toast('Allow the camera in Settings to scan', true);
-    const { barcodes } = await BarcodeScanner.scan({ formats: ['QR_CODE'] });
-    const code = barcodes?.[0]?.rawValue; if (!code) return;
-    showPerson(await api('door/scan', { code, occurrence_id: S.eventId }));
-  } catch (e) { toast(e.message || 'Scan cancelled', true); }
-}
-async function search(q) {
-  const box = document.getElementById('whoList'); if (!box) return;
-  if (q.trim().length < 2) { box.style.display = 'none'; return; }
-  const j = await api('door/search', { q }).catch(() => ({ results: [] }));
-  box.style.display = 'block';
-  box.innerHTML = j.results.map((c) => `<div class="row"><div class="n"><b>${esc(c.name || '(no name)')}</b><small>${esc(c.phone || c.email || '')} · ${c.balance} tokens</small>${c.flagged ? '<span class="tag bad">do not admit</span>' : ''}</div><button class="btn" data-pick="${c.id}">Open</button></div>`).join('') || '<p style="color:var(--muted)">No one found.</p>';
-  box.querySelectorAll('[data-pick]').forEach((b) => b.onclick = async () => { box.style.display = 'none'; showPerson(await api('door/scan', { customer_id: b.dataset.pick, occurrence_id: S.eventId })); });
-}
-
 // Tapping anywhere that isn't a text field puts the keyboard away. It waits for the tap to finish: putting it away
 // as the finger lands moves the page under the finger, and the button being tapped never gets its tap.
 let typingIn = null;
@@ -2675,10 +2600,9 @@ async function setupTerminal(simulated = false) {
     catch (e) { await StripeTerminal.setConnectionToken({ token: '' }).catch(() => {}); toast('Reader sign in failed: ' + e.message, true); }
   });
   await StripeTerminal.addListener(TerminalEventsEnum.UnexpectedReaderDisconnect, () => { S.reader = null; render(); toast('Card reader disconnected', true); });
-  // The reader drops now and then (sleep, distance). The library tries to get it back by itself; show that.
-  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectStarted, () => { if (S.reader) { S.reader.reconnecting = true; render(); } });
-  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectSucceeded, () => { if (S.reader) { S.reader.reconnecting = false; render(); toast('Card reader back'); } });
-  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectFailed, () => { S.reader = null; render(); toast('Card reader lost. Tap No reader to connect it again.', true); });
+  // The reader drops now and then (sleep, distance). The library gets it back by itself; say so when it does.
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectSucceeded, () => { if (S.reader) toast('Card reader back'); });
+  await StripeTerminal.addListener(TerminalEventsEnum.ReaderReconnectFailed, () => { S.reader = null; render(); toast('Card reader lost. Find reader in Settings connects it again.', true); });
   // A new M2 often has to install an update the first time it connects. It can take a few minutes; keep it close and on.
   await StripeTerminal.addListener(TerminalEventsEnum.StartInstallingUpdate, (u) => { S.readerUpdate = 0; S.readerTo = u?.update?.deviceSoftwareVersion || ''; render(); toast('Updating the card reader' + (S.readerTo ? ' to ' + S.readerTo : '') + '. Keep it on and close by, this can take a few minutes.'); });
   await StripeTerminal.addListener(TerminalEventsEnum.ReaderSoftwareUpdateProgress, (p) => {
@@ -2944,6 +2868,7 @@ async function practiceNight(id) {
     await api('sim/start', { order_id: o.order_id, device: simDev }); await api('sim/tap', { device: simDev });
     for (let i = 0; i < 6; i++) try { await api('complete', { order_id: o.order_id }); break; } catch { await new Promise((ok) => setTimeout(ok, 700)); }
   } catch { break; }
+  await api('test/data', { night: id }).catch(() => {});
   if (S.eventId === id) { S.guests = []; S.show = null; S.money = null; loadTab(); }
 }
 // Signed in, but the shows never came: the page says so, has a Try again, and tries by itself every 15 seconds.
@@ -3082,7 +3007,7 @@ const typing = () => !locked && S.token && document.visibilityState === 'visible
 setInterval(() => { if ((calm() || typing()) && S.tab === 'list' && !quickN && !over()) loadGuests(true, true).catch(() => {}); }, 15000);
 setInterval(() => { if (Date.now() - lastTouch > 8000) keepUp(0); }, 300000);
 async function loadTab(once) {
-  const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money|flyer)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
+  const id = S.eventId, had = seen, page = id + S.tab, past = over() && /^(list|sell|show|sales|money)$/.test(S.tab); // an answer for a show that is no longer the one on screen is dropped
   if (once && past && had.has(page)) { if (S.refundAsk) { S.refundAsk = null; render(); } return; }
   try {
     if (S.tab === 'gear') readBattery();
@@ -3094,7 +3019,6 @@ async function loadTab(once) {
     if (S.tab === 'show' && S.eventId) { const sh = await api('show/' + id); if (S.eventId !== id) return; S.show = sh; if (!S.info) S.info = await api('info'); render(); }
     if (S.tab === 'sales' || S.tab === 'money') { S.refundAsk = null; loadSales(); }
     if (S.tab === 'money' && S.eventId) { const m = await api('money/' + id); if (S.eventId !== id) return; if (!payN) S.money = m; render(); await loadGuests(); render(); }
-    if (S.tab === 'flyer' && S.eventId) { S.spots = (await api('flyering/' + S.eventId)).spots; render(); }
     if (S.tab === 'gear') {
       if (!S.info) { S.info = await api('info'); render(); }
       checkNet();
