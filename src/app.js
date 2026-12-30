@@ -1039,31 +1039,35 @@ function ticketTotals() {
 }
 // Drinks sold at the show, on the register and on Square: how they were paid, the total, then every drink with the most sold first.
 // All the night's tips sit here on a line of their own, ticket sales' tips too. They are in no total.
+const noDrinks = '<div class="tsl each"><span>No drinks sold yet</span></div>';
 const tsLine = (label, o, cls = '') => `<div class="tsl${cls}"><span>${esc(label)}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
 function drinkTotals(m) {
   const v = m.revenue, b = v.bar, n = b.cash.n + b.card.n + b.square.n;
   // A way of paying (or all of them) opens into the drinks sold that way, right under it. One is open at a time.
+  // With nothing sold it still opens, and says so.
   const row = (k, label, o) => {
     const open = S.barOpen === k, l = o.n && b.items[0]?.way ? (k === 'all' ? b.items : b.items.map((x) => ({ name: x.name, ...x.way[k] })).filter((x) => x.n || x.c).sort((x, y) => y.n - x.n || y.c - x.c)) : [], cls = k === 'all' ? ' key' : '';
-    if (!l.length) return tsLine(label, o, cls);
-    return `<button class="tsl dkline${cls}" data-drow="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i></span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>${open ? l.map((x) => tsLine(x.name, x, ' each')).join('') : ''}`;
+    if (!l.length && o.n) return tsLine(label, o, cls);
+    return `<button class="tsl dkline${cls}" data-drow="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i></span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></button>${open ? l.map((x) => tsLine(x.name, x, ' each')).join('') || noDrinks : ''}`;
   };
   return `<div class="card tsales dsales${shut('dsales')}"><h2 data-fold="dsales">Drink sales${sum1(n ? n + (n === 1 ? ' drink' : ' drinks') + ' · ' + money(v.drinks) : 0)}</h2>
     <div class="tslist">${row('cash', 'Cash', b.cash)}${row('card', 'Card', b.card)}${m.square?.on || b.square.n ? row('square', 'Square', b.square) : ''}${row('all', 'All drink sales', { n, c: v.drinks })}${tsLine('Tips', v.tips || { n: 0, c: 0 })}</div></div>`;
 }
+// What the warehouse keeps: what's left of the revenue after tax and card fees, less every payout (paid yet or not) and expense.
+const keeps = (m) => m.revenue.left - m.owed - m.paid - (m.spent || 0);
 // What the night took in, then the tax, the card fees and the payouts out of it. It adds up to the cent.
 function revTotals(m) {
   const v = m.revenue, line = (label, c, minus, cls = '', note = '') => `<div class="tsl${cls}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></div>`;
   // Payouts: everything set for the show, paid yet or not. An artist with no amount set isn't in it.
-  const out = m.owed + m.paid, left = v.left - out - (m.spent || 0);
+  const out = m.owed + m.paid, left = keeps(m);
   // Tickets, drinks, fees, payouts and expenses are one line each and open into what they are made of, one at a time.
   const row = (k, label, c, rows, note = '', minus = 1) => { const open = S.revOpen === k; return !rows.length ? line(label, c, minus, '', note) : `<button class="tsl dkline" data-rev="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i>${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></button>${open ? rows.join('') : ''}`; };
   const each = (label, c, note, n) => `<div class="tsl each"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${n ? `<small>${n}</small>` : ''}<b>${money(c)}</b></span></div>`, late = (n) => (n ? `${n} not in yet` : '');
-  const fees = [['Stripe', v.fees.stripe], ['Square', v.fees.square]].filter(([, f]) => f.c || f.wait), sumOf = (k) => fees.reduce((a, [, f]) => a + f[k], 0), who = m.payouts.filter((p) => p.amount_cents || !unsetAmt(p));
-  const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n)), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n));
+  const fees = [['Stripe', v.fees.stripe], ['Square', v.fees.square]], sumOf = (k) => fees.reduce((a, [, f]) => a + f[k], 0), who = m.payouts.filter((p) => p.amount_cents || !unsetAmt(p));
+  const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n)), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n)); if (!poured.length && !v.drinks) poured.push(noDrinks);
   const costs = [...exRows().map((x) => `<button class="tsl each sqline" data-exp="${x.id}"><span>${esc(x.name)}</span><span>${x.cents ? `<b>${money(x.cents)}</b>` : '<small>$</small>'}</span></button>`), '<button class="tsl each sqline" data-exp=""><span>Add another</span><span><b>+</b></span></button>'];
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Revenue${sum1(v.total ? money(v.total) : 0)}</h2>
-    <div class="tslist">${row('tix', 'Ticket sales', v.tickets, ways.length > 1 ? ways : [], '', 0)}${row('bar', 'Drink sales', v.drinks, poured, '', 0)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${fees.length ? row('fees', 'Fees', sumOf('c'), fees.length > 1 ? fees.map(([n, f]) => each(n, f.c, late(f.wait))) : [], late(sumOf('wait'))) : ''}${row('pay', 'Payouts', out, who.length > 1 ? who.map((p) => each(esc(p.name), p.amount_cents)) : [])}${row('exp', 'Expenses', m.spent || 0, costs)}${line('The warehouse keeps', Math.abs(left), left < 0, ' key')}</div></div>`;
+    <div class="tslist">${row('tix', 'Ticket sales', v.tickets, ways.length > 1 ? ways : [], '', 0)}${row('bar', 'Drink sales', v.drinks, poured, '', 0)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${row('fees', 'Fees', sumOf('c'), fees.map(([n, f]) => each(n, f.c, late(f.wait))), late(sumOf('wait')))}${row('pay', 'Payouts', out, who.length > 1 ? who.map((p) => each(esc(p.name), p.amount_cents)) : [])}${row('exp', 'Expenses', m.spent || 0, costs)}${line('The warehouse keeps', Math.abs(left), left < 0, ' key')}</div></div>`;
 }
 // The site books its own ticket sales as 'card' and the register books card sales as 'pos', so on a ticket 'card' means bought online.
 const viaOf = (b) => (b.method === 'card' ? 'online' : b.method);
@@ -1645,6 +1649,7 @@ function wire() {
     try {
       await api('test/data', { restore: k === 'restore' });
       S.guests = []; S.bookings = []; S.show = S.money = S.sales = S.customer = S.discount = null; S.cart = []; seen = new Set(); listHad = null; practiced.clear(); handPicked = true; INK = {}; try { localStorage.removeItem(PK('ink')); } catch {}
+      await saveP('even:' + S.eventId, '');
       await loadCatalog(); if (k === 'restore') { await practiceNight(S.eventId); toast('The practice night is back'); } else toast('Everything is cleared');
       loadTab();
     } catch (e) { toast(e.message, true); } finally { testBusy = false; }
@@ -2019,6 +2024,27 @@ async function moneyPoll() {
   try { const m = await api('money/' + id); if (still() && JSON.stringify(m) !== JSON.stringify(S.money)) { S.money = m; loadSales(); await loadGuests(true); render(); expDraw?.(); } } catch {} finally { moneyAsk = false; }
 }
 setInterval(moneyPoll, 30000);
+// The night breaks even when what the warehouse keeps reaches zero. Every tablet says so once per show, on any page, and only
+// when a sale gets it there: the tablet has to have seen the show in the red first, and changing a payout doesn't set it off.
+// The test register says it once for its finished night, so there is something to see.
+let evenAsk = false;
+async function evenPoll() {
+  const id = S.eventId, key = 'even:' + id, free = () => calm() && S.eventId === id && !document.querySelector('.custscreen,.paysc');
+  if (evenAsk || !id || classMode() || (over() && !TEST) || !free()) return; evenAsk = true;
+  try {
+    const was = (await loadP(key)) || (TEST ? '0' : ''); if (was === 'done') return;
+    const m = await api('money/' + id); if (!m.revenue) return;
+    if (!(m.owed + m.paid + (m.spent || 0))) return; // no costs in yet, so there is nothing to break even on
+    if (keeps(m) < 0) return saveP(key, m.revenue.total);
+    if (was === '' || m.revenue.total <= Number(was) || !free()) return;
+    await saveP(key, 'done'); brokeEven();
+  } catch {} finally { evenAsk = false; }
+}
+function brokeEven() {
+  const v = document.createElement('div'); v.className = 'veil evenpop'; v.innerHTML = '<div role="status">we just broke even! woo!</div>';
+  v.onclick = () => v.remove(); document.body.appendChild(v); setTimeout(() => v.remove(), 6000);
+}
+setInterval(evenPoll, 20000);
 // Sales taken on Square show here by themselves: the server reads them from Square and this asks every 30 seconds what's new.
 // Tickets are people in the door, the money has its own lines, and none of it is ever part of the cash drawer.
 let sqMark = '', sqAsk = false, sqTick = 0;
