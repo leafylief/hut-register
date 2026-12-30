@@ -30,6 +30,14 @@
       css.rel = 'stylesheet'; css.href = base + 'app.css?v=' + v; css.onload = js; css.onerror = onfail || js; document.head.appendChild(css);
     }
     function local() { load('', V); }
+    // An Android tablet that hasn't had its updates draws with an old engine that can't lay these screens out. Say so plainly.
+    if (/Android/.test(navigator.userAgent) && !(window.CSS && CSS.supports && CSS.supports('selector(:has(a))'))) {
+      var old = document.createElement('div'); old.id = 'oldtab';
+      old.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:999;background:#c9a0ff;color:#0a1022;font:600 16px/1.4 sans-serif;padding:14px 18px;text-align:center';
+      old.textContent = 'This tablet needs its software update before Requiem looks right. On an Amazon tablet: Settings, Device Options, System Updates. Tap to hide.';
+      old.onclick = function () { old.parentNode.removeChild(old); };
+      document.body.appendChild(old);
+    }
     var useLocal = false; try { useLocal = sessionStorage.getItem('rq_local') === '1'; } catch (e) {}
     if (!native || useLocal) return local();
     var site = 'https://requiemwarehouse.com'; try { var saved = localStorage.getItem('rq_base'); if (saved && saved !== 'https://thehutwarehouse.com') site = saved; } catch (e) {}

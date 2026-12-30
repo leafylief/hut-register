@@ -1041,3 +1041,11 @@ html.ipad .page.money .mcol>.dsales:not(.shut){flex:none;min-height:0}
 @media (min-width:701px) and (max-width:670px) and (orientation:portrait){html.ipad .fpanel .cdisc.big{flex-wrap:wrap;gap:6px}html.ipad .fpanel .cdisc.big .chip{flex:none;width:60px;height:60px;font-size:10.5px}}
 /* Ask for a PIN after, on a phone held sideways: circles big enough to tap */
 @media (orientation:landscape) and (max-height:500px){html .page.gear .lockrow{flex-wrap:wrap!important;gap:6px!important}html .page.gear .lockrow .chip{width:48px!important;height:48px!important;max-width:none;flex:none!important;font-size:10.5px}}
+/* A wide tablet on its side (the Fire HD 10 is 1280 across): drink names get the room between the circles, and
+   Settings and Cash fit without scrolling */
+@media (orientation:landscape) and (min-width:1240px) and (max-height:800px){
+.grid.drows .drow{column-gap:30px}.grid.drows .drow .itile b{width:calc(100% + 26px);margin-left:-13px;margin-right:-13px}
+html .page.gear{gap:6px;padding-top:8px;padding-bottom:8px}html .page.gear>.card{padding-top:8px;padding-bottom:8px}html .page.gear>h2{margin:0;font-size:24px}html .page.gear .gsect .chip{width:78px;height:78px;padding:3px}html .page.gear .gdoor .gbtns .btn,html .page.gear .gdoor .acts .btn{width:76px;height:76px;padding:3px}html .page.gear .tzrow{margin:0}html .page.gear .tzrow .btn{width:46px;height:46px}html .page.gear .grp{margin-top:2px;margin-bottom:4px}
+.page.money{padding-top:8px;padding-bottom:8px}
+.glbar [data-qg=friends]{font-size:11.5px;letter-spacing:-.3px}
+}
