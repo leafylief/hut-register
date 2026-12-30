@@ -1,0 +1,28 @@
+# Runs the newest Requiem.apk on a pretend tablet like an Amazon Fire HD 10: Android 9, 1920 by 1200, and none of
+# Google's services. Saves pictures and the log. Started by hand; it changes nothing.
+name: Check on a Fire style tablet
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow the emulator to use the machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: curl -fsSL -o Requiem.apk https://github.com/${{ github.repository }}/releases/download/latest/Requiem.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: default
+          arch: x86_64
+          ram-size: 4096M
+          script: sh scripts/fire-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fire-check
+          path: out

@@ -10,7 +10,7 @@ name: Build Hut Register
 on:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/iloader.yml', '.github/workflows/renewer.yml', 'renewer/**']
+    paths-ignore: ['.github/workflows/iloader.yml', '.github/workflows/renewer.yml', 'renewer/**', '.github/workflows/fire-check.yml', 'scripts/fire-check*']
   workflow_dispatch:
 
 permissions:
