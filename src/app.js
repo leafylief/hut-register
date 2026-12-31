@@ -113,7 +113,7 @@ const I = {
 // Tooltips: the little how tos for the actions you can't see on each screen. With tooltips on, each one sits beside
 // the thing it's about, with a ring around that thing. l: only Lief sees it.
 const TIPS = {
-  sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'Look back at a past show\'s sales' }],
+  sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'You can see past shows\' ticket sales, but can\'t modify them' }],
   money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.hedit', t: 'Fix an amount or what it was for' }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Under expenses, tap one to fill it in or add another' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
   list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
@@ -182,7 +182,8 @@ document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }
 // The tour: a walk through every screen, one card at a time, with a light on the thing each card is about. It starts from
 // Settings, and from the top of every screen for anyone who hasn't taken it yet. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
 // points at (none: just the card), its title and words. c: which side of the register to show. cart: the sale has to be
-// open to see it (on a phone). l: only Lief sees it.
+// open to see it (on a phone). slide: only when the show's price does (true) or doesn't (false) slide. qr: the same for
+// whether Charge is a QR code here.
 const TOUR = {
   shows: [
     ['sell', '', 'Welcome to Requiem', 'A look around every screen. Nothing sells or changes while the tour is on.'],
@@ -190,37 +191,52 @@ const TOUR = {
     ['sell', '.tabs', 'The screens', 'These take you around. The tour goes through them one by one.'],
     ['sell', '.fpanel .flycol', 'Tickets', 'This is the show being sold. Its date and door price are under the flyer.', { c: 'tickets' }],
     ['sell', '.tcol [data-add]', 'Other shows', 'When there is more than one, their flyers sit beside this one. Tap a flyer to sell that show instead.', { c: 'tickets' }],
-    ['sell', '#pastBtn2', 'Past shows', 'Look back at how an old show sold.', { c: 'tickets' }],
-    ['sell', '.stepper', 'How many', '− and + change how many tickets are in the sale.', { c: 'tickets' }],
-    ['sell', '.fpanel .pextras,.slidebox', 'The price', 'Tap a discount to use it and tap it again to take it off. A sliding scale show has a slider here, and a $ to type any price.', { c: 'tickets' }],
+    ['sell', '#pastBtn2', 'Past shows', 'You can see past shows\' ticket sales, but can\'t modify them.', { c: 'tickets' }],
+    ['sell', '.stepper', 'Tickets', '− and + change how many tickets are in the sale.', { c: 'tickets' }],
+    ['sell', '.fpanel .pextras', 'The price', 'Tap a discount to use it and tap it again to take it off.', { c: 'tickets', slide: false }],
+    ['sell', '.slidebox', 'The price', 'Slide to the price they want to pay, or tap $ to type any amount.', { c: 'tickets', slide: true }],
     ['sell', '[data-cat="drinks"]', 'Drinks and snacks', 'The bar is up here. Tickets and drinks can go in the same sale.', { c: 'drinks' }],
-    ['sell', '.itile[data-add]', 'Add a drink', 'Tap it once for each one. Hold a drink and drag it to move it.', { c: 'drinks' }],
+    ['sell', '.itile[data-add]', 'Add a drink', 'Tap it once for each one.', { c: 'drinks' }],
+    ['sell', '.drow', 'Move a drink', 'Hold a drink until it lifts, then drag it where you want it.', { c: 'drinks' }],
     ['sell', '#editItems', 'Edit the menu', 'Add, rename, reprice or hide drinks and snacks.', { c: 'drinks' }],
     ['sell', '.cart', 'The sale', 'What they are buying, with the tax and total. Clear empties it.', { c: 'drinks', cart: 1 }],
     ['sell', '#cash', 'Cash', 'Shows the cash total, which has no tax on it. Take the money, then tap Paid.', { c: 'drinks', cart: 1 }],
-    ['sell', '#charge', 'Card', 'Turn the screen to them. They pick a tip, tap Confirm, then tap or insert their card on the reader. In a web browser this is a QR code for tickets instead.', { c: 'drinks', cart: 1 }],
+    ['sell', '#charge', 'Card', 'Turn the screen to them. They pick a tip, tap Confirm, then tap or insert their card on the reader.', { c: 'drinks', cart: 1, qr: false }],
+    ['sell', '#charge', 'QR', 'Shows a QR code. They scan it and pay for their tickets on their own phone.', { c: 'drinks', cart: 1, qr: true }],
     ['money', '.card.drawer', 'Cash drawer', 'How much cash should be in the box right now. It follows every cash sale and cash payout.'],
     ['money', '.acts4', 'Moving cash', 'Put in the starting cash, add some, take some out, or count the drawer. A count says if it is over or short.'],
+    ['money', '.dhist', 'Drawer history', 'Tap History to see every change and who made it. Edit fixes an amount or what it was for.'],
+    ['money', '.dhist', 'Delete an entry', 'Tap Edit on it, then hold the – to delete it. Only you can.', { l: 1 }],
     ['money', '.card.tsales:not(.dsales):not(.rsales)', 'Ticket sales', 'How many tickets sold and how they were paid, plus who came in.'],
     ['money', '.dsales', 'Drink sales', 'Tap a line to see each drink. Tips are counted here too.'],
     ['money', '.rsales', 'Revenue', 'What came in, then tax, fees, payouts and expenses, down to what is left. Lines with a + open up.'],
+    ['money', '[data-rev="exp"]', 'Expenses', 'Tap this to fill one in or add another.'],
     ['money', '.payouts', 'Payouts', 'Tap the $ to set what someone gets. Pay marks it paid in cash or on Square. Tap paid to undo it.'],
-    ['money', '.salesfind', 'Transactions', 'Every sale for the night. A refund asks for a PIN first.'],
+    ['money', '#payDjs', 'Pay all the artists', 'With more than one artist, this row sets one amount and pays them all together.'],
+    ['money', '.row.pay[data-pdk]', 'Take someone off', 'Swipe their payout left, then tap delete. Only you can.', { l: 1 }],
+    ['money', '[data-fold="payouts"]', 'Fold a panel', 'Tap the top of any panel to fold it down to one line. Tap it again to open it.'],
+    ['money', '.salesfind', 'Transactions', 'Tap this to open it up and see every sale for the night. A refund asks for your PIN first. Only the master PIN can refund an old show.'],
     ['list', '.glpage .stat', 'Guest list', 'Tickets sold, people in the door, and names on the list. Tap a circle to see only those, tap again for everyone.'],
     ['list', '.tapin', 'Check someone in', 'Tap a name when they walk in and it gets crossed off. Tap again if it was a mistake.'],
-    ['list', '.plusbtn', 'Plus ones', 'Each +1 circle is one more person. Tap it when they are here. Hold a guest\'s name to give them another.'],
-    ['list', '.dsline', 'Door sales', 'Everyone who pays at the door is counted together on one line above the ticket names. Tap it to see each sale.'],
-    ['list', '.glbar', 'Add a name', 'Type a name here to put it on the list. +1 gives them a guest.'],
-    ['show', '.lineup3 .lcol:nth-child(1)', 'Line up', 'The artists for the night. Tap one to set their time.'],
-    ['show', '.lineup3 .lcol:nth-child(2)', 'Crew', 'Who is on each job. Tap Assign to put one or more people on it.'],
+    ['list', '.tapin', 'Or draw it', 'Drag your finger across a name to cross it off yourself. Drag again to add to it.'],
+    ['list', '.plusbtn', 'Plus ones', 'Each +1 circle is one more person. Tap it when they are here.'],
+    ['list', '.gl-guests .gname,.gl-friends .gname', 'Add a plus one', 'Hold a name to give them a +1. Hold it again for another.'],
+    ['list', '.plusbtn', 'Take one away', 'Hold a +1 circle and it goes away. Only Lief can take one off friends or crew.'],
+    ['list', '.dsline', 'Door sales', 'Everyone who pays at the door is counted together on one line above the ticket names. Tap it to see each sale. Change takes people in that sale out or back in.'],
+    ['list', '.glbar', 'Add a name', 'Type a name here to put it on the list. Tap +1 first if they are bringing someone.'],
+    ['list', '[data-qg]', 'Add more than a name', 'Hold this to add their phone and more than one +1.'],
+    ['list', '.gl-guests [data-fold]', 'Delete a name', 'Hold the top of a list until every name has a –. Tap the –, then Delete. Tap anywhere else when you are done. Only you can.', { l: 1 }],
+    ['show', '.lineup3 .lcol:nth-child(1)', 'Line up', 'The artists for the night. Tap one to set their time or take them off.'],
+    ['show', '.lineup3 .lcol:nth-child(2)', 'Crew', 'Who is on each job. Tap Assign to put one or more people on it. Tap a name there again to take it off.'],
     ['show', '.stafflist', 'Staff', 'Everyone\'s phone number.'],
     ['vibe', '.vibe', 'Etiquette', 'How we do. Guests see this on the pay screen too.'],
     ['waiver', '.page.waiver', 'Waiver', 'Hand them the tablet. They read it, fill it in and sign with a finger.'],
-    ['gear', '.gdoor', 'Who is working', 'Your name goes on the cash counts and payouts you do. Switch person puts the PIN pad up for someone else, and PINs is where you change your own.'],
+    ['gear', '.gdoor', 'Who is working', 'Your name goes on the cash counts and payouts. You can also switch who\'s using the iPad here as well as change your PIN.'],
     ['gear', '.lockrow', 'The PIN pad', 'How long the tablet can be asleep before it asks for a PIN again.'],
     ['gear', '.gconn', 'Connections', 'The internet and the card reader. A green dot is good, a red one is not. Find reader looks for it when it drops.'],
     ['gear', '.gsect', 'Sections', 'Switch between shows and classes here. Also the waiver, and tips in $ or %.'],
-    ['gear', '.glook', 'Your look', 'Text size and colors. They are yours and follow your PIN.'],
+    ['gear', '.glook', 'Your look', 'Text size and colors. The colors are yours and follow your PIN.'],
+    ['gear', '.rolechips', 'Roles', 'Tap a role twice to take it off the line up, or add a new one. Only you can.', { l: 1 }],
     ['gear', '#tipsBtn', 'Tooltips', 'Tap this on any screen for quick reminders. Pull down on a screen to refresh it.'],
     ['gear', '#tourBtn', 'That\'s everything', 'The tour is here whenever you want it again.'],
   ],
@@ -244,11 +260,12 @@ const TOUR = {
   ],
 };
 TOUR.classes.push(...TOUR.shows.filter((x) => x[0] === 'gear'));
-const tourSteps = () => { const on = new Set(tabsNow().map(([k]) => k)); return TOUR[classMode() ? 'classes' : 'shows'].filter(([k, s]) => on.has(k) && (s !== '.lockrow' || S.pinOn) && (s !== '.gsect' || !classOnly())); };
-let tour = null; // the step showing and what was on screen before the tour
+const tourSteps = () => { const on = new Set(tabsNow().map(([k]) => k)), it = selTicket(itemsFor('tickets')), slide = !!it && it.max_cents > it.price_cents; return TOUR[classMode() ? 'classes' : 'shows'].filter(([k, s, , , o]) => on.has(k) && (!tour?.pages?.size || (tour.pages.has(k) && s)) && (o?.slide ?? slide) === slide && (o?.qr ?? qrMode()) === qrMode() && (!o?.l || canBook()) && (s !== '.lockrow' || S.pinOn) && (s !== '.gsect' || !classOnly())); };
+let tour = null; // the step showing (-1: picking pages), the pages picked (none: all of them) and what was on screen before the tour
 function tourGo(i) {
-  const steps = tourSteps(); if (i < 0) return; if (i >= steps.length) return tourEnd();
   tour ||= { was: { tab: S.tab, cat: S.cat, cartOpen: S.cartOpen } };
+  if (i < 0) { Object.assign(S, tour.was, { tipsOpen: false }); tour.i = -1; tour.pages ||= new Set(); render(); return tourDraw(true); }
+  const steps = tourSteps(); if (i >= steps.length) return tourEnd();
   const [k, , , , o = {}] = steps[i], move = S.tab !== k; tour.i = i; S.tipsOpen = false;
   S.tab = k; if (o.c) S.cat = o.c; S.cartOpen = !!o.cart; render(); if (move) loadTab(); tourDraw(true);
 }
@@ -259,12 +276,13 @@ function tourEnd(back = true) {
 // Lights up the step's thing and sets the card beside it, or over the bottom of it when it fills the screen. go: scroll to it first.
 function tourDraw(go) {
   if (!tour || locked) return;
-  const steps = tourSteps(), i = tour.i, [, sel, h, t] = steps[i], G = 14;
+  const steps = tourSteps(), i = tour.i, pick = i < 0, [, sel, h, t] = pick ? [0, '', 'Tour', 'Pick the pages you want to see.'] : steps[i], G = 14;
   let box = document.querySelector('.tour');
   if (!box) { box = document.createElement('div'); box.className = 'tour'; box.innerHTML = '<div class="tourlit"></div><div class="tourcard" role="dialog" aria-live="polite"></div>'; document.body.appendChild(box); go = true; }
-  const lit = box.firstElementChild, card = box.lastElementChild, last = i === steps.length - 1;
+  const lit = box.firstElementChild, card = box.lastElementChild, last = !pick && i === steps.length - 1;
   if (go) {
-    card.innerHTML = `<small>${i + 1} of ${steps.length}</small><h3>${esc(h)}</h3><p>${esc(t)}</p><div>${last ? '' : '<button data-t="x">end tour</button>'}${i ? '<button data-t="b">back</button>' : ''}<button data-t="n" class="on">${last ? 'done' : i ? 'next' : 'start'}</button></div>`;
+    card.innerHTML = `${pick ? '' : `<small>${i + 1} of ${steps.length}</small>`}<h3>${esc(h)}</h3><p>${esc(t)}</p>${pick ? `<div class="tourpgs">${tabsNow().map(([k, l]) => `<button data-tp="${k}" class="${tour.pages.has(k) ? 'on' : ''}" aria-pressed="${tour.pages.has(k)}">${k === 'sell' ? 'Tickets and drinks' : l}</button>`).join('')}</div>` : ''}<div>${last ? '' : `<button data-t="x">${pick ? 'close' : 'end tour'}</button>`}${i > 0 || (!pick && tour.pages) ? '<button data-t="b">back</button>' : ''}<button data-t="n" class="on">${last ? 'done' : pick && !tour.pages.size ? 'see it all' : pick || (!i && !tour.pages) ? 'start' : 'next'}</button></div>`;
+    card.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => { tap(); const k = b.dataset.tp; tour.pages.delete(k) || tour.pages.add(k); tourDraw(true); });
     card.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { tap(); b.dataset.t === 'x' ? tourEnd() : tourGo(tour.i + (b.dataset.t === 'b' ? -1 : 1)); });
   }
   const el = sel ? [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width) : null;
@@ -893,7 +911,7 @@ const VIEWS = {
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `${DROID && S.loc && S.loc !== 'granted' ? '<button class="btn o" id="allowLoc">Allow location</button>' : ''}<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}` : simOff ? '<button class="btn o" id="findReader">Find reader</button>' : ''}${NATIVE || simOk ? `<button class="btn ${noReader() ? 'o' : 'bad'}" id="dropReader">Disconnect reader</button>` : ''}</div>
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
-      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button></div></div>
+      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}${[['usd', '$'], ['pct', '%']].map(([k, l]) => `<button class="chip${(S.tipMode || 'usd') === k ? ' on' : ''}" data-tipm="${k}">${(S.tipMode || 'usd') === k ? '✓ ' : ''}Tips in ${l}</button>`).join('')}</div></div>
       <div class="card glook">${sizeRow()}<div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:calc(6px*var(--tz,1))">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}"${lw(r)}>${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
 </div>`;
   },
@@ -918,7 +936,7 @@ function saleRows() {
   if (rows == null) return `<p class="sub">${S.salesOff ? "Can't reach the sales right now." : 'Looking…'}</p>`;
   if (!rows.length) return '<p class="sub">No sales yet.</p>';
   return rows.map((r) => `<div class="row refrow${r.status === 'refunded' ? ' gone' : ''}"><div class="n"><b>${r.name ? esc(r.name) + ' · ' : ''}${money(r.total_cents)} · ${r.square || r.web ? PAY[r.method] : r.method === 'cash' ? 'Cash' : r.card ? `${BRAND[r.card.brand] || 'Card'} ${esc(r.card.last4)}${r.card.wallet ? ' · ' + (WALLET[r.card.wallet] || 'phone') : ''}` : 'Card'}</b><small>${esc(when(r.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(r.web ? r.items : atDoor(r.items))}${r.tip_cents ? ' · tip ' + money(r.tip_cents) : ''}${r.part ? ' · ' + money(r.part) + ' refunded' : ''}${r.manual ? ' · marked by hand' : ''}</small>${r.web && S.refundAsk === r.order_id ? (({ n, in: i }) => `<small class="refsay">${n} ${n === '1 ticket' ? 'comes' : 'come'} off the list.${i ? ` <b>${i}</b>` : ''}</small>`)(webSays(r)) : ''}</div>
-    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.web && !r.can ? '<span class="tag">No card on file</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.web ? r.back : r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
+    ${r.status === 'refunded' ? '<span class="tag">Refunded</span>' : r.square ? (r.manual ? over() ? '' : `<button class="btn o sm" data-sqoff="${r.order_id}">${S.refundAsk === r.order_id ? 'Yes, remove' : 'Remove'}</button>` : '<span class="tag">Refund on Square</span>') : r.web && !r.can ? '<span class="tag">No card on file</span>' : r.pack ? '<span class="tag">Refund on the admin page</span>' : S.refundAsk === r.order_id ? `<span class="refq">Refund ${money(r.web ? r.back : r.total_cents)}${r.method === 'cash' ? ' in cash' : ' to the card'}?</span><button class="btn bad sm" data-refgo="${r.order_id}">Yes, refund</button><button class="btn o sm" data-refno>No</button>` : `<button class="btn o sm" data-refask="${r.order_id}">Refund</button>`}</div>`).join('');
 }
 // Tap the card to open it over the whole page and read down the list.
 function salesCard() {
@@ -985,9 +1003,10 @@ function wireSales() {
     if (b.dataset.refask) { S.refundAsk = b.dataset.refask; box.innerHTML = saleRows(); refSee(box); }
     else if ('refno' in b.dataset) { S.refundAsk = null; box.innerHTML = saleRows(); }
     else if (b.dataset.refgo) {
-      // A PIN again before any money goes back: the person's own, or the master.
-      if (box.busy) return; box.busy = true; const row = S.sales?.find((x) => x.order_id === b.dataset.refgo), pin = await askPin('Your PIN to refund', row ? refSays(row) : ''); box.busy = false; if (pin == null) return;
+      // A PIN again before any money goes back: the person's own, or the master. An old show takes the master.
+      if (box.busy) return; box.busy = true; const row = S.sales?.find((x) => x.order_id === b.dataset.refgo), pin = await askPin(over() ? 'Master PIN to refund' : 'Your PIN to refund', row ? refSays(row) : ''); box.busy = false; if (pin == null) return;
       if (TEST && !/^(\d{4}|\d{6})$/.test(pin)) return toast('Wrong PIN. Nothing was refunded.', true); // the test takes any 4 or 6 numbers
+      if (TEST && over() && pin.length !== 6) return toast('Only the master PIN can refund an old show. Nothing was refunded.', true);
       b.disabled = true;
       try { const r = await api('refund', { order_id: b.dataset.refgo, pin }); toast(r.method === 'cash' ? `Hand back ${money(r.total_cents)} in cash` : `Refunded ${money(r.total_cents)} to the card`); }
       catch (err) { toast(err.message === noAnswer() ? 'No answer. Check this sale again before another try.' : err.message, true); }
@@ -1563,8 +1582,7 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#assignBtn', () => addRoleSheet());
-  // Tips in dollars or percent: each tap switches.
-  on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipUnit', S.tipMode); savePrefs(); render(); });
+  on('[data-tipm]', (b) => { S.tipMode = b.dataset.tipm; saveP('tipUnit', S.tipMode); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
     ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div><div class="grp">Claude</div><div id="claudeRow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);min-height:calc(40px*var(--tz,1))">Checking…</div>` : ''}`, (v, close) => {
@@ -1768,7 +1786,7 @@ function wire() {
     S.reader = null; render(); toast(had ? 'Reader disconnected' : 'No reader is connected');
   });
   on('#lockNow', lock);
-  on('#tourBtn', () => { if (S.tourNew) { S.tourNew = false; savePrefs(); } tourGo(0); });
+  on('#tourBtn', () => { if (S.tourNew) { S.tourNew = false; savePrefs(); } tourGo(S.tab === 'gear' ? -1 : 0); }); // from Settings they pick the pages
   // The test register's data: the first tap asks, the second does it. Cleared stays cleared, on every device, until it is restored.
   if (TEST) on('[data-tdata]', async (b) => {
     const k = b.dataset.tdata; if (testBusy) return;
