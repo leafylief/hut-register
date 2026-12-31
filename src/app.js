@@ -180,7 +180,7 @@ function tipsFollow() {
 }
 document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }); addEventListener('resize', tipsFollow);
 // The tour: a walk through every screen, one card at a time, with a light on the thing each card is about. It starts from
-// Settings, and from the top of every screen for someone who has never signed in before. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
+// Settings, and from the top of every screen for anyone who hasn't taken it yet. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
 // points at (none: just the card), its title and words. c: which side of the register to show. cart: the sale has to be
 // open to see it (on a phone). l: only Lief sees it.
 const TOUR = {
@@ -3217,14 +3217,14 @@ async function loadTab(once) {
 // (on this tablet and on the server) and come back when that person signs in or taps their name.
 function savePrefs() {
   if (!S.flyerBy) return;
-  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode, tourNew: !!S.tourNew };
+  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode, toured: !S.tourNew };
   saveP('prefs:' + S.flyerBy, JSON.stringify(prefs)); api('prefs', { name: S.flyerBy, prefs }).catch(() => {});
 }
 async function usePrefs() {
   let p = null; try { p = S.flyerBy && JSON.parse((await loadP('prefs:' + S.flyerBy)) || 'null'); } catch {}
   // Tips are in dollars unless this person picked percent since Dec 30 (saved as tips; the older tip choice is ignored).
   S.tipMode = p?.tips === 'pct' ? 'pct' : 'usd'; saveP('tipUnit', S.tipMode);
-  S.tourNew = !!S.flyerBy && (!p || !!p.tourNew); // new here: the tour is offered at the top of every screen until they tap it
+  S.tourNew = !!S.flyerBy && !p?.toured; // the tour is offered at the top of every screen until this person taps it once
   if (!p) { if (S.flyerBy && S.mode === 'classes') { S.mode = 'shows'; saveP('mode', S.mode); S.cat = 'tickets'; S.cart = []; } return; } // the last person's class view isn't theirs
   if (p.theme) { S.theme = p.theme; saveP('theme2', S.theme); applyTheme(); }
   if (Array.isArray(p.extraTabs)) { S.extraTabs = p.extraTabs; saveP('extraTabs', JSON.stringify(S.extraTabs)); }
