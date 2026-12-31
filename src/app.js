@@ -180,7 +180,7 @@ function tipsFollow() {
 }
 document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }); addEventListener('resize', tipsFollow);
 // The tour: a walk through every screen, one card at a time, with a light on the thing each card is about. It starts from
-// Settings. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
+// Settings, and from the top of every screen for someone who has never signed in before. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
 // points at (none: just the card), its title and words. c: which side of the register to show. cart: the sale has to be
 // open to see it (on a phone). l: only Lief sees it.
 const TOUR = {
@@ -219,7 +219,7 @@ const TOUR = {
     ['gear', '.gdoor', 'Who is working', 'Your name goes on the cash counts and payouts you do. Switch person puts the PIN pad up for someone else, and PINs is where you change your own.'],
     ['gear', '.lockrow', 'The PIN pad', 'How long the tablet can be asleep before it asks for a PIN again.'],
     ['gear', '.gconn', 'Connections', 'The internet and the card reader. A green dot is good, a red one is not. Find reader looks for it when it drops.'],
-    ['gear', '.gsect', 'Sections', 'Shows or classes, the waiver, and tips in $ or %.'],
+    ['gear', '.gsect', 'Sections', 'Switch between shows and classes here. Also the waiver, and tips in $ or %.'],
     ['gear', '.glook', 'Your look', 'Text size and colors. They are yours and follow your PIN.'],
     ['gear', '#tipsBtn', 'Tooltips', 'Tap this on any screen for quick reminders. Pull down on a screen to refresh it.'],
     ['gear', '#tourBtn', 'That\'s everything', 'The tour is here whenever you want it again.'],
@@ -337,7 +337,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : S.catalog ? '<span>Pick a night</span>' : '<span></span>'}</button>`}
-      ${S.tab === 'gear' ? '<button id="reloadApp" class="tipsbtn hdrref">refresh app</button><button id="tourBtn" class="tipsbtn">tour</button>' : NATIVE ? '' : '<button id="webRefresh" class="tipsbtn hdrref" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${S.tab === 'gear' ? '<button id="reloadApp" class="tipsbtn hdrref">refresh app</button>' : NATIVE ? '' : '<button id="webRefresh" class="tipsbtn hdrref" aria-label="Refresh">refresh</button>'}${S.tab === 'gear' || S.tourNew ? `<button id="tourBtn" class="tipsbtn${S.tourNew ? ' on' : ''}">${S.tourNew ? 'take the tour' : 'tour'}</button>` : ''}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${S.noList && !S.catalog ? noListCard() : !S.catalog && !/^(gear|vibe|waiver)$/.test(S.tab) ? '<div class="nolist"><p>One moment…</p></div>' : VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -354,14 +354,14 @@ async function signedIn(j) {
   S.pinOn = j.pin_on !== false; saveP('pinOn', S.pinOn ? '1' : '0'); S.lockSecs = j.lock_secs || 30;
   const was = S.flyerBy;
   // The master PIN belongs to nobody on the door list, so no name stays marked on the work that follows.
-  if (j.master) { S.flyerBy = ''; saveP('flyerBy', ''); }
+  if (j.master) { S.flyerBy = ''; S.tourNew = false; saveP('flyerBy', ''); }
   S.master = !!j.master; saveP('master', j.master ? '1' : '');
   if (j.name) {
     S.flyerBy = j.name; saveP('flyerBy', j.name);
     if (j.prefs) await saveP('prefs:' + j.name, JSON.stringify(j.prefs));
     await usePrefs();
     if (classOnly()) { S.cat = 'classes'; S.cart = []; }
-    if (j.name !== was) S.tab = tabsNow()[0][0];
+    if (j.name !== was) { S.tab = tabsNow()[0][0]; S.cat = classMode() ? 'classes' : 'tickets'; } // a new person starts on Tickets (or Purchase classes)
   }
 }
 // In a browser on the live site there is no card reader (the M2 only pairs with the installed app), so the charge
@@ -1563,7 +1563,7 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#assignBtn', () => addRoleSheet());
-  // Tips in dollars or percent.
+  // Tips in dollars or percent: each tap switches.
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipUnit', S.tipMode); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
@@ -1768,7 +1768,7 @@ function wire() {
     S.reader = null; render(); toast(had ? 'Reader disconnected' : 'No reader is connected');
   });
   on('#lockNow', lock);
-  on('#tourBtn', () => tourGo(0));
+  on('#tourBtn', () => { if (S.tourNew) { S.tourNew = false; savePrefs(); } tourGo(0); });
   // The test register's data: the first tap asks, the second does it. Cleared stays cleared, on every device, until it is restored.
   if (TEST) on('[data-tdata]', async (b) => {
     const k = b.dataset.tdata; if (testBusy) return;
@@ -3217,14 +3217,15 @@ async function loadTab(once) {
 // (on this tablet and on the server) and come back when that person signs in or taps their name.
 function savePrefs() {
   if (!S.flyerBy) return;
-  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode };
+  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode, tourNew: !!S.tourNew };
   saveP('prefs:' + S.flyerBy, JSON.stringify(prefs)); api('prefs', { name: S.flyerBy, prefs }).catch(() => {});
 }
 async function usePrefs() {
   let p = null; try { p = S.flyerBy && JSON.parse((await loadP('prefs:' + S.flyerBy)) || 'null'); } catch {}
   // Tips are in dollars unless this person picked percent since Dec 30 (saved as tips; the older tip choice is ignored).
   S.tipMode = p?.tips === 'pct' ? 'pct' : 'usd'; saveP('tipUnit', S.tipMode);
-  if (!p) return;
+  S.tourNew = !!S.flyerBy && (!p || !!p.tourNew); // new here: the tour is offered at the top of every screen until they tap it
+  if (!p) { if (S.flyerBy && S.mode === 'classes') { S.mode = 'shows'; saveP('mode', S.mode); S.cat = 'tickets'; S.cart = []; } return; } // the last person's class view isn't theirs
   if (p.theme) { S.theme = p.theme; saveP('theme2', S.theme); applyTheme(); }
   if (Array.isArray(p.extraTabs)) { S.extraTabs = p.extraTabs; saveP('extraTabs', JSON.stringify(S.extraTabs)); }
   if (p.mode && p.mode !== S.mode) { S.mode = p.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; }
@@ -3278,7 +3279,7 @@ async function boot() {
   }
   // The start page reads this to know which site to load the newest screens from.
   if (!TEST) try { localStorage.setItem('rq_base', S.server); } catch {}
-  S.tipMode = (await loadP('tipUnit')) || 'usd';
+  S.tipMode = (await loadP('tipUnit')) || 'usd'; if (S.token && S.flyerBy) await usePrefs(); // reopened while still signed in
   // The test register opens on the PIN screen too, and any 4 numbers go through.
   if (TEST && !testIn && !(Number(await loadP('openUntil')) > Date.now())) { clearTimeout(slow); return pinPad($app, () => { testIn = true; boot(); }); }
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
