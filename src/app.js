@@ -219,7 +219,7 @@ const TOUR = {
     ['gear', '.gdoor', 'Who is working', 'Your name goes on the cash counts and payouts you do. Switch person puts the PIN pad up for someone else, and PINs is where you change your own.'],
     ['gear', '.lockrow', 'The PIN pad', 'How long the tablet can be asleep before it asks for a PIN again.'],
     ['gear', '.gconn', 'Connections', 'The internet and the card reader. A green dot is good, a red one is not. Find reader looks for it when it drops.'],
-    ['gear', '.gsect', 'Sections', 'Shows or classes, the waiver, tips in $ or %, and which screen you open on.'],
+    ['gear', '.gsect', 'Sections', 'Shows or classes, the waiver, and tips in $ or %.'],
     ['gear', '.glook', 'Your look', 'Text size and colors. They are yours and follow your PIN.'],
     ['gear', '#tipsBtn', 'Tooltips', 'Tap this on any screen for quick reminders. Pull down on a screen to refresh it.'],
     ['gear', '#tourBtn', 'That\'s everything', 'The tour is here whenever you want it again.'],
@@ -361,11 +361,9 @@ async function signedIn(j) {
     if (j.prefs) await saveP('prefs:' + j.name, JSON.stringify(j.prefs));
     await usePrefs();
     if (classOnly()) { S.cat = 'classes'; S.cart = []; }
-    if (j.name !== was) openOnTab();
+    if (j.name !== was) S.tab = tabsNow()[0][0];
   }
 }
-// Go to the tab this person opens on, when that tab exists in the section they are in.
-function openOnTab() { if (tabsNow().some(([k]) => k === S.openTab)) S.tab = S.openTab; }
 // In a browser on the live site there is no card reader (the M2 only pairs with the installed app), so the charge
 // circle shows a QR code instead: the buyer scans it and pays for their ticket on their own phone, through the site.
 const qrMode = () => !NATIVE && simOk === false;
@@ -895,7 +893,7 @@ const VIEWS = {
         <div class="gbtns"><button class="btn o sm" id="pingNow">Refresh</button>${NATIVE ? `${DROID && S.loc && S.loc !== 'granted' ? '<button class="btn o" id="allowLoc">Allow location</button>' : ''}<button class="btn o" id="findReader">Find reader</button>${S.server.includes('requiem-test') ? `<button class="btn o" id="simReader">Test reader</button>` : ''}` : simOff ? '<button class="btn o" id="findReader">Find reader</button>' : ''}${NATIVE || simOk ? `<button class="btn ${noReader() ? 'o' : 'bad'}" id="dropReader">Disconnect reader</button>` : ''}</div>
         ${S.reader && (S.reader.sw || (S.readerUpdate != null && S.readerTo)) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${S.reader.sw ? `reader software ${esc(S.reader.sw)}` : ''}${S.readerUpdate != null && S.readerTo ? ` · updating to ${esc(S.readerTo)}` : ''}</p>` : ''}
         <p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">${NATIVE ? (window.__remote ? `Screens updated ${esc(when(new Date(window.__remote * 1000).toISOString(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}` : 'Using the built in screens') : `Requiem ${esc(typeof __VERSION__ !== 'undefined' ? __VERSION__ : '')}`}</p>${NATIVE && /Android/.test(navigator.userAgent) ? `<p style="font-size:calc(12px*var(--tz,1));color:var(--muted)">Android web engine ${esc((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?')}</p>` : ''}</div>
-      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button><button class="chip" id="openTab">Opens on<br>${esc((tabsNow().find(([k]) => k === S.openTab) || tabsNow()[0])[1])}</button></div></div>
+      <div class="card gsect"${classOnly() ? ' hidden' : ''}><div class="grp">Sections</div><div style="display:flex;gap:calc(8px*var(--tz,1));flex-wrap:wrap">${[['shows', 'Shows'], ['classes', 'Classes']].map(([k, l]) => `<button class="chip${(S.mode || 'shows') === k ? ' on' : ''}" data-mode="${k}">${(S.mode || 'shows') === k ? '✓ ' : ''}${l}</button>`).join('')}<span style="width:100%;height:0"></span>${EXTRA.map(([k, l]) => `<button class="chip ${(S.extraTabs || []).includes(k) ? 'on' : ''}" data-xtab="${k}">${(S.extraTabs || []).includes(k) ? '✓ ' : ''}${l}</button>`).join('')}<button class="chip" id="tipMode">Tips in ${S.tipMode === 'pct' ? '%' : '$'}</button></div></div>
       <div class="card glook">${sizeRow()}<div class="grp">Look</div>${[1, 0].map((d) => `<div class="lkrow">${THEMES.filter((t) => t[2] === d).map((t) => `<button class="chip ${S.theme === t[0] ? 'on' : ''}" data-theme="${t[0]}" style="--sw:${t[4]};--sf:${t[5]}">${d ? 'dark' : 'light'}<br>${t[1]}</button>`).join('')}</div>`).join('')}${canBook() ? `<div class="grp" style="margin-top:calc(6px*var(--tz,1))">Roles</div><div class="rolechips">${allRoles().map((r) => `<button class="chip${S.roleAsk === r ? ' ask' : ''}" data-rmrole="${esc(r)}"${lw(r)}>${S.roleAsk === r ? 'remove?' : esc(r)}</button>`).join('')}<button class="chip addrole${S.roleAdd ? ' on' : ''}" id="roleAdd">add role</button></div>${S.roleAdd ? '<div class="rolein"><input id="roleNew" placeholder="Like Sound or Bar" enterkeyhint="done"><button class="chip" id="roleSave">add</button></div>' : ''}` : ''}</div>
 </div>`;
   },
@@ -1565,9 +1563,8 @@ function wire() {
   on('[data-set]', (b) => setSheet(+b.dataset.set));
   on('#addSet', () => setSheet(null));
   on('#assignBtn', () => addRoleSheet());
-  // Tips in dollars or percent, and the tab the register opens on: each tap moves to the next choice.
+  // Tips in dollars or percent.
   on('#tipMode', () => { S.tipMode = S.tipMode === 'pct' ? 'usd' : 'pct'; saveP('tipUnit', S.tipMode); savePrefs(); render(); });
-  on('#openTab', () => { const t = tabsNow().map(([k]) => k).filter((k) => k !== 'gear'); S.openTab = t[(Math.max(0, t.indexOf(S.openTab)) + 1) % t.length]; saveP('openTab', S.openTab); savePrefs(); render(); });
   on('#doorAdd', doorAddSheet);
   on('#pinSheet', () => sheet(`<h2>PINs</h2><div class="prow" style="justify-content:center"><button class="pcirc" id="newPin" style="margin:0 0 calc(6px*var(--tz,1))">Reset my PIN</button>${/^lief\b/i.test(myName()) ? '<button class="pcirc" id="newMaster" style="margin:0 0 calc(6px*var(--tz,1))">Set master PIN</button>' : ''}</div>${/^lief\b/i.test(myName()) ? `<div class="grp">Reset someone's PIN</div><div class="prow">${peopleFor('Door').filter((n) => n !== myName()).map((n) => `<button class="chip big" data-an="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div>` : ''}
     ${/^lief\b/i.test(myName()) ? `<p style="color:var(--muted);margin:calc(10px*var(--tz,1)) 0 0">Resetting someone takes the master PIN.</p><div class="grp">Send a link to set a PIN</div><div class="prow">${peopleFor('Door').map((n) => `<button class="chip big" data-pl="${esc(n)}"${lw(firstOf(n))}>${esc(firstOf(n))}</button>`).join('')}</div><div class="grp">Claude</div><div id="claudeRow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);min-height:calc(40px*var(--tz,1))">Checking…</div>` : ''}`, (v, close) => {
@@ -3216,11 +3213,11 @@ async function loadTab(once) {
   } catch (e) { toast(e.message, true); }
 }
 
-// Each door person keeps their own look, sections, waiver switch, tip row and opening tab. They save as that person changes them
+// Each door person keeps their own look, sections, waiver switch and tip row. They save as that person changes them
 // (on this tablet and on the server) and come back when that person signs in or taps their name.
 function savePrefs() {
   if (!S.flyerBy) return;
-  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode, tab: S.openTab };
+  const prefs = { theme: S.theme, mode: S.mode, extraTabs: S.extraTabs, tips: S.tipMode };
   saveP('prefs:' + S.flyerBy, JSON.stringify(prefs)); api('prefs', { name: S.flyerBy, prefs }).catch(() => {});
 }
 async function usePrefs() {
@@ -3231,7 +3228,6 @@ async function usePrefs() {
   if (p.theme) { S.theme = p.theme; saveP('theme2', S.theme); applyTheme(); }
   if (Array.isArray(p.extraTabs)) { S.extraTabs = p.extraTabs; saveP('extraTabs', JSON.stringify(S.extraTabs)); }
   if (p.mode && p.mode !== S.mode) { S.mode = p.mode; saveP('mode', S.mode); S.cat = classMode() ? 'classes' : 'tickets'; S.cart = []; }
-  if (p.tab) { S.openTab = p.tab; saveP('openTab', p.tab); }
 }
 // Each look: saved name, label, dark or light, the color the iPad's status bar takes, and the two colors of its button in Settings.
 // Dark looks run in rainbow order (red to violet), light looks the other way (violet to red); gray closes each row.
@@ -3282,8 +3278,7 @@ async function boot() {
   }
   // The start page reads this to know which site to load the newest screens from.
   if (!TEST) try { localStorage.setItem('rq_base', S.server); } catch {}
-  S.tipMode = (await loadP('tipUnit')) || 'usd'; S.openTab = (await loadP('openTab')) || '';
-  openOnTab();
+  S.tipMode = (await loadP('tipUnit')) || 'usd';
   // The test register opens on the PIN screen too, and any 4 numbers go through.
   if (TEST && !testIn && !(Number(await loadP('openUntil')) > Date.now())) { clearTimeout(slow); return pinPad($app, () => { testIn = true; boot(); }); }
   // With the PIN switched off (the test site) an empty PIN signs in. Otherwise a tablet that is still signed in
