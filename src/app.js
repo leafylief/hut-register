@@ -179,6 +179,106 @@ function tipsFollow() {
     p.b.style.visibility = p.ring.style.visibility = ok ? '' : 'hidden'; if (ok) { p.b.style.left = x + 'px'; p.b.style.top = y + 'px'; Object.assign(p.ring.style, { left: n.left - 4 + 'px', top: n.top - 4 + 'px', width: n.width + 8 + 'px', height: n.height + 8 + 'px' }); } } });
 }
 document.addEventListener('scroll', tipsFollow, { capture: true, passive: true }); addEventListener('resize', tipsFollow);
+// The tour: a walk through every screen, one card at a time, with a light on the thing each card is about. It starts from
+// Settings. Nothing under it can be tapped while it runs, so nothing sells or changes. Each step: the tab it is on, what it
+// points at (none: just the card), its title and words. c: which side of the register to show. cart: the sale has to be
+// open to see it (on a phone). l: only Lief sees it.
+const TOUR = {
+  shows: [
+    ['sell', '', 'Welcome to Requiem', 'A look around every screen. Nothing sells or changes while the tour is on.'],
+    ['sell', '#evPick', 'The night', 'Everything on every screen belongs to this show. Tap it to switch to another one.'],
+    ['sell', '.tabs', 'The screens', 'These take you around. The tour goes through them one by one.'],
+    ['sell', '.fpanel .flycol', 'Tickets', 'This is the show being sold. Its date and door price are under the flyer.', { c: 'tickets' }],
+    ['sell', '.tcol [data-add]', 'Other shows', 'When there is more than one, their flyers sit beside this one. Tap a flyer to sell that show instead.', { c: 'tickets' }],
+    ['sell', '#pastBtn2', 'Past shows', 'Look back at how an old show sold.', { c: 'tickets' }],
+    ['sell', '.stepper', 'How many', '− and + change how many tickets are in the sale.', { c: 'tickets' }],
+    ['sell', '.fpanel .pextras,.slidebox', 'The price', 'Tap a discount to use it and tap it again to take it off. A sliding scale show has a slider here, and a $ to type any price.', { c: 'tickets' }],
+    ['sell', '[data-cat="drinks"]', 'Drinks and snacks', 'The bar is up here. Tickets and drinks can go in the same sale.', { c: 'drinks' }],
+    ['sell', '.itile[data-add]', 'Add a drink', 'Tap it once for each one. Hold a drink and drag it to move it.', { c: 'drinks' }],
+    ['sell', '#editItems', 'Edit the menu', 'Add, rename, reprice or hide drinks and snacks.', { c: 'drinks' }],
+    ['sell', '.cart', 'The sale', 'What they are buying, with the tax and total. Clear empties it.', { c: 'drinks', cart: 1 }],
+    ['sell', '#cash', 'Cash', 'Shows the cash total, which has no tax on it. Take the money, then tap Paid.', { c: 'drinks', cart: 1 }],
+    ['sell', '#charge', 'Card', 'Turn the screen to them. They pick a tip, tap Confirm, then tap or insert their card on the reader. In a web browser this is a QR code for tickets instead.', { c: 'drinks', cart: 1 }],
+    ['money', '.card.drawer', 'Cash drawer', 'How much cash should be in the box right now. It follows every cash sale and cash payout.'],
+    ['money', '.acts4', 'Moving cash', 'Put in the starting cash, add some, take some out, or count the drawer. A count says if it is over or short.'],
+    ['money', '.card.tsales:not(.dsales):not(.rsales)', 'Ticket sales', 'How many tickets sold and how they were paid, plus who came in.'],
+    ['money', '.dsales', 'Drink sales', 'Tap a line to see each drink. Tips are counted here too.'],
+    ['money', '.rsales', 'Revenue', 'What came in, then tax, fees, payouts and expenses, down to what is left. Lines with a + open up.'],
+    ['money', '.payouts', 'Payouts', 'Tap the $ to set what someone gets. Pay marks it paid in cash or on Square. Tap paid to undo it.'],
+    ['money', '.salesfind', 'Transactions', 'Every sale for the night. A refund asks for a PIN first.'],
+    ['list', '.glpage .stat', 'Guest list', 'Tickets sold, people in the door, and names on the list. Tap a circle to see only those, tap again for everyone.'],
+    ['list', '.tapin', 'Check someone in', 'Tap a name when they walk in and it gets crossed off. Tap again if it was a mistake.'],
+    ['list', '.plusbtn', 'Plus ones', 'Each +1 circle is one more person. Tap it when they are here. Hold a guest\'s name to give them another.'],
+    ['list', '.dsline', 'Door sales', 'Everyone who pays at the door is counted together on one line above the ticket names. Tap it to see each sale.'],
+    ['list', '.glbar', 'Add a name', 'Type a name here to put it on the list. +1 gives them a guest.'],
+    ['show', '.lineup3 .lcol:nth-child(1)', 'Line up', 'The artists for the night. Tap one to set their time.'],
+    ['show', '.lineup3 .lcol:nth-child(2)', 'Crew', 'Who is on each job. Tap Assign to put one or more people on it.'],
+    ['show', '.stafflist', 'Staff', 'Everyone\'s phone number.'],
+    ['vibe', '.vibe', 'Etiquette', 'How we do. Guests see this on the pay screen too.'],
+    ['waiver', '.page.waiver', 'Waiver', 'Hand them the tablet. They read it, fill it in and sign with a finger.'],
+    ['gear', '.gdoor', 'Who is working', 'Your name goes on the cash counts and payouts you do. Switch person puts the PIN pad up for someone else, and PINs is where you change your own.'],
+    ['gear', '.lockrow', 'The PIN pad', 'How long the tablet can be asleep before it asks for a PIN again.'],
+    ['gear', '.gconn', 'Connections', 'The internet and the card reader. A green dot is good, a red one is not. Find reader looks for it when it drops.'],
+    ['gear', '.gsect', 'Sections', 'Shows or classes, the waiver, tips in $ or %, and which screen you open on.'],
+    ['gear', '.glook', 'Your look', 'Text size and colors. They are yours and follow your PIN.'],
+    ['gear', '#tipsBtn', 'Tooltips', 'Tap this on any screen for quick reminders. Pull down on a screen to refresh it.'],
+    ['gear', '#tourBtn', 'That\'s everything', 'The tour is here whenever you want it again.'],
+  ],
+  classes: [
+    ['buy', '', 'Welcome to Requiem', 'A look around every screen. Nothing sells or changes while the tour is on.'],
+    ['buy', '.tabs', 'The screens', 'These take you around. The tour goes through them one by one.'],
+    ['buy', '.stage .grid.narrow', 'Classes', 'Tap the class they want.'],
+    ['buy', '.optchip', 'One class or a pack', 'Sell a single class or a pack of them.'],
+    ['buy', '.fpanel .datechip', 'The date', 'For a single class, tap the date to put it in the sale.'],
+    ['buy', '.cart', 'The sale', 'What they are buying, with the tax and total. Clear empties it.', { cart: 1 }],
+    ['buy', '#cash', 'Cash', 'Shows the cash total, which has no tax on it. Take the money, then tap Paid.', { cart: 1 }],
+    ['buy', '#charge', 'Card', 'Turn the screen to them. They tap Confirm, then tap or insert their card on the reader.', { cart: 1 }],
+    ['cin', '.cihead', 'Check in', 'Pick the class and date. It counts who is booked, here and still to come.'],
+    ['cin', '.cigrid', 'Who is booked', 'Tap a name when they walk in. Tap again if it was a mistake.'],
+    ['cin', '#ciq', 'Walk ins', 'Look someone up to use a class from their pack or sell them a drop in. New person adds someone who has never been here.'],
+    ['drinks', '.itile[data-add]', 'Drinks', 'Tap it once for each one. Hold a drink and drag it to move it.'],
+    ['drinks', '#editItems', 'Edit the menu', 'Add, rename, reprice or hide drinks and snacks.'],
+    ['sales', '.salesfind', 'Sales', 'Every class sale. A refund asks for a PIN first.'],
+    ['cal', '.calwrap', 'Calendar', 'Every class coming up and how many are booked. Tap one to check people in.'],
+    ['waiver', '.page.waiver', 'Waiver', 'Hand them the tablet. They read it, fill it in and sign with a finger.'],
+  ],
+};
+TOUR.classes.push(...TOUR.shows.filter((x) => x[0] === 'gear'));
+const tourSteps = () => { const on = new Set(tabsNow().map(([k]) => k)); return TOUR[classMode() ? 'classes' : 'shows'].filter(([k, s]) => on.has(k) && (s !== '.lockrow' || S.pinOn) && (s !== '.gsect' || !classOnly())); };
+let tour = null; // the step showing and what was on screen before the tour
+function tourGo(i) {
+  const steps = tourSteps(); if (i < 0) return; if (i >= steps.length) return tourEnd();
+  tour ||= { was: { tab: S.tab, cat: S.cat, cartOpen: S.cartOpen } };
+  const [k, , , , o = {}] = steps[i], move = S.tab !== k; tour.i = i; S.tipsOpen = false;
+  S.tab = k; if (o.c) S.cat = o.c; S.cartOpen = !!o.cart; render(); if (move) loadTab(); tourDraw(true);
+}
+function tourEnd(back = true) {
+  document.querySelector('.tour')?.remove(); if (!tour) return;
+  Object.assign(S, tour.was); tour = null; if (back) { render(); loadTab(true); }
+}
+// Lights up the step's thing and sets the card beside it, or over the bottom of it when it fills the screen. go: scroll to it first.
+function tourDraw(go) {
+  if (!tour || locked) return;
+  const steps = tourSteps(), i = tour.i, [, sel, h, t] = steps[i], G = 14;
+  let box = document.querySelector('.tour');
+  if (!box) { box = document.createElement('div'); box.className = 'tour'; box.innerHTML = '<div class="tourlit"></div><div class="tourcard" role="dialog" aria-live="polite"></div>'; document.body.appendChild(box); go = true; }
+  const lit = box.firstElementChild, card = box.lastElementChild, last = i === steps.length - 1;
+  if (go) {
+    card.innerHTML = `<small>${i + 1} of ${steps.length}</small><h3>${esc(h)}</h3><p>${esc(t)}</p><div>${last ? '' : '<button data-t="x">end tour</button>'}${i ? '<button data-t="b">back</button>' : ''}<button data-t="n" class="on">${last ? 'done' : i ? 'next' : 'start'}</button></div>`;
+    card.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { tap(); b.dataset.t === 'x' ? tourEnd() : tourGo(tour.i + (b.dataset.t === 'b' ? -1 : 1)); });
+  }
+  const el = sel ? [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width) : null;
+  if (el && (go || tour.el !== sel + i)) { tour.el = sel + i; el.scrollIntoView({ block: el.offsetHeight > innerHeight * .6 ? 'start' : 'center', inline: 'nearest' }); }
+  const r = el?.getBoundingClientRect(), W = innerWidth, H = innerHeight, w = card.offsetWidth, c = card.offsetHeight;
+  box.classList.toggle('bare', !r);
+  if (!r) return Object.assign(card.style, { left: (W - w) / 2 + 'px', top: (H - c) / 2 + 'px' });
+  const L = Math.max(4, r.left - 6), T = Math.max(4, r.top - 6), R = Math.min(W - 4, r.right + 6), B = Math.min(H - 4, r.bottom + 6);
+  Object.assign(lit.style, { left: L + 'px', top: T + 'px', width: R - L + 'px', height: B - T + 'px' });
+  const x = Math.max(8, Math.min(W - w - 8, (L + R - w) / 2)), y = Math.max(8, Math.min(H - c - 8, (T + B - c) / 2));
+  const [a, b] = [[x, B + G], [x, T - c - G], [R + G, y], [L - w - G, y]].find(([p, q]) => p >= 8 && p + w <= W - 8 && q >= 8 && q + c <= H - 8) || [x, H - c - 16];
+  Object.assign(card.style, { left: a + 'px', top: b + 'px' });
+}
+addEventListener('resize', () => tourDraw());
 const TABS = [['sell', 'Tickets'], ['money', 'Cash'], ['list', 'Guest list'], ['show', 'Line up'], ['vibe', 'Etiquette'], ['waiver', 'Waiver'], ['gear', 'Settings']];
 // Extra tabs stay hidden until someone switches them on in Settings.
 const EXTRA = [['waiver', 'Waiver']];
@@ -237,7 +337,7 @@ function render() {
   $app.innerHTML = `
     <div class="top"><img src="${IMG}requiem-mark.svg" alt="Requiem" class="rqlogo">
       ${classMode() ? '<div class="ev" style="cursor:default"><span>Classes</span></div>' : `<button class="ev" id="evPick">`}${classMode() ? '' : `${curEv ? `${curEv.flyer ? `<img src="${esc(curEv.flyer)}" alt="">` : ''}<span><small>${esc(when(curEv.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}</small>${esc(curEv.class_name || curEv.title)}</span>` : S.catalog ? '<span>Pick a night</span>' : '<span></span>'}</button>`}
-      ${S.tab === 'gear' ? '<button id="reloadApp" class="tipsbtn hdrref">refresh app</button>' : NATIVE ? '' : '<button id="webRefresh" class="tipsbtn hdrref" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
+      ${S.tab === 'gear' ? '<button id="reloadApp" class="tipsbtn hdrref">refresh app</button><button id="tourBtn" class="tipsbtn">tour</button>' : NATIVE ? '' : '<button id="webRefresh" class="tipsbtn hdrref" aria-label="Refresh">refresh</button>'}<button id="tipsBtn" class="tipsbtn${S.tipsOpen ? ' on' : ''}" aria-label="Tooltips for this screen">tooltips</button></div>
     <div class="main">${S.noList && !S.catalog ? noListCard() : !S.catalog && !/^(gear|vibe|waiver)$/.test(S.tab) ? '<div class="nolist"><p>One moment…</p></div>' : VIEWS[S.tab]()}</div>
     <nav class="tabs">${tabsNow().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${I[k]}<span>${l}</span></button>`).join('')}</nav>`;
   if (keep) { const np = $app.querySelector('.main .page'); if (np) np.scrollTop = keep; }
@@ -245,6 +345,7 @@ function render() {
   wire(); inkFit();
   quoteCheck();
   if (S.tipsOpen) setTimeout(placeTips, 0); else document.querySelector('.tiplayer')?.remove();
+  if (tour) setTimeout(tourDraw, 0);
 }
 
 // Signed in: keep the sign in, who it is, the tablet's mark, and that person's saved settings.
@@ -373,7 +474,7 @@ let locked = false, pinPassed = false; // pinPassed: a PIN was typed on this cov
 function unlock() { locked = false; document.querySelector('.lockcover')?.remove(); render(); loadTab(true); keepUp(); }
 function lock() { if (!locked && S.token && S.pinOn) cover(); }
 function cover() {
-  locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips
+  locked = true; document.activeElement?.blur?.(); S.tipsOpen = false; tourEnd(false); document.querySelector('.tiplayer')?.remove(); // the sign in pad gets no tooltips or tour
   const c = document.createElement('div'); c.className = 'lockcover'; document.body.appendChild(c);
   pinPad(c, () => { pinPassed = true; unlock(); });
 }
@@ -1670,6 +1771,7 @@ function wire() {
     S.reader = null; render(); toast(had ? 'Reader disconnected' : 'No reader is connected');
   });
   on('#lockNow', lock);
+  on('#tourBtn', () => tourGo(0));
   // The test register's data: the first tap asks, the second does it. Cleared stays cleared, on every device, until it is restored.
   if (TEST) on('[data-tdata]', async (b) => {
     const k = b.dataset.tdata; if (testBusy) return;
@@ -2058,7 +2160,7 @@ setInterval(moneyPoll, 30000);
 // The test register says it once for its finished night, so there is something to see.
 let evenAsk = false;
 async function evenPoll() {
-  const id = S.eventId, key = 'even:' + id, free = () => calm() && S.eventId === id && !document.querySelector('.custscreen,.paysc');
+  const id = S.eventId, key = 'even:' + id, free = () => calm() && !tour && S.eventId === id && !document.querySelector('.custscreen,.paysc');
   if (evenAsk || !id || classMode() || (over() && !TEST) || !free()) return; evenAsk = true;
   try {
     const was = (await loadP(key)) || (TEST ? '0' : ''); if (was === 'done') return;
@@ -2759,7 +2861,7 @@ const webV = Number(document.querySelector('link[href*=".css?v="]')?.href.split(
 // A sale is under way when anything is in the cart beyond the one ticket every sale starts with, or when a customer or pop up screen is open.
 // Only the ticket every sale starts with is in the cart, and nobody has touched it.
 const untouched = () => S.cart.length === 1 && !!S.cart[0].auto && S.cart[0].qty === 1 && !S.customer && !S.discount;
-const midSale = () => waiting > 0 || S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
+const midSale = () => tour || waiting > 0 || S.cart.length > 1 || S.cart.some((l) => l.qty > 1 || l.product_id !== S.flyerFor) || !!S.customer || !!S.discount || !!document.querySelector('.veil,.custscreen,.lockcover');
 // The push writes its number (RQ_V) and the stylesheet into this file, so code and looks always belong together. A page opened in the seconds a
 // push takes to spread can still be handed the version before under the new number. Nothing starts over for a version until its code is really out,
 // and code that finds itself older than the page asked for keeps asking for the right one until it is.
@@ -3055,7 +3157,7 @@ let pullY = null, pullX = 0, pullEl = null;
 const pullBar = () => document.getElementById('pullbar') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pullbar', textContent: 'refresh' }));
 document.addEventListener('touchstart', (e) => {
   pullY = null;
-  if (locked || !S.token || e.touches.length !== 1 || e.target.closest('.veil,.sheet,.lockcover,input,textarea,.cart')) return;
+  if (locked || !S.token || e.touches.length !== 1 || e.target.closest('.veil,.sheet,.lockcover,.tour,input,textarea,.cart')) return;
   for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return;
   pullY = e.touches[0].clientY; pullX = e.touches[0].clientX; pullEl = pullBar(); pullEl.classList.remove('rest');
 }, { passive: true });
