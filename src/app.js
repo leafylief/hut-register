@@ -2424,14 +2424,15 @@ function fitDrinks() {
   g.style.setProperty('--dt', Math.max(84 * TZ, fit) + 'px');
 }
 window.addEventListener('resize', fitDrinks);
-// Every drink (or, from the snacks page, every snack), hidden ones too. The circle on the right shows or hides one on the register; tapping its
-// name opens it to change the name, price or photo.
+// Every drink (or, from the snacks page, every snack), hidden ones too. The circle on the right shows or hides one on the register. The name
+// is typed over right there, and the photo opens the whole thing: name, price, photo, drink or snack.
 async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
   const only = (l) => l.filter((p) => (p.category === 'snacks') === (cat === 'snacks'));
   let list; try { list = only((await api('items')).items); } catch (e) { return toast(e.message, true); }
   sheet(`<div class="ashead"><h2>${cat === 'snacks' ? 'Snacks' : 'Drinks'}</h2><span><button class="btn o" data-qr>Photos from phone</button><button class="btn main" data-new>New</button></span></div><div class="itlist"></div>
     <div class="acts"><button class="btn o" data-x>Done</button></div>`, (v, close) => {
-    const done = async () => { close(); await loadCatalog(); render(); };
+    let saving = null; // a name still on its way when Done is tapped lands before the drinks are drawn again
+    const done = async () => { document.activeElement?.blur(); await saving; close(); await loadCatalog(); render(); };
     v.onclick = (e) => { if (e.target === v) done(); };
     v.querySelector('[data-x]').onclick = done;
     v.querySelector('[data-new]').onclick = () => { close(); itemSheet(null, cat); };
@@ -2444,13 +2445,18 @@ async function itemsSheet(cat = S.cat === 'snacks' ? 'snacks' : 'drinks') {
         <div class="acts"><button class="btn main" data-x>Done</button></div>`, (w, shut) => { w.querySelector('[data-x]').onclick = () => { shut(); close(); itemsSheet(cat); }; });
     };
     const draw = () => {
-      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><button class="itname" data-ie="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b></span></button><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
+      v.querySelector('.itlist').innerHTML = list.map((p) => `<div class="itrow${p.active ? '' : ' off'}"><div class="itname"><button data-ie="${p.id}" aria-label="Photo and more for ${esc(p.name)}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}</button><textarea data-inm="${p.id}" rows="1" maxlength="40" aria-label="Name" autocomplete="off" enterkeyhint="done">${esc(p.name)}</textarea></div><button class="itpr" data-ipr="${p.id}">${short(p.price_cents)}</button><button class="toggle${p.active ? ' on' : ''}" data-it="${p.id}">${p.active ? 'On' : 'Hidden'}</button></div>`).join('');
       v.querySelectorAll('[data-it]').forEach((b) => b.onclick = async () => {
         tap(); const p = list.find((x) => x.id === b.dataset.it); p.active = !p.active; draw();
         try { await api('item', { id: p.id, active: p.active }); } catch (e) { p.active = !p.active; draw(); toast(e.message, true); }
       });
       // The price circle sets a new price right there.
       v.querySelectorAll('[data-ipr]').forEach((b) => b.onclick = () => { tap(); const p = list.find((x) => x.id === b.dataset.ipr); amountSheet('Price of ' + p.name, p.price_cents, async (c, s) => { if (!s.querySelector('#as').value.trim()) return; list = only((await api('item', { id: p.id, price_cents: c })).items); draw(); }); });
+      // Leaving the name saves it. One that is empty or already taken goes back to how it was.
+      v.querySelectorAll('[data-inm]').forEach((n) => { const fit = () => { n.style.height = 'auto'; n.style.height = n.scrollHeight + 'px'; }; fit(); n.oninput = fit; // a long name takes a second line
+        n.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } }; n.onchange = () => { const p = list.find((x) => x.id === n.dataset.inm), was = p.name, name = n.value.replace(/\s+/g, ' ').trim();
+        if (!name || name === was) return void (n.value = was);
+        p.name = name; saving = api('item', { id: p.id, name }).then(() => toast('Name saved'), (e) => { p.name = was; n.value = was; toast(e.message, true); }); }; });
       v.querySelectorAll('[data-ie]').forEach((b) => b.onclick = () => { close(); itemSheet(list.find((x) => x.id === b.dataset.ie), cat); });
     };
     draw();

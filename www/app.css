@@ -763,7 +763,7 @@ html .paydrawer .pdacts [data-pgo]{background:#cdeedd!important;color:#1b7350!im
 .itile .tile.edit{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--ink)}.itile .tile.edit i{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:13px}
 .itlist{max-height:52vh;overflow-y:auto}.itrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.itrow.off .itname{opacity:.5}
 .itname{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;font:inherit;text-align:left;min-width:0;padding:0}.itname img,.itname i{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:var(--line)}
-.itname span{display:flex;flex-direction:column;min-width:0}
+.itname button{background:none;border:0;padding:0;flex:none;line-height:0}.itname button>*{display:block}.itname textarea{resize:none;overflow:hidden;line-height:1.25;flex:1;min-width:0;font:inherit;font-weight:700;color:inherit;background:none;border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:8px 2px}.itname textarea:focus{outline:0;border-bottom:1px solid var(--green)}
 .itrow .toggle{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:12px;border:1px solid var(--line)}html .itrow .toggle.on{color:#1b7350;border-color:#1b7350;background:transparent}html.dark .itrow .toggle.on{color:#8fe3bb;border-color:#8fe3bb;background:#173d2b}
 .ashead [data-new]{width:58px;height:58px;border-radius:50%;padding:0;flex:none;font-size:13px}
 .itedit{display:flex;gap:14px;align-items:flex-start}.itedit>div{flex:1;min-width:0}.itedit label{display:block;margin-top:8px}
