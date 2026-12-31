@@ -694,7 +694,9 @@ const VIEWS = {
   list() {
     const abc = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     const paid = [...S.guests.filter((g) => g.grp === 'tickets').map((g) => ({ ...g, via: g.paid_via || 'cash', kind: 'g' })),
-      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: viaOf(b), plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, sale: b.sale, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
+      ...S.bookings.map((b) => ({ id: b.id, name: b.name || 'Walk up', via: viaOf(b), plus: 0, plus_in: 0, checked_in_at: b.checked_in_at, amount_cents: b.amount_cents, kind: 'b', qty: b.qty, sale: b.sale, with: b.with, ...('stroke' in b ? { stroke: b.stroke } : {}) }))].sort(abc);
+    // Extra tickets with no name of their own stand by the buyer as +1 circles. Each is still its own ticket, counted and checked in by itself.
+    const byId = new Map(paid.map((p) => [p.id, p])), solo = paid.filter((p) => { const h = p.with && byId.get(p.with); if (h) (h.extra ||= []).push(p); return !h; });
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
@@ -709,14 +711,14 @@ const VIEWS = {
     return `<div class="showcols"><div class="page glpage">
       <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>${sqWarn()}
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
-        <div class="rowgrid">${doorLine()}${paid.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${doorLine()}${solo.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
-        <div class="rowgrid">${[doorLine(), ...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...paid.filter((p) => p.checked_in_at && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">no one is dancing...yet...</p>'}</div></div>${bar}</div></div>`
+        <div class="rowgrid">${[doorLine(), ...S.guests.filter((g) => g.checked_in_at || g.plus_in).sort(abc).map((g) => guestRow(g)), ...solo.filter((p) => (p.checked_in_at || p.extra?.some((x) => x.checked_in_at)) && p.kind === 'b' && !p.sale).map(paidRow)].join('') || '<p style="color:var(--muted)">no one is dancing...yet...</p>'}</div></div>${bar}</div></div>`
       // Three stacks: tickets on their own, guests, and friends with crew under them. Narrow screens put the last two under each other.
       : `<div class="glcols${S.glView === 'list' ? ' three' : ''}">${((c) => `${c.tickets ? `<div class="glc a">${c.tickets}</div>` : ''}<div class="glc b">${c.guests}</div><div class="glc c">${c.friends}${c.crew}</div>`)(Object.fromEntries([['tickets', 'Tickets'], ['guests', 'Guests'], ['crew', 'Requiem crew'], ['friends', 'Friends']].filter(([k]) => k !== 'tickets' || S.glView !== 'list').map(([k, l]) => [k, (() => {
         const of = k === 'tickets' ? paid : list.filter((x) => (k === 'crew' ? x.grp === 'permanent' || x.grp === 'crew' : x.grp === k));
-        const rows = k === 'crew' ? crewRows : k === 'tickets' ? doorLine() + of.filter((x) => !x.sale).map(paidRow).join('') : of.map((x) => guestRow(x)).join('');
-        return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames${k === 'tickets' && of.filter((x) => !x.sale).length > 12 ? ' many' : ''}">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
+        const rows = k === 'crew' ? crewRows : k === 'tickets' ? doorLine() + solo.filter((x) => !x.sale).map(paidRow).join('') : of.map((x) => guestRow(x)).join('');
+        return `<div class="card gl-${k}${shut('gl' + k)}${S.delMode === k ? ' delmode' : ''}"><div class="hrow"><h3 data-fold="gl${k}">${l}${cnt(of)}</h3></div><div class="glnames${k === 'tickets' && solo.filter((x) => !x.sale).length > 12 ? ' many' : ''}">${rows || `<p style="color:var(--muted)">${k === 'tickets' ? 'No tickets sold yet.' : k === 'crew' ? 'No crew yet.' : 'No one yet.'}</p>`}</div></div>`; })()])))}</div>${bar}</div></div>`}`;
   },
 
   show() {
@@ -1365,7 +1367,9 @@ function doorSheet(quick) {
 function paidRow(p) {
   const tag = `<span class="via v-${esc(String(p.via || 'cash'))}">${payLabel(p.via)}</span>`;
   if (p.kind === 'g') return guestRow(p, tag);
-  return `<button class="row tapin${p.checked_in_at ? ' isin' : ''}" ${p.checked_in_at ? `data-bout="${p.id}"` : `data-bin="${p.id}"`} aria-pressed="${!!p.checked_in_at}"><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${p.amount_cents ? ' ' + money(p.amount_cents) : ''}</small></div></button>`;
+  const x = p.extra || [], cents = x.reduce((a, e) => a + (e.amount_cents || 0), p.amount_cents || 0), at = (e) => (e.checked_in_at ? `data-bout="${e.id}"` : `data-bin="${e.id}"`);
+  const row = (cls) => `<button class="${cls} tapin${p.checked_in_at ? ' isin' : ''}" ${at(p)} aria-pressed="${!!p.checked_in_at}"><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${cents ? ' ' + money(cents) : ''}</small></div></button>`;
+  return x.length ? `<div class="row glrow">${row('gname')}${x.map((e) => `<button class="plusbtn${e.checked_in_at ? ' isin' : ''}" ${at(e)} aria-pressed="${!!e.checked_in_at}" aria-label="${esc(e.name)}">+1</button>`).join('')}</div>` : row('row');
 }
 // The list only keeps how many of someone's plus ones came, not which circles. So that each +1 circle works as its
 // own switch, this tablet remembers which ones were tapped; when the count from the list doesn't match (another
@@ -1641,9 +1645,9 @@ function wire() {
   // Draw a line across a name to check them in with it, or to add to the line of someone who is in.
   { ok: (b) => { const g = G(b.dataset.gin || b.dataset.gundo); return !!g; }, done: (b, s) => { const g = G(b.dataset.gin || b.dataset.gundo); if (g) (g.checked_in_at ? over(g, s, paintG, 'door/guestin', { guest_id: g.id, plus_in: g.plus_in || 0 }) : guestIn(g, s)); } });
   fast('[data-bin],[data-bout]', (b) => { const x = B(b.dataset.bin || b.dataset.bout); if (!x) return; const out = !!x.checked_in_at;
-    const s = out ? '' : inkTap(b);
-    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, (ms) => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(x.name)} is ${out ? 'out' : 'in'}`); }, null,
-  { ok: (b) => !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, (ms) => api('door/checkin', { booking_id: x.id, stroke: s }, 0, ms), `${first(x.name)} is in`); } });
+    const s = out || b.matches('.plusbtn') ? '' : inkTap(b); // a +1 circle just lights up, no line
+    quick(x, paintB, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, (ms) => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(x.name)}${x.with ? "'s +1" : ''} is ${out ? 'out' : 'in'}`); }, null,
+  { ok: (b) => !b.matches('.plusbtn') && !!B(b.dataset.bin || b.dataset.bout), done: (b, s) => { const x = B(b.dataset.bin || b.dataset.bout); if (x?.checked_in_at) over(x, s, paintB, 'door/checkin', { booking_id: x.id }); else if (x) quick(x, paintB, () => { x.checked_in_at = nowIso(); mark(x, s); }, (ms) => api('door/checkin', { booking_id: x.id, stroke: s }, 0, ms), `${first(x.name)} is in`); } });
   const paintC = (x) => document.querySelectorAll(`[data-cib="${x.id}"]`).forEach((el) => inkPut(el, x));
   const cib = (b, s) => { const x = (S.ci.bookings || []).find((y) => y.id === b.dataset.cib); if (!x) return; const out = !!x.checked_in_at; if (out) s = ''; else s ||= inkTap(b);
     quick(x, paintC, () => { x.checked_in_at = out ? null : nowIso(); mark(x, s); }, (ms) => api(out ? 'door/checkout' : 'door/checkin', { booking_id: x.id, ...(s ? { stroke: s } : {}) }, 0, ms), `${first(x.name)} is ${out ? 'out' : 'in'}`, ciLoad); };
