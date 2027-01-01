@@ -1487,7 +1487,7 @@ function paidRow(p) {
   if (p.kind === 'g') return guestRow(p, tag);
   const x = p.extra || [], cents = x.reduce((a, e) => a + (e.amount_cents || 0), p.amount_cents || 0), at = (e) => (e.checked_in_at ? `data-bout="${e.id}"` : `data-bin="${e.id}"`);
   const row = (cls) => `<button class="${cls} tapin${p.checked_in_at ? ' isin' : ''}" ${at(p)} aria-pressed="${!!p.checked_in_at}"><div class="n"><b>${swipe(p.name, p)}</b><small>${tag}${cents ? ' ' + money(cents) : ''}</small></div></button>`;
-  return x.length ? `<div class="row glrow">${row('gname')}${x.map((e) => `<button class="plusbtn${e.checked_in_at ? ' isin' : ''}" ${at(e)} aria-pressed="${!!e.checked_in_at}" aria-label="${esc(e.name)}">+1</button>`).join('')}</div>` : row('row');
+  return x.length ? `<div class="row glrow${x.length > 3 ? ' many' : ''}">${row('gname')}${x.map((e) => `<button class="plusbtn${e.checked_in_at ? ' isin' : ''}" ${at(e)} aria-pressed="${!!e.checked_in_at}" aria-label="${esc(e.name)}">+1</button>`).join('')}</div>` : row('row');
 }
 // The list only keeps how many of someone's plus ones came, not which circles. So that each +1 circle works as its
 // own switch, this tablet remembers which ones were tapped; when the count from the list doesn't match (another
@@ -1506,7 +1506,7 @@ function guestRow(g, tag = '') {
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
   // In delete mode a – circle stands in for the +1s; pressed once it turns into Delete, until that is tapped or she taps elsewhere.
   const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : S.delMode === delList(g) ? `<button class="delmark" data-gask="${g.id}" aria-label="Delete ${esc(g.name)}">–</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
-  return `<div class="row glrow"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`} aria-pressed="${!!g.checked_in_at}"><div class="n"><b>${swipe(g.name, g)}</b>
+  return `<div class="row glrow${g.plus > 3 ? ' many' : ''}"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`} aria-pressed="${!!g.checked_in_at}"><div class="n"><b>${swipe(g.name, g)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
