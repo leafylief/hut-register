@@ -1102,15 +1102,15 @@ function drawerHist(d) {
   if (S.histEd && !d.entries.some((e) => e.id === S.histEd.id)) S.histEd = null;
   const h = S.histEd; if (!d.entries.length) return '';
   return `<details class="dhist"${S.histOpen ? ' open' : ''}><summary>History</summary>${d.entries.map((e) => { const on = h?.id === e.id, name = histNote(e);
-    return `<div class="row dhrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div><div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
+    return `<div class="row dhrow"><div class="n"><b>${name} ${money(e.cents)}</b><small>${[esc(when(e.at, { hour: 'numeric', minute: '2-digit' })), esc(e.by || ''), e.tix ? 'ticket sales' : '', e.note !== name ? esc(e.note || '') : '', e.edited ? 'edited' : ''].filter(Boolean).join(' · ')}</small></div>${on ? '' : `<button class="toggle hedit" data-hed="${esc(e.id)}">Edit</button>`}</div>${on ? `<div class="hform"><div class="assplit extwo"><input id="hna" data-num="decimal" inputmode="none" placeholder="Amount" aria-label="Amount" value="${esc(h.a)}"><input id="hnn" maxlength="${e.id.startsWith('exp_') ? 40 : 120}" placeholder="What for" aria-label="What for" autocomplete="off" value="${esc(h.n)}"></div>${e.kind === 'in' ? tixBox(h.t) : ''}<div class="hacts">${canBook() ? (h.del ? '<button class="btn delgo" data-hgo>Delete</button>' : '<button class="delmark" data-hdel aria-label="Hold to delete this entry">–</button>') : ''}<button class="btn o" data-hx>Cancel</button><button class="btn main" data-hs>Save</button></div></div>` : ''}`; }).join('')}</details>`;
 }
 function histWire() {
   const dh = document.querySelector('.dhist'); if (!dh) return; let hold = 0, sent = false;
-  const open = (e) => { S.histEd = { id: e.id, a: (e.cents / 100).toFixed(2), n: e.note || '', was: { cents: e.cents, note: e.note || '' } }; }, h = S.histEd, q = (s) => dh.querySelector(s);
+  const open = (e) => { S.histEd = { id: e.id, a: (e.cents / 100).toFixed(2), n: e.note || '', t: !!e.tix, was: { cents: e.cents, note: e.note || '' } }; }, h = S.histEd, q = (s) => dh.querySelector(s);
   dh.ontoggle = () => { S.histOpen = dh.open; if (!dh.open) S.histEd = null; };
   dh.querySelectorAll('[data-hed]').forEach((b) => b.onclick = () => { const e = histOf(b.dataset.hed); if (!e) return; tap(); S.histOpen = true; open(e); render(); const f = document.querySelector('.hform'); f?.scrollIntoView({ block: 'nearest' }); });
   if (!h || !q('.hform')) return;
-  q('#hna').oninput = (e) => { h.a = e.target.value; }; q('#hnn').oninput = (e) => { h.n = e.target.value; };
+  q('#hna').oninput = (e) => { h.a = e.target.value; }; q('#hnn').oninput = (e) => { h.n = e.target.value; }; const tx = q('.tixbox input'); if (tx) tx.onchange = () => { tap(); h.t = tx.checked; };
   q('[data-hx]').onclick = () => { tap(); S.histEd = null; render(); };
   const send = async (body, say) => {
     if (sent) return; sent = true; tap(); const ev = S.eventId;
@@ -1123,18 +1123,18 @@ function histWire() {
   q('[data-hs]').onclick = () => {
     const e = histOf(h.id), c = h.a.trim() ? dollars(h.a) : NaN, n = h.n.trim(); if (!e) return;
     if (!(c >= 0) || (!c && (e.kind === 'in' || e.kind === 'out'))) return toast('Type an amount', true);
-    send(h.id.startsWith('exp_') ? { cents: c, name: n || e.note } : { cents: c, note: n }, 'Saved');
+    send(h.id.startsWith('exp_') ? { cents: c, name: n || e.note } : { cents: c, note: n, ...(e.kind === 'in' ? { tix: h.t } : {}) }, 'Saved');
   };
   const del = q('[data-hdel]'); if (del) { del.onpointerdown = () => { clearTimeout(hold); hold = setTimeout(() => { tap(); h.del = 1; h.delAt = Date.now(); render(); }, 500); }; del.onpointerup = del.onpointerleave = del.onpointercancel = () => clearTimeout(hold); del.onclick = () => toast('Hold the – to delete it'); }
   const go = q('[data-hgo]'); if (go) go.onclick = () => { if (Date.now() - h.delAt > 450) send({ remove: true }, 'Deleted'); };
 }
-// Every ticket on the night by how it was paid.
-const ticketRows = () => [...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+// Every ticket on the night by how it was paid. Cash put in the drawer as ticket sales is money with no number of tickets.
+const ticketRows = () => [...(S.money?.drawer.sales.tix ? [{ via: 'cash', qty: 0, cents: S.money.drawer.sales.tix }] : []), ...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
 // The same tickets as the lines under revenue: online, cash, card at the door, Square with its cash, then anything else.
 function ticketWays() {
   const by = new Map(), first = ['Online', 'Cash', 'Card at the door', 'Square'];
   for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; by.set(k, w); }
-  const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.n).sort((a, b) => at(a[0]) - at(b[0]));
+  const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.n || w.c).sort((a, b) => at(a[0]) - at(b[0]));
 }
 // An iPad held sideways has drink sales under the drawer and ticket sales over revenue. Everything else has them the other way around.
 // ---------- text size ----------
@@ -1987,6 +1987,8 @@ function amountSheet(title, cents, save, extra = '', split = false) {
     };
   });
 }
+// Ticked, cash added to the drawer counts as cash ticket sales.
+const tixBox = (on) => `<label class="tixbox"><input type="checkbox"${on ? ' checked' : ''}>Ticket sales</label>`;
 // Cash taken out is an expense, one record that the drawer and the expenses both read. Only cash moved to the safe is not.
 function drawerSheet(kind) {
   if (kind === 'out') return expSheet('', 1);
@@ -1994,9 +1996,9 @@ function drawerSheet(kind) {
   const key = saleKey(); // one sheet is one entry, however often Set is pressed
   amountSheet(t, kind === 'start' ? S.money?.drawer.start || null : null, async (c, v) => {
     if (!v.querySelector('#as').value.trim()) throw new Error('Type an amount');
-    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', by: myName(), key }).catch((e) => { if (!e.status) setTimeout(() => { if (S.tab === 'money') loadTab(); }, 4000); throw e.status ? e : new Error('No answer, so it may have saved already. Press Set again, it only counts once.'); }); render();
+    S.money = await api('drawer/' + S.eventId, { kind, cents: c, note: v.querySelector('#an')?.value || '', ...(v.querySelector('.tixbox input')?.checked ? { tix: true } : {}), by: myName(), key }).catch((e) => { if (!e.status) setTimeout(() => { if (S.tab === 'money') loadTab(); }, 4000); throw e.status ? e : new Error('No answer, so it may have saved already. Press Set again, it only counts once.'); }); render();
     if (kind === 'count') { const d = S.money.drawer, diff = c - d.expected; toast(diff === 0 ? 'Drawer matches ✓' : `${diff > 0 ? 'Over' : 'Short'} by ${money(Math.abs(diff))}`, diff !== 0); }
-  }, kind === 'in' ? '<label style="display:block;margin-top:calc(10px*var(--tz,1));font-size:calc(13px*var(--tz,1));font-weight:600">What for?</label><input id="an" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))">' : '');
+  }, kind === 'in' ? '<label style="display:block;margin-top:calc(10px*var(--tz,1));font-size:calc(13px*var(--tz,1));font-weight:600">What for?</label><input id="an" style="width:100%;padding:calc(12px*var(--tz,1));border:1px solid var(--line);border-radius:0;font-size:calc(16px*var(--tz,1))">' + tixBox() : '');
 }
 // What a payout method is called on screen. 'square' is one to send later through Square Bill Pay. The app never sends it.
 // How a payout was paid, in the words on its row: paid in cash, by square, or in whatever was typed in the blank.
