@@ -115,7 +115,7 @@ const I = {
 const TIPS = {
   sell: [{ s: '.tcol [data-add]', t: 'Tap a flyer to sell that show' }, { s: '#famt', t: 'Slide to the price they want to pay' }, { s: '#famtCustom', t: 'Tap $ to type any amount' }, { s: '#fPlus', t: 'Change how many tickets with − and +' }, { s: '#charge', t: 'Charge sends the total to the card reader' }, { s: '[data-dchip]', t: 'Tap a discount again to take it off' }, { s: '#pastBtn2', t: 'You can see past shows\' ticket sales, but can\'t modify them' }],
   money: [{ s: '[data-pamt]', t: 'Tap $ on an artist to set what they get' }, { s: '[data-pp]', t: 'Then Pay, pick cash or square, and Pay again' }, { s: '[data-psq]', t: 'Square means still to send. Tap it once it\'s paid' }, { s: '[data-punpay]', t: 'Tap paid to unpay' }, { s: '#addPay', t: 'Add someone to pay who isn\'t on the line up' }, { s: '.row.pay[data-pdk]', t: 'Swipe a payout left to delete it', l: 1 }, { s: '.hedit', t: 'Fix an amount or what it was for' }, { s: '[data-refask]', t: 'A refund asks for a PIN first' }, { s: '[data-drow="all"]', t: 'Tap a line to see each drink, tap again to close it' }, { s: '[data-rev]', t: 'Tap a line to see what is in it. Under expenses, tap one to fill it in or add another' }, { s: '.page.money [data-fold]', t: 'Tap the top of a panel to fold it' }],
-  list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
+  list: [{ s: '[data-qg]', t: 'Pick a list, then type a name. Hold one for more details' }, { s: '[data-qg="sparkle"]', t: 'Stays on every guest list until they use their tickets' }, { s: '#addPlus', t: 'Gives the name a plus one, before or after typing' }, { s: '.tapin', t: 'Tap a name to check them in, tap again to take them out' }, { s: '.dsline', t: 'Everyone who paid at the door. Tap to see each sale' }, { s: '.gname', t: 'Hold a name to give them a plus one' }, { s: '.plusbtn', t: 'Tap a +1 when their guest is here, hold it to take it away' }, { s: '[data-glv]', t: 'Tap a circle to show only that, again for everything' }, { s: '.gl-guests [data-fold]', t: 'Tap the top of a list to fold it' }, { s: '.gl-friends [data-fold]', t: 'Hold the – on a list to delete names, tap anywhere else to stop', l: 1 }, { s: '.gl-friends [data-fold]', t: 'Only Lief can take off friends and crew', n: 1 }],
   show: [{ s: '.rolerow>[data-assignrole]', t: 'Tap several names to put more than one on a role' }, { s: '.setbtn', t: 'Tap an artist to change their set time' }],
   vibe: [{ s: '.etq', t: 'This is how we do' }],
   waiver: [],
@@ -221,6 +221,7 @@ const TOUR = {
     ['list', '.tapin', 'Or draw it', 'Drag your finger across a name to cross it off yourself. Drag again to add to it.'],
     ['list', '.plusbtn', 'Plus ones', 'Each +1 circle is one more person. Tap it when they are here.'],
     ['list', '.gl-guests .gname,.gl-friends .gname', 'Add a plus one', 'Hold a name to give them a +1. Hold it again for another.'],
+    ['list', '[data-qg="sparkle"]', 'Sparkle', 'A sparkle name stays on every show\'s guest list until they use their free tickets. Each +1 is another ticket.'],
     ['list', '.plusbtn', 'Take one away', 'Hold a +1 circle and it goes away. Only Lief can take one off friends or crew.'],
     ['list', '.dsline', 'Door sales', 'Everyone who pays at the door is counted together on one line above the ticket names. Tap it to see each sale. Change takes people in that sale out or back in.'],
     ['list', '.glbar', 'Add a name', 'Type a name here to put it on the list. Tap +1 first if they are bringing someone.'],
@@ -1512,7 +1513,7 @@ function guestRow(g, tag = '') {
   // One +1 button, or for more than one plus one a single counter: tap to count each one in (+1/3, +2/3...), past the top it goes back to +0.
   // In delete mode a – circle stands in for the +1s; pressed once it turns into Delete, until that is tapped or she taps elsewhere.
   const pluses = S.delAsk === g.id ? `<button class="btn delgo" data-gdel="${g.id}">Delete</button>` : S.delMode === delList(g) ? `<button class="delmark" data-gask="${g.id}" aria-label="Delete ${esc(g.name)}">–</button>` : Array.from({ length: g.plus || 0 }, (_, i) => `<button class="plusbtn${plusLit(g).has(i) ? ' isin' : ''}" data-gplus="${g.id}" data-pi="${i}">+1</button>`).join('');
-  return `<div class="row glrow${g.plus > 3 ? ' many' : ''}"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`} aria-pressed="${!!g.checked_in_at}"><div class="n"><b>${swipe(g.name, g)}</b>
+  return `<div class="row glrow${g.plus > 3 ? ' many' : ''}"><button class="tapin gname${g.checked_in_at ? ' isin' : ''}" ${g.checked_in_at ? `data-gundo="${g.id}"` : `data-gin="${g.id}"`} aria-pressed="${!!g.checked_in_at}"><div class="n"><b>${g.sparkle_id ? `<span class="spk">${swipe(g.name, g)}<i></i><i></i><i></i><i></i></span>` : swipe(g.name, g)}</b>
     ${sub.trim() ? `<small>${sub}</small>` : ''}${g.flagged ? `<div class="flag">Do not admit: ${esc(g.flagged.note)} (${esc(g.flagged.until)})</div>` : ''}</div></button>${pluses}</div>`;
 }
 
@@ -1744,7 +1745,7 @@ function wire() {
     try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); quickGen++; toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }
   });
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
-  const setPlus = (g, n) => { g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
+  const setPlus = (g, n) => { if (g.sparkle_id && !canBook()) return toast('Only Lief can change sparkle tickets'); g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     quickGen++; api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { quickGen++; if (j?.error) { toast(j.error, true); listHad = null; loadGuests(true).catch(() => {}); } }, (e) => { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
@@ -2725,9 +2726,9 @@ function pastShowPicker() {
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
 }
-// Which list a typed name goes on. Only Lief can add to friends and crew.
-const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
-const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add' })[addTo()].slice(0, innerWidth < 600 * TZ && ADDTO().length < 2 ? -7 : undefined);
+// Which list a typed name goes on. Only Lief can add to friends, crew and sparkle. A sparkle name stands with the guests on every show until its tickets are used.
+const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew', 'sparkle'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
+const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add', sparkle: 'Type a name to sparkle' })[addTo()].slice(0, innerWidth < 600 * TZ && ADDTO().length < 2 ? -7 : undefined);
 // Shows the choice without redrawing the bar, so the keyboard stays up.
 const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
 let adding = false;
@@ -2737,8 +2738,8 @@ async function addName() {
   try {
     const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }, 0, 15000); if (j.error) throw new Error(j.error);
     if (S.eventId !== show) return; quickGen++; S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
-    if (S.glView !== 'list') S.glView = null; if (S.fold?.['gl' + grp]) delete S.fold['gl' + grp];
-    listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(name + ' is on the list');
+    if (S.glView !== 'list') S.glView = null; const fk = 'gl' + (grp === 'sparkle' ? 'guests' : grp); if (S.fold?.[fk]) delete S.fold[fk];
+    listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)) || S.guests.find((x) => x.sparkle_id && x.name.toLowerCase() === name.toLowerCase()); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(grp !== 'sparkle' ? name + ' is on the list' : j.here ? name + ' is sparkling' : name + ' will sparkle at the next show');
   } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); } finally { adding = false; }
 }
 // Draws the lists again but leaves the bar with the field alone, so somebody typing keeps the keyboard.
@@ -2748,7 +2749,7 @@ function listAgain() {
 }
 function addGuestSheet(grp) {
   if (!S.eventId) return toast('Pick an event at the top first', true);
-  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option>${canBook() ? `<option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
+  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option>${canBook() ? `<option value="sparkle">Sparkle (until they use it)</option><option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" data-num="int" inputmode="none" maxlength="2" value="0"><label>Phone (optional)</label><input id="gph" data-num="tel" inputmode="none">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
@@ -2761,7 +2762,7 @@ function addGuestSheet(grp) {
           const nm = v.querySelector('#gn').value.trim(), pl = +v.querySelector('#gpl').value || 0; if (!nm) throw new Error('Add a name.');
           const j = await api('door/guestadd', { occurrence_id: S.eventId, name: nm, grp: 'permanent', plus: pl }); if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; close(); render(); loadGuests(true).catch(() => {}); return toast('Added to every night'); }
         const j = await api('door/guestadd', { occurrence_id: S.eventId, name: v.querySelector('#gn').value, grp: gg.value, plus: +v.querySelector('#gpl').value, phone: v.querySelector('#gph').value, paid_via: gg.value === 'tickets' ? v.querySelector('#gpv').value : null });
-        if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; close(); render(); toast('Added'); } catch (e) { sent = false; toast(e.message, true); }
+        if (j.error) throw new Error(j.error); S.guests = j.guests; S.bookings = j.bookings || S.bookings; S.guestQ = ''; close(); render(); toast(j.here === false ? 'They will sparkle at the next show' : 'Added'); } catch (e) { sent = false; toast(e.message, true); }
     };
   });
 }
