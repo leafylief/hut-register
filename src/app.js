@@ -817,7 +817,7 @@ const VIEWS = {
     const list = S.guests.filter((g) => g.grp !== 'tickets').sort(abc);
     const heads = list.reduce((n, g) => n + 1 + g.plus, 0);
     const inn = S.guests.reduce((n, g) => n + (g.checked_in_at ? 1 : 0) + (g.plus_in || 0), 0) + S.bookings.filter((b) => b.checked_in_at).length;
-    const byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
+    const extra = ticketRows().find((r) => r.est), byVia = {}; paid.forEach((p) => { const k = payLabel(p.via); byVia[k] = (byVia[k] || 0) + 1; });
     const pOrder = (S.permanent || []).map((p) => p.name.toLowerCase()), rank = (x) => { const i = pOrder.indexOf(x.name.toLowerCase()); return i < 0 ? 999 : i; };
     // The bar at the bottom only narrows the Guests column; the other lists stay whole.
     const crewRows = list.filter((x) => x.grp === 'permanent' || x.grp === 'crew').sort((a, b) => rank(a) - rank(b)).map((x) => guestRow(x)).join('');
@@ -826,7 +826,7 @@ const VIEWS = {
     // The bar at the bottom adds names: guests, friends and crew say which list the next name goes on, +1 gives it a plus one.
     const bar = `<div class="glbar${canBook() ? ' four' : ''}"><input class="search" id="gq" type="search" enterkeyhint="go" autocomplete="off" placeholder="${addHint()}" value="${esc(S.guestQ)}">${ADDTO().map((g) => `<button class="btn${addTo() === g ? ' main' : ''}" data-qg="${g}">${g}</button>`).join('')}<button class="btn${S.addPlus ? ' main' : ''}" id="addPlus">+1</button></div>`;
     return `<div class="showcols"><div class="page glpage">
-      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${paid.length}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>${sqWarn()}
+      <div class="stat"><button class="card salesbtn${S.glView === 'sales' ? ' on' : ''}" data-glv="sales"><b>${extra ? '~' : ''}${paid.length + (extra?.qty || 0)}</b>ticket sales</button><button class="card salesbtn${S.glView === 'in' ? ' on' : ''}" data-glv="in"><b>${inn}</b>in the door</button><button class="card salesbtn${S.glView === 'list' ? ' on' : ''}" data-glv="list"><b>${heads}</b>on the guest list</button></div>${sqWarn()}
       ${S.glView === 'sales' ? `<div class="card salescard"><div class="hrow"><h3>Ticket sales</h3><span class="vias"><button class="via viab${!S.viaF ? ' on' : ''}" data-viaf="">All ${paid.length}</button>${Object.entries(byVia).map(([k, n]) => `<button class="via viab${S.viaF === k ? ' on' : ''}" data-viaf="${k}">${k} ${n}</button>`).join('')}</span></div>
         <div class="rowgrid">${doorLine()}${solo.filter((p) => !p.sale && (!S.viaF || payLabel(p.via) === S.viaF)).map(paidRow).join('') || (paid.length ? '' : `<p style="color:var(--muted)">No tickets sold yet.</p>`)}</div></div>${bar}</div></div>`
       : S.glView === 'in' ? `<div class="card"><div class="hrow"><h3>In the door</h3></div>
@@ -1128,12 +1128,18 @@ function histWire() {
   const del = q('[data-hdel]'); if (del) { del.onpointerdown = () => { clearTimeout(hold); hold = setTimeout(() => { tap(); h.del = 1; h.delAt = Date.now(); render(); }, 500); }; del.onpointerup = del.onpointerleave = del.onpointercancel = () => clearTimeout(hold); del.onclick = () => toast('Hold the – to delete it'); }
   const go = q('[data-hgo]'); if (go) go.onclick = () => { if (Date.now() - h.delAt > 450) send({ remove: true }, 'Deleted'); };
 }
-// Every ticket on the night by how it was paid. Cash put in the drawer as ticket sales is money with no number of tickets.
-const ticketRows = () => [...(S.money?.drawer.sales.tix ? [{ via: 'cash', qty: 0, cents: S.money.drawer.sales.tix }] : []), ...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
+// Every ticket on the night by how it was paid. Cash put in the drawer as ticket sales comes with no number of tickets, so that is worked out
+// from the night's average ticket price, and every count it is part of wears a ~.
+function ticketRows() {
+  const rows = rungTickets(), c = (S.money && S.tab !== 'list' ? S.money.drawer.sales.tix : S.tixCash) || 0, paid = rows.filter((r) => r.cents), n = paid.reduce((a, r) => a + r.qty, 0);
+  return c ? [{ via: 'cash', cents: c, est: true, qty: n ? Math.max(1, Math.round((c * n) / paid.reduce((a, r) => a + r.cents, 0))) : 0 }, ...rows] : rows;
+}
+const about = (o) => (o.est ? '~' : '') + o.n;
+const rungTickets = () => [...(S.guests || []).filter((x) => x.grp === 'tickets').map((x) => ({ via: x.paid_via || 'cash', qty: 1, cents: x.amount_cents || 0 })), ...(S.bookings || []).map((x) => ({ via: viaOf(x), qty: x.qty || 1, cents: x.amount_cents || 0 }))];
 // The same tickets as the lines under revenue: online, cash, card at the door, Square with its cash, then anything else.
 function ticketWays() {
   const by = new Map(), first = ['Online', 'Cash', 'Card at the door', 'Square'];
-  for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; by.set(k, w); }
+  for (const r of ticketRows()) { const p = payLabel(r.via), k = p === 'Card' ? 'Card at the door' : p === 'Square cash' ? 'Square' : p, w = by.get(k) || { n: 0, c: 0 }; w.n += r.qty; w.c += r.cents; w.est ||= r.est; by.set(k, w); }
   const at = (k) => (first.indexOf(k) + 1 || 9); return [...by].filter(([, w]) => w.n || w.c).sort((a, b) => at(a[0]) - at(b[0]));
 }
 // An iPad held sideways has drink sales under the drawer and ticket sales over revenue. Everything else has them the other way around.
@@ -1166,13 +1172,13 @@ function ticketTotals() {
   // Counts only: cash, online, door sales, guests who came in, total dancers, all ticket sales. The names live on the guest list.
   const g = S.guests || [], rows = ticketRows();
   const sets = { all: () => true, cash: (r) => payLabel(r.via) === 'Cash', online: (r) => payLabel(r.via) === 'Online', sq: (r) => r.via === 'square', sqc: (r) => r.via === 'squarecash', door: (r) => !['Cash', 'Online', 'Square', 'Square cash'].includes(payLabel(r.via)) }, q = S.money?.square, free = (k) => { const n = rows.filter((r) => sets[k](r) && !r.cents).reduce((x, r) => x + r.qty, 0); return n ? `${n} with no amount` : ''; };
-  const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents }), { n: 0, c: 0 });
+  const sum = (k) => rows.filter(sets[k]).reduce((a, r) => ({ n: a.n + r.qty, c: a.c + r.cents, est: a.est || r.est }), { n: 0, c: 0 });
   const guests = g.filter((x) => x.grp !== 'tickets').reduce((n, x) => n + (x.checked_in_at ? 1 : 0) + (x.plus_in || 0), 0);
   const all = sum('all');
   // One plain line per count, like the drawer: label on the left, how many and how much on the right.
-  const box = (label, o, key, note) => `<div class="tsl${key ? ' key' : ''}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${o.n}</b></span></div>`;
-  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? all.n + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
-    <div class="tslist">${box('Cash', sum('cash'), false, free('cash'))}${box('Online sales', sum('online'), false, free('online'))}${box('Door sales', sum('door'), false, free('door'))}${!q && sum('sq').n ? box('Square', sum('sq')) : ''}${q && (q.on || q.items.length || sum('sq').n) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>` : ''}${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0 }, true)}</div></div>`;
+  const box = (label, o, key, note) => `<div class="tsl${key ? ' key' : ''}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${o.c ? `<small>${money(o.c)}</small>` : ''}<b>${about(o)}</b></span></div>`;
+  return `<div class="card tsales${shut('tsales')}"><h2 data-fold="tsales">Ticket sales${sum1(all.n ? about(all) + (all.n === 1 ? ' ticket' : ' tickets') + (all.c ? ' · ' + money(all.c) : '') : 0)}</h2>
+    <div class="tslist">${box('Cash', sum('cash'), false, free('cash'))}${box('Online sales', sum('online'), false, free('online'))}${box('Door sales', sum('door'), false, free('door'))}${!q && sum('sq').n ? box('Square', sum('sq')) : ''}${q && (q.on || q.items.length || sum('sq').n) ? `<button class="tsl sqline${sqLate() ? ' late' : ''}" data-sq><span>Square</span><span>${sum('sq').c ? `<small>${money(sum('sq').c)}</small>` : ''}<b>${sum('sq').n}</b></span></button>` : ''}${sum('sqc').n ? box('Square cash', sum('sqc')) : ''}${box('Guests', { n: guests, c: 0 })}${box('All ticket sales', all, true)}${box('Total dancers', { n: all.n + guests, c: 0, est: all.est }, true)}</div></div>`;
 }
 // Drinks sold at the show, on the register and on Square: how they were paid, the total, then every drink with the most sold first.
 // All the night's tips sit here on a line of their own, ticket sales' tips too. They are in no total.
@@ -1201,7 +1207,7 @@ function revTotals(m) {
   const row = (k, label, c, rows, note = '', minus = 1) => { const open = S.revOpen === k; return !rows.length ? line(label, c, minus, '', note) : `<button class="tsl dkline" data-rev="${k}" aria-expanded="${open}"><span>${label}<i>${open ? '–' : '+'}</i>${note ? `<small>${note}</small>` : ''}</span><span><b>${minus && c ? '− ' : ''}${money(c)}</b></span></button>${open ? rows.join('') : ''}`; };
   const each = (label, c, note, n) => `<div class="tsl each"><span>${label}${note ? `<small>${note}</small>` : ''}</span><span>${n ? `<small>${n}</small>` : ''}<b>${money(c)}</b></span></div>`, late = (n) => (n ? `${n} not in yet` : '');
   const fees = [['Stripe', v.fees.stripe], ['Square', v.fees.square]], sumOf = (k) => fees.reduce((a, [, f]) => a + f[k], 0), who = m.payouts.filter((p) => p.amount_cents || !unsetAmt(p));
-  const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n)), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n)); if (!poured.length && !v.drinks) poured.push(noDrinks);
+  const ways = ticketWays().map(([n, w]) => each(n, w.c, '', w.n && about(w))), poured = (v.bar?.items || []).filter((x) => x.c || x.n).map((x) => each(esc(x.name), x.c, '', x.n)); if (!poured.length && !v.drinks) poured.push(noDrinks);
   const costs = [...exRows().map((x) => `<button class="tsl each sqline" data-exp="${x.id}"><span>${esc(x.name)}</span><span>${x.cents ? `<b>${money(x.cents)}</b>` : '<small>$</small>'}</span></button>`), '<button class="tsl each sqline" data-exp=""><span>Add another</span><span><b>+</b></span></button>'];
   return `<div class="card tsales rsales${shut('rsales')}"><h2 data-fold="rsales">Revenue${sum1(v.total ? money(v.total) : 0)}</h2>
     <div class="tslist">${row('tix', 'Ticket sales', v.tickets, ways.length > 1 ? ways : [], '', 0)}${row('bar', 'Drink sales', v.drinks, poured, '', 0)}${v.snacks ? line('Snacks', v.snacks) : ''}${v.other ? line('Other sales', v.other) : ''}${v.surcharge ? line('Square surcharge', v.surcharge) : ''}${v.refunds ? line('Refunds', v.refunds, 1) : ''}${line('Revenue', v.total, 0, ' key')}${line('Sales tax', v.tax, 1)}${row('fees', 'Fees', sumOf('c'), fees.map(([n, f]) => each(n, f.c, late(f.wait))), late(sumOf('wait')))}${row('pay', 'Payouts', out, who.length > 1 ? who.map((p) => each(esc(p.name), p.amount_cents)) : [])}${row('exp', 'Expenses', m.spent || 0, costs)}${line('The warehouse keeps', Math.abs(left), left < 0, ' key')}</div></div>`;
@@ -1794,7 +1800,7 @@ function wire() {
     S.testAsk = null; testBusy = true; toast(k === 'clear' ? 'Clearing…' : 'Starting over…'); render();
     try {
       await api('test/data', { restore: k === 'restore' });
-      S.guests = []; S.bookings = []; S.show = S.money = S.sales = S.customer = S.discount = null; S.cart = []; seen = new Set(); listHad = null; practiced.clear(); handPicked = true; INK = {}; try { localStorage.removeItem(PK('ink')); } catch {}
+      S.guests = []; S.bookings = []; S.tixCash = 0; S.show = S.money = S.sales = S.customer = S.discount = null; S.cart = []; seen = new Set(); listHad = null; practiced.clear(); handPicked = true; INK = {}; try { localStorage.removeItem(PK('ink')); } catch {}
       await saveP('even:' + S.eventId, '');
       await loadCatalog(); if (k === 'restore') { await practiceNight(S.eventId); toast('The practice night is back'); } else toast('Everything is cleared');
       loadTab();
@@ -2473,7 +2479,7 @@ async function saveLater(oid) {
 }
 let handPicked = false; // the test register opens on Glow until a show is picked by hand
 let pickedPast = false; // a past show picked by hand this run stays picked; a saved one from an earlier night doesn't
-function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.show = null; S.money = null; S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } seen = new Set(); render(); loadTab(); sqPoll(); if (TEST) practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
+function pickEvent(id, keepFlyer) { if (!keepFlyer) S.flyerFor = null; S.delMode = S.delAsk = null; S.eventId = id; handPicked = true; pickedPast = !!S.catalog?.events?.find((e) => e.id === id)?.past; saveP('event', id); S.guests = []; S.bookings = []; S.tixCash = 0; S.show = null; S.money = null; S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } seen = new Set(); render(); loadTab(); sqPoll(); if (TEST) practiceNight(id).then(() => S.eventId === id && loadGuests()).then(() => render()).catch(() => {}); }
 function showPicker() {
   const evs = (S.catalog?.events || []).filter((e) => !e.past), shows = evs.filter((e) => !e.class_key), classes = [];
   const pastBy = {}; (S.catalog?.events || []).filter((e) => e.past && e.class_key).forEach((e) => (pastBy[e.class_key] = pastBy[e.class_key] || []).push(e));
@@ -3119,7 +3125,7 @@ async function loadCatalog() {
   const nextUp = S.catalog.events.filter((e) => !e.past && e.kind === 'event').map((e) => Date.parse(e.starts_at)).sort((a, b) => a - b)[0];
   if (!cur || (cur.past && !pickedPast && (Date.now() - Date.parse(cur.starts_at) > 18 * 3600e3 || nextUp - Date.now() < 6 * 3600e3))) {
     const evs = S.catalog.events.filter((e) => !e.past), soon = evs.find((e) => e.kind === 'event') || evs[0];
-    if ((soon?.id || null) !== S.eventId) { S.guests = []; S.bookings = []; S.show = S.money = S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } }
+    if ((soon?.id || null) !== S.eventId) { S.guests = []; S.bookings = []; S.tixCash = 0; S.show = S.money = S.sales = null; if (untouched()) { S.cart = []; S.oneIn = false; } }
     S.eventId = soon?.id || null; if (S.eventId) saveP('event', S.eventId);
   }
   // The test register opens on the last show that happened, so there is always a finished night to work with.
@@ -3167,7 +3173,7 @@ function softList() {
 let listHad = null;
 async function loadGuests(soft, look) { if (!S.eventId) return; if (!soft && quickN) await Promise.all(Object.values(quickQ)); const g = quickGen, id = S.eventId, had = look && listHad?.id === id && S.guests.length + S.bookings.length && Date.now() - listHad.t < 180000 ? listHad.mark : undefined, j = await api('door/guests', { occurrence_id: id, mark: had, shared: look ? true : undefined }); if (S.eventId !== id || j.same) return;
   if (g !== quickGen || quickN) return soft ? undefined : loadGuests(); // someone was tapped while this was on its way, so it is already out of date; the next one follows
-  listHad = j.mark ? { id, mark: j.mark, t: Date.now() } : null; S.guests = j.guests || []; S.bookings = j.bookings || []; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
+  listHad = j.mark ? { id, mark: j.mark, t: Date.now() } : null; S.guests = j.guests || []; S.bookings = j.bookings || []; S.tixCash = j.tix_cash || 0; S.permanent = j.permanent || []; S.inkSync = [...S.guests, ...S.bookings].some((x) => 'stroke' in x); if (S.tab === 'list') (soft ? softList : render)(); }
 // Pull down from the top of any page to load it again: the catalog (shows, tickets, prices) and whatever the open
 // tab shows. Only starts when the page under the finger is already scrolled to its top and nothing is open over it.
 let pullY = null, pullX = 0, pullEl = null;
