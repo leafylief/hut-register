@@ -1745,7 +1745,7 @@ function wire() {
     try { const j = await api('door/guestdel', { guest_id: g.id, occurrence_id: S.eventId }); if (j.error) throw new Error(j.error); quickGen++; toast(g.name + ' is off the list'); } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }
   });
   // Plus ones for tonight: hold a name to give them one more, hold a +1 circle to take one away.
-  const setPlus = (g, n) => { if (g.sparkle_id && !canBook()) return toast('Only Lief can change sparkle tickets'); g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
+  const setPlus = (g, n) => { if (g.sparkle_id && n < (g.plus || 0) && !canBook()) return toast('Only Lief can take sparkle tickets away'); g.plus = Math.max(0, Math.min(10, n)); g.plus_in = Math.min(g.plus_in || 0, g.plus); delete plusMask[g.id]; render();
     quickGen++; api('door/guestplus', { guest_id: g.id, plus: g.plus }).then((j) => { quickGen++; if (j?.error) { toast(j.error, true); listHad = null; loadGuests(true).catch(() => {}); } }, (e) => { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); }); };
   // The line goes along with the check in. A server that doesn't know about lines yet just leaves it out.
   const mark = (x, s) => { x.stroke = s; inkKeep(x.id, s); };
@@ -2726,9 +2726,9 @@ function pastShowPicker() {
     v.querySelector('#ppBack').onclick = () => { close(); showPicker(); };
   });
 }
-// Which list a typed name goes on. Only Lief can add to friends, crew and sparkle. A sparkle name stands with the guests on every show until its tickets are used.
-const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew', 'sparkle'] : ['guests']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
-const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add', sparkle: 'Type a name to sparkle' })[addTo()].slice(0, innerWidth < 600 * TZ && ADDTO().length < 2 ? -7 : undefined);
+// Which list a typed name goes on. Only Lief can add to friends and crew. A sparkle name stands with the guests on every show until its tickets are used.
+const ADDTO = () => (canBook() ? ['guests', 'friends', 'crew', 'sparkle'] : ['guests', 'sparkle']), addTo = () => (ADDTO().includes(S.addTo) ? S.addTo : 'guests');
+const addHint = () => ({ guests: 'Type a guest name to add', friends: "Type a friend's name to add", crew: 'Type a crew name to add', sparkle: 'Type a name to sparkle' })[addTo()].replace(innerWidth < 600 * TZ && !canBook() ? / to (add|sparkle)$/ : '', '');
 // Shows the choice without redrawing the bar, so the keyboard stays up.
 const addMarks = () => { document.querySelectorAll('[data-qg]').forEach((b) => b.classList.toggle('main', b.dataset.qg === addTo())); document.getElementById('addPlus')?.classList.toggle('main', !!S.addPlus); const f = document.getElementById('gq'); if (f) f.placeholder = addHint(); return f; };
 let adding = false;
@@ -2737,7 +2737,7 @@ async function addName() {
   adding = true;
   try {
     const had = new Set(S.guests.map((g) => g.id)), j = await api('door/guestadd', { occurrence_id: S.eventId, name, grp, plus: S.addPlus ? 1 : 0 }, 0, 15000); if (j.error) throw new Error(j.error);
-    if (S.eventId !== show) return; quickGen++; S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.tab !== 'list') return;
+    if (S.eventId !== show) return; quickGen++; S.guests = j.guests; S.bookings = j.bookings || S.bookings; if (S.guestQ.trim() === name) { S.guestQ = ''; if (f) f.value = ''; } S.addPlus = false; if (S.addTo === 'sparkle') S.addTo = ''; /* each name gets its own push of sparkle */ if (S.tab !== 'list') return;
     if (S.glView !== 'list') S.glView = null; const fk = 'gl' + (grp === 'sparkle' ? 'guests' : grp); if (S.fold?.[fk]) delete S.fold[fk];
     listAgain(); addMarks(); const g = S.guests.find((x) => !had.has(x.id)) || S.guests.find((x) => x.sparkle_id && x.name.toLowerCase() === name.toLowerCase()); document.querySelector(`[data-gin="${g?.id}"]`)?.scrollIntoView({ block: 'center' }); toast(grp !== 'sparkle' ? name + ' is on the list' : j.here ? name + ' is sparkling' : name + ' will sparkle at the next show');
   } catch (e) { toast(e.message, true); listHad = null; loadGuests(true).catch(() => {}); } finally { adding = false; }
@@ -2749,7 +2749,7 @@ function listAgain() {
 }
 function addGuestSheet(grp) {
   if (!S.eventId) return toast('Pick an event at the top first', true);
-  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option>${canBook() ? `<option value="sparkle">Sparkle (until they use it)</option><option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
+  sheet(`<h2>Add to the list</h2><label>Name</label><input id="gn" autocomplete="off"><label>List</label><select id="gg"><option value="guests">Guests</option><option value="sparkle">Sparkle (until they use it)</option>${canBook() ? `<option value="friends">Friends</option><option value="crew">Requiem crew (this night)</option><option value="permanent">Requiem crew (every night)</option>` : ''}<option value="tickets">Paid ticket</option></select>
     <div id="gpw" style="display:none"><label>Paid with</label><select id="gpv"><option value="cash">Cash</option><option value="card">Card</option><option value="venmo">Venmo</option><option value="zelle">Zelle</option><option value="online">Online</option><option value="comp">Comp</option></select></div>
     <label>Plus ones</label><input id="gpl" data-num="int" inputmode="none" maxlength="2" value="0"><label>Phone (optional)</label><input id="gph" data-num="tel" inputmode="none">
     <div class="acts"><button class="btn o" data-x>Cancel</button><button class="btn main" data-ok>Add</button></div>`, (v, close) => {
